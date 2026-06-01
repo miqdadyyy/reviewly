@@ -8,7 +8,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 
-	"github.com/Aincrads/go-project-template/internal/constant"
+	"github.com/miqdadyyy/reviewly/internal/constant"
 )
 
 func RequestMetaMiddleware() fiber.Handler {

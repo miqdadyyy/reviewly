@@ -7,7 +7,7 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 
-	"github.com/Aincrads/go-project-template/cmd/cli/runner"
+	"github.com/miqdadyyy/reviewly/cmd/cli/runner"
 )
 
 type Field struct {

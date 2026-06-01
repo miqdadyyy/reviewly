@@ -7,9 +7,9 @@ import (
 	"github.com/rizalgowandy/cronx"
 	"github.com/rizalgowandy/cronx/interceptor"
 
-	"github.com/Aincrads/go-project-template/internal/constant"
-	"github.com/Aincrads/go-project-template/internal/middleware/cron"
-	"github.com/Aincrads/go-project-template/internal/pkg/graceful"
+	"github.com/miqdadyyy/reviewly/internal/constant"
+	"github.com/miqdadyyy/reviewly/internal/middleware/cron"
+	"github.com/miqdadyyy/reviewly/internal/pkg/graceful"
 )
 
 func RunCron(ctx context.Context, app *App) error {

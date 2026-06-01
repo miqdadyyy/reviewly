@@ -8,12 +8,12 @@ import (
 	"github.com/miqdadyyy/flaggo/providers/fileprovider"
 	"github.com/miqdadyyy/flaggo/providers/redisprovider"
 
-	"github.com/Aincrads/go-project-template/internal/constant"
-	"github.com/Aincrads/go-project-template/internal/pkg/config"
-	"github.com/Aincrads/go-project-template/internal/pkg/encryption"
-	internaljwt "github.com/Aincrads/go-project-template/internal/pkg/jwt"
-	"github.com/Aincrads/go-project-template/internal/pkg/pubsub"
-	"github.com/Aincrads/go-project-template/internal/pkg/pubsub/nats_jetstream"
+	"github.com/miqdadyyy/reviewly/internal/constant"
+	"github.com/miqdadyyy/reviewly/internal/pkg/config"
+	"github.com/miqdadyyy/reviewly/internal/pkg/encryption"
+	internaljwt "github.com/miqdadyyy/reviewly/internal/pkg/jwt"
+	"github.com/miqdadyyy/reviewly/internal/pkg/pubsub"
+	"github.com/miqdadyyy/reviewly/internal/pkg/pubsub/nats_jetstream"
 )
 
 func ProvideConfig() config.Config {

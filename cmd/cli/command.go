@@ -3,7 +3,7 @@ package main
 import (
 	"github.com/urfave/cli/v2"
 
-	"github.com/Aincrads/go-project-template/cmd/cli/commands"
+	"github.com/miqdadyyy/reviewly/cmd/cli/commands"
 )
 
 func InitializeCommands() []*cli.Command {

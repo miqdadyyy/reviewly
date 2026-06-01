@@ -15,9 +15,9 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/guregu/null/v5"
 
-	"github.com/Aincrads/go-project-template/internal/constant"
-	"github.com/Aincrads/go-project-template/internal/pkg/config"
-	"github.com/Aincrads/go-project-template/internal/pkg/log"
+	"github.com/miqdadyyy/reviewly/internal/constant"
+	"github.com/miqdadyyy/reviewly/internal/pkg/config"
+	"github.com/miqdadyyy/reviewly/internal/pkg/log"
 )
 
 type MinioS3Client struct {

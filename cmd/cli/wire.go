@@ -4,18 +4,18 @@
 package main
 
 import (
-	"github.com/Aincrads/go-project-template/cmd/cli/runner"
+	"github.com/miqdadyyy/reviewly/cmd/cli/runner"
 	"github.com/google/wire"
 
-	clihandler "github.com/Aincrads/go-project-template/internal/handler/cli"
-	cronhandler "github.com/Aincrads/go-project-template/internal/handler/cron"
-	httphandler "github.com/Aincrads/go-project-template/internal/handler/http"
-	workerhandler "github.com/Aincrads/go-project-template/internal/handler/worker"
-	httpmiddleware "github.com/Aincrads/go-project-template/internal/middleware/http"
-	"github.com/Aincrads/go-project-template/internal/pkg/provider"
-	"github.com/Aincrads/go-project-template/internal/pkg/repository"
-	examplerpi "github.com/Aincrads/go-project-template/internal/repository/example/implementation"
-	exampleuci "github.com/Aincrads/go-project-template/internal/usecase/example/implementation"
+	clihandler "github.com/miqdadyyy/reviewly/internal/handler/cli"
+	cronhandler "github.com/miqdadyyy/reviewly/internal/handler/cron"
+	httphandler "github.com/miqdadyyy/reviewly/internal/handler/http"
+	workerhandler "github.com/miqdadyyy/reviewly/internal/handler/worker"
+	httpmiddleware "github.com/miqdadyyy/reviewly/internal/middleware/http"
+	"github.com/miqdadyyy/reviewly/internal/pkg/provider"
+	"github.com/miqdadyyy/reviewly/internal/pkg/repository"
+	examplerpi "github.com/miqdadyyy/reviewly/internal/repository/example/implementation"
+	exampleuci "github.com/miqdadyyy/reviewly/internal/usecase/example/implementation"
 )
 
 var (

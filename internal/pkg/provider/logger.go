@@ -1,9 +1,9 @@
 package provider
 
 import (
-	"github.com/Aincrads/go-project-template/internal/constant"
-	"github.com/Aincrads/go-project-template/internal/pkg/config"
-	"github.com/Aincrads/go-project-template/internal/pkg/log"
+	"github.com/miqdadyyy/reviewly/internal/constant"
+	"github.com/miqdadyyy/reviewly/internal/pkg/config"
+	"github.com/miqdadyyy/reviewly/internal/pkg/log"
 )
 
 func ProvideAppLogger(cfg config.Config) *log.Logger {

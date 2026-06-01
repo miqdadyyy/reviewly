@@ -5,7 +5,7 @@ import (
 
 	"github.com/golang-jwt/jwt"
 
-	"github.com/Aincrads/go-project-template/internal/pkg/config"
+	"github.com/miqdadyyy/reviewly/internal/pkg/config"
 )
 
 type JWTClient struct {

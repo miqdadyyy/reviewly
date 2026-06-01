@@ -3,13 +3,13 @@ package runner
 import (
 	"github.com/miqdadyyy/flaggo"
 
-	clihandler "github.com/Aincrads/go-project-template/internal/handler/cli"
-	cronhandler "github.com/Aincrads/go-project-template/internal/handler/cron"
-	httphandler "github.com/Aincrads/go-project-template/internal/handler/http"
-	workerhandler "github.com/Aincrads/go-project-template/internal/handler/worker"
-	httpmiddleware "github.com/Aincrads/go-project-template/internal/middleware/http"
-	"github.com/Aincrads/go-project-template/internal/pkg/config"
-	"github.com/Aincrads/go-project-template/internal/pkg/pubsub"
+	clihandler "github.com/miqdadyyy/reviewly/internal/handler/cli"
+	cronhandler "github.com/miqdadyyy/reviewly/internal/handler/cron"
+	httphandler "github.com/miqdadyyy/reviewly/internal/handler/http"
+	workerhandler "github.com/miqdadyyy/reviewly/internal/handler/worker"
+	httpmiddleware "github.com/miqdadyyy/reviewly/internal/middleware/http"
+	"github.com/miqdadyyy/reviewly/internal/pkg/config"
+	"github.com/miqdadyyy/reviewly/internal/pkg/pubsub"
 )
 
 // App holds all dependencies resolved by Wire. Each field is exported so

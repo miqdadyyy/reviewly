@@ -7,17 +7,17 @@
 package main
 
 import (
-	"github.com/Aincrads/go-project-template/cmd/cli/runner"
-	"github.com/Aincrads/go-project-template/internal/handler/cli"
-	"github.com/Aincrads/go-project-template/internal/handler/cron"
-	"github.com/Aincrads/go-project-template/internal/handler/http"
-	"github.com/Aincrads/go-project-template/internal/handler/worker"
-	http2 "github.com/Aincrads/go-project-template/internal/middleware/http"
-	"github.com/Aincrads/go-project-template/internal/pkg/provider"
-	"github.com/Aincrads/go-project-template/internal/pkg/repository"
-	"github.com/Aincrads/go-project-template/internal/repository/example/implementation"
-	implementation2 "github.com/Aincrads/go-project-template/internal/usecase/example/implementation"
 	"github.com/google/wire"
+	"github.com/miqdadyyy/reviewly/cmd/cli/runner"
+	"github.com/miqdadyyy/reviewly/internal/handler/cli"
+	"github.com/miqdadyyy/reviewly/internal/handler/cron"
+	"github.com/miqdadyyy/reviewly/internal/handler/http"
+	"github.com/miqdadyyy/reviewly/internal/handler/worker"
+	http2 "github.com/miqdadyyy/reviewly/internal/middleware/http"
+	"github.com/miqdadyyy/reviewly/internal/pkg/provider"
+	"github.com/miqdadyyy/reviewly/internal/pkg/repository"
+	"github.com/miqdadyyy/reviewly/internal/repository/example/implementation"
+	implementation2 "github.com/miqdadyyy/reviewly/internal/usecase/example/implementation"
 )
 
 // Injectors from wire.go:

@@ -3,7 +3,7 @@ package routes
 import (
 	"github.com/gofiber/fiber/v3"
 
-	"github.com/Aincrads/go-project-template/internal/handler/http"
+	"github.com/miqdadyyy/reviewly/internal/handler/http"
 )
 
 func InitExampleRouter(router fiber.Router, h *http.Handler) {

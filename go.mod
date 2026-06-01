@@ -1,4 +1,4 @@
-module github.com/Aincrads/go-project-template
+module github.com/miqdadyyy/reviewly
 
 go 1.26.2
 

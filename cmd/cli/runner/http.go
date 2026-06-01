@@ -12,10 +12,10 @@ import (
 	fiberlogger "github.com/gofiber/fiber/v3/middleware/logger"
 	recovermiddleware "github.com/gofiber/fiber/v3/middleware/recover"
 
-	"github.com/Aincrads/go-project-template/cmd/http/routes"
-	httpmiddleware "github.com/Aincrads/go-project-template/internal/middleware/http"
-	"github.com/Aincrads/go-project-template/internal/pkg/log"
-	"github.com/Aincrads/go-project-template/internal/pkg/response"
+	"github.com/miqdadyyy/reviewly/cmd/http/routes"
+	httpmiddleware "github.com/miqdadyyy/reviewly/internal/middleware/http"
+	"github.com/miqdadyyy/reviewly/internal/pkg/log"
+	"github.com/miqdadyyy/reviewly/internal/pkg/response"
 )
 
 // @title           Go Project API

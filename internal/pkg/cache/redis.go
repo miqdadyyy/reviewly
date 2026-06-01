@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/Aincrads/go-project-template/internal/pkg/config"
+	"github.com/miqdadyyy/reviewly/internal/pkg/config"
 )
 
 type Redis struct {

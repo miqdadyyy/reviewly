@@ -116,16 +116,16 @@ Full import example:
 
 ```go
 import (
-    examplerp  "github.com/Aincrads/go-project-template/internal/repository/example"
-    examplerpm "github.com/Aincrads/go-project-template/internal/repository/example/models"
-    examplerpi "github.com/Aincrads/go-project-template/internal/repository/example/implementation"
+    examplerp  "github.com/miqdadyyy/reviewly/internal/repository/example"
+    examplerpm "github.com/miqdadyyy/reviewly/internal/repository/example/models"
+    examplerpi "github.com/miqdadyyy/reviewly/internal/repository/example/implementation"
 
-    exampleuc  "github.com/Aincrads/go-project-template/internal/usecase/example"
-    exampleucm "github.com/Aincrads/go-project-template/internal/usecase/example/models"
-    exampleuci "github.com/Aincrads/go-project-template/internal/usecase/example/implementation"
+    exampleuc  "github.com/miqdadyyy/reviewly/internal/usecase/example"
+    exampleucm "github.com/miqdadyyy/reviewly/internal/usecase/example/models"
+    exampleuci "github.com/miqdadyyy/reviewly/internal/usecase/example/implementation"
 
-    httpmiddleware "github.com/Aincrads/go-project-template/internal/middleware/http"
-    httphandler    "github.com/Aincrads/go-project-template/internal/handler/http"
+    httpmiddleware "github.com/miqdadyyy/reviewly/internal/middleware/http"
+    httphandler    "github.com/miqdadyyy/reviewly/internal/handler/http"
 )
 ```
 
@@ -299,7 +299,7 @@ GitHub Actions on push/PR to `main`:
 ## Module
 
 ```
-module: github.com/Aincrads/go-project-template
+module: github.com/miqdadyyy/reviewly
 go: 1.26.2
 ```
 

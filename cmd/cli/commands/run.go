@@ -6,8 +6,8 @@ import (
 
 	"github.com/urfave/cli/v2"
 
-	"github.com/Aincrads/go-project-template/cmd/cli/runner"
-	"github.com/Aincrads/go-project-template/cmd/cli/ui"
+	"github.com/miqdadyyy/reviewly/cmd/cli/runner"
+	"github.com/miqdadyyy/reviewly/cmd/cli/ui"
 )
 
 func InitStartCommand(app *runner.App) []*cli.Command {

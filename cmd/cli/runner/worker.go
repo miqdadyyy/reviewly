@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/Aincrads/go-project-template/internal/constant"
-	"github.com/Aincrads/go-project-template/internal/pkg/pubsub"
+	"github.com/miqdadyyy/reviewly/internal/constant"
+	"github.com/miqdadyyy/reviewly/internal/pkg/pubsub"
 )
 
 func RunWorker(ctx context.Context, app *App) error {

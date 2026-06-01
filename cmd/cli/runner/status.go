@@ -7,8 +7,8 @@ import (
 
 	processstats "github.com/shirou/gopsutil/v4/process"
 
-	"github.com/Aincrads/go-project-template/internal/constant"
-	"github.com/Aincrads/go-project-template/internal/pkg/config"
+	"github.com/miqdadyyy/reviewly/internal/constant"
+	"github.com/miqdadyyy/reviewly/internal/pkg/config"
 )
 
 type ServiceStatus struct {

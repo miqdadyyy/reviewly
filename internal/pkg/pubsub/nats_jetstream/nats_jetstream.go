@@ -7,11 +7,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Aincrads/go-project-template/internal/constant"
-	"github.com/Aincrads/go-project-template/internal/pkg/config"
-	errorspkg "github.com/Aincrads/go-project-template/internal/pkg/errors"
-	"github.com/Aincrads/go-project-template/internal/pkg/log"
-	"github.com/Aincrads/go-project-template/internal/pkg/pubsub"
+	"github.com/miqdadyyy/reviewly/internal/constant"
+	"github.com/miqdadyyy/reviewly/internal/pkg/config"
+	errorspkg "github.com/miqdadyyy/reviewly/internal/pkg/errors"
+	"github.com/miqdadyyy/reviewly/internal/pkg/log"
+	"github.com/miqdadyyy/reviewly/internal/pkg/pubsub"
 	"github.com/nats-io/nats.go"
 )
 

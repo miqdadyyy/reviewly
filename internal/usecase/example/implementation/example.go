@@ -5,12 +5,12 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/Aincrads/go-project-template/internal/constant"
-	"github.com/Aincrads/go-project-template/internal/pkg/errors"
-	"github.com/Aincrads/go-project-template/internal/pkg/log"
-	"github.com/Aincrads/go-project-template/internal/pkg/pubsub"
-	examplerp "github.com/Aincrads/go-project-template/internal/repository/example"
-	exampleuc "github.com/Aincrads/go-project-template/internal/usecase/example"
+	"github.com/miqdadyyy/reviewly/internal/constant"
+	"github.com/miqdadyyy/reviewly/internal/pkg/errors"
+	"github.com/miqdadyyy/reviewly/internal/pkg/log"
+	"github.com/miqdadyyy/reviewly/internal/pkg/pubsub"
+	examplerp "github.com/miqdadyyy/reviewly/internal/repository/example"
+	exampleuc "github.com/miqdadyyy/reviewly/internal/usecase/example"
 )
 
 type ExampleUsecase struct {

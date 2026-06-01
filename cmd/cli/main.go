@@ -6,7 +6,7 @@ import (
 
 	"github.com/urfave/cli/v2"
 
-	"github.com/Aincrads/go-project-template/cmd/cli/ui"
+	"github.com/miqdadyyy/reviewly/cmd/cli/ui"
 )
 
 func main() {
