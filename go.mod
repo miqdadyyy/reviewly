@@ -12,14 +12,12 @@ require (
 	github.com/gofiber/utils/v2 v2.0.4
 	github.com/gofrs/uuid v4.0.0+incompatible
 	github.com/golang-jwt/jwt v3.2.2+incompatible
-	github.com/google/logger v1.1.1
 	github.com/google/uuid v1.6.0
 	github.com/google/wire v0.5.0
 	github.com/guregu/null/v5 v5.0.0
 	github.com/lestrrat-go/file-rotatelogs v2.4.0+incompatible
 	github.com/miqdadyyy/flaggo v0.0.0-20260504151138-91a6d083df75
 	github.com/nats-io/nats.go v1.51.0
-	github.com/nsqio/go-nsq v1.1.0
 	github.com/redis/go-redis/v9 v9.18.0
 	github.com/rifflock/lfshook v0.0.0-20180920164130-b9218ef580f5
 	github.com/rizalgowandy/cronx v1.11.0
@@ -28,8 +26,7 @@ require (
 	github.com/swaggo/swag/v2 v2.0.0-rc5
 	github.com/urfave/cli/v2 v2.27.5
 	github.com/yokeTH/gofiber-scalar/scalar/v3 v3.1.10
-	google.golang.org/grpc v1.61.0
-	google.golang.org/protobuf v1.33.0
+	golang.org/x/sync v0.20.0
 	gopkg.in/tylerb/graceful.v1 v1.2.15
 	gorm.io/driver/postgres v1.6.0
 	gorm.io/driver/sqlite v1.6.0
@@ -73,7 +70,6 @@ require (
 	github.com/gofiber/schema v1.7.1 // indirect
 	github.com/golang/mock v1.4.4 // indirect
 	github.com/golang/protobuf v1.5.3 // indirect
-	github.com/golang/snappy v0.0.4 // indirect
 	github.com/gomodule/redigo v1.9.2 // indirect
 	github.com/hashicorp/errwrap v1.1.0 // indirect
 	github.com/hashicorp/go-multierror v1.1.1 // indirect
@@ -140,12 +136,12 @@ require (
 	go.yaml.in/yaml/v3 v3.0.4 // indirect
 	golang.org/x/crypto v0.51.0 // indirect
 	golang.org/x/net v0.54.0 // indirect
-	golang.org/x/sync v0.20.0 // indirect
 	golang.org/x/sys v0.44.0 // indirect
 	golang.org/x/text v0.37.0 // indirect
 	golang.org/x/time v0.15.0 // indirect
 	golang.org/x/tools v0.45.0 // indirect
-	google.golang.org/genproto/googleapis/rpc v0.0.0-20231106174013-bbf56f31fb17 // indirect
+	google.golang.org/grpc v1.61.0 // indirect
+	google.golang.org/protobuf v1.33.0 // indirect
 	gopkg.in/ini.v1 v1.67.0 // indirect
 	gopkg.in/yaml.v2 v2.4.0 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
