@@ -11,6 +11,7 @@ import (
 	"github.com/Aincrads/go-project-template/internal/constant"
 	"github.com/Aincrads/go-project-template/internal/pkg/config"
 	"github.com/Aincrads/go-project-template/internal/pkg/encryption"
+	internaljwt "github.com/Aincrads/go-project-template/internal/pkg/jwt"
 	"github.com/Aincrads/go-project-template/internal/pkg/pubsub"
 	"github.com/Aincrads/go-project-template/internal/pkg/pubsub/nats_jetstream"
 )
@@ -74,4 +75,8 @@ func ProvidePubSub(cfg config.Config) pubsub.IPubSub {
 
 func ProvideEncryptionProvider(cfg config.Config) encryption.IEncryptionProvider {
 	return encryption.NewAESEncryptionProvider(cfg)
+}
+
+func ProvideJWTClient(cfg config.Config) internaljwt.IJWTClient {
+	return internaljwt.NewJWTClient(cfg.JWT)
 }

@@ -7,10 +7,11 @@ import (
 )
 
 func InitializeCommands() []*cli.Command {
-	h := InitHandler()
+	app := InitApp()
 
 	cmd := make([]*cli.Command, 0)
-	cmd = append(cmd, commands.InitExampleCommand(h)...)
+	cmd = append(cmd, commands.InitRunCommand(app)...)
+	cmd = append(cmd, commands.InitExampleCommand(app.CLIHandler)...)
 
 	return cmd
 }

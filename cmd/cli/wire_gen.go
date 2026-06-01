@@ -7,7 +7,12 @@
 package main
 
 import (
+	"github.com/Aincrads/go-project-template/cmd/cli/runner"
 	"github.com/Aincrads/go-project-template/internal/handler/cli"
+	"github.com/Aincrads/go-project-template/internal/handler/cron"
+	"github.com/Aincrads/go-project-template/internal/handler/http"
+	"github.com/Aincrads/go-project-template/internal/handler/worker"
+	http2 "github.com/Aincrads/go-project-template/internal/middleware/http"
 	"github.com/Aincrads/go-project-template/internal/pkg/provider"
 	"github.com/Aincrads/go-project-template/internal/pkg/repository"
 	"github.com/Aincrads/go-project-template/internal/repository/example/implementation"
@@ -17,23 +22,39 @@ import (
 
 // Injectors from wire.go:
 
-func InitHandler() *cli.Handler {
+func InitApp() *runner.App {
 	config := provider.ProvideConfig()
-	logger := provider.ProvideCLILogger(config)
+	iPubSub := provider.ProvidePubSub(config)
+	flaggo := provider.ProvideFlaggo(config)
+	logger := provider.ProvideAppLogger(config)
 	db := provider.ProvideDatabase(config)
 	iEncryptionProvider := provider.ProvideEncryptionProvider(config)
 	baseRepository := repository.NewBaseRepository(db, iEncryptionProvider)
 	iExampleRepository := implementation.NewExampleRepository(baseRepository)
-	iPubSub := provider.ProvidePubSub(config)
 	iExampleUsecase := implementation2.NewExampleUsecase(iExampleRepository, iPubSub)
-	handler := cli.NewHandler(logger, iExampleUsecase)
-	return handler
+	handler := http.NewHandler(config, logger, flaggo, iExampleUsecase)
+	workerHandler := worker.NewHandler(logger, iExampleUsecase)
+	cronHandler := cron.NewHandler(logger, iExampleUsecase)
+	cliHandler := cli.NewHandler(logger, iExampleUsecase)
+	ijwtClient := provider.ProvideJWTClient(config)
+	httpMiddleware := http2.NewHttpMiddleware(ijwtClient)
+	app := &runner.App{
+		Config:         config,
+		PubSub:         iPubSub,
+		Flaggo:         flaggo,
+		HTTPHandler:    handler,
+		WorkerHandler:  workerHandler,
+		CronHandler:    cronHandler,
+		CLIHandler:     cliHandler,
+		HTTPMiddleware: httpMiddleware,
+	}
+	return app
 }
 
 // wire.go:
 
 var (
-	PkgSet = wire.NewSet(provider.ProvideConfig, provider.ProvideDatabase, provider.ProvidePubSub, provider.ProvideCLILogger, provider.ProvideEncryptionProvider, repository.NewBaseRepository)
+	PkgSet = wire.NewSet(provider.ProvideConfig, provider.ProvideDatabase, provider.ProvidePubSub, provider.ProvideAppLogger, provider.ProvideEncryptionProvider, provider.ProvideJWTClient, provider.ProvideFlaggo, repository.NewBaseRepository)
 
 	RepoSet = wire.NewSet(implementation.NewExampleRepository)
 
@@ -42,6 +63,6 @@ var (
 	AllSet = wire.NewSet(
 		PkgSet,
 		RepoSet,
-		UsecaseSet, cli.NewHandler,
+		UsecaseSet, http.NewHandler, worker.NewHandler, cron.NewHandler, cli.NewHandler, http2.NewHttpMiddleware, wire.Struct(new(runner.App), "*"),
 	)
 )
