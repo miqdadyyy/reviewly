@@ -1,0 +1,19 @@
+version: "2"
+linters:
+  settings:
+    govet:
+      disable-all: false
+      disable:
+        - defers
+  exclusions:
+    rules:
+      - linters:
+          - errcheck
+        source: "^\\s*defer\\s+"
+
+run:
+  timeout: "5m"
+  go: "1.26"
+  relative-path-mode: wd
+severity:
+  default: info

@@ -1,0 +1,6 @@
+{
+  "example": {
+    "enabled": false,
+    "rollout": 0
+  }
+}

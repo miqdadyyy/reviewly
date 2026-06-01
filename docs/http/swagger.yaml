@@ -1,0 +1,30 @@
+basePath: /
+info:
+  contact:
+    email: support@swagger.io
+    name: API Support
+    url: http://www.swagger.io/support
+  description: This is the API documentation for the Monogo service.
+  license:
+    name: Apache 2.0
+    url: http://www.apache.org/licenses/LICENSE-2.0.html
+  termsOfService: http://swagger.io/terms/
+  title: Go Project API
+  version: "1.0"
+paths:
+  /example:
+    get:
+      consumes:
+      - application/json
+      description: Just Get Example
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+        "500":
+          description: Internal Server Error
+      summary: Get Example
+      tags:
+      - Space
+swagger: "2.0"

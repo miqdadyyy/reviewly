@@ -1,0 +1,10 @@
+.DS_Store
+
+vendor/
+.idea/
+out/
+tmp/
+bin/
+
+coverage.out
+*.log*

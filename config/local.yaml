@@ -1,0 +1,85 @@
+app:
+  name: "Go Project App"
+
+database:
+  driver: "sqlite"
+  dsn: "host=127.0.0.1 user=admin password=admin dbname=database port=5432 sslmode=disable"
+  #  replicas:
+  #    - "host=127.0.0.1 user=admin password=admin dbname=database port=5432 sslmode=disable"
+  max-idle-connections: 10
+  max-open-connections: 100
+  host: "127.0.0.1"
+  port: 5432
+  username: "admin"
+  password: "admin"
+  database_name: "database"
+
+http_app:
+  host: "0.0.0.0"
+  port: 8080
+  debug: true
+  docs: true
+  flaggo: true
+
+cron_app:
+  host: "0.0.0.0"
+  port: 8081
+
+worker_app:
+  provider: "nats"
+  nsq:
+    prefix: "example_"
+    deferred_time_in_second: 5
+    nsqd_host: "localhost"
+    nsqd_port: "4150"
+    nsq_lookupd_address: "127.0.0.1:4161"
+    default_max_in_flight: 100
+    default_max_attempt: 5
+    default_workers: 50
+  redis:
+    connection: "redis://localhost:6379"
+  nats:
+    url: "nats://127.0.0.1:4222"
+
+flaggo:
+  provider: file # file / redis
+  auth:
+    enabled: true
+    username: admin
+    password: admin
+  redis:
+    connection: "redis://localhost:6379"
+    prefix: "flaggo:"
+  file:
+    path: "storage/flags.json"
+
+redis:
+  connection: "redis://localhost:6379"
+  timeout: 60
+  prefix: "project:"
+
+grpc_app:
+  host: "0.0.0.0"
+  port: 8082
+
+log:
+  file:
+    enable: true
+    stdout: "go-app-%s.log"
+    rotation: false
+
+storage:
+  endpoint: "http://localhost:9000"
+  access_key: "access-key"
+  secret_access_key: "secret-key"
+  use_ssl: true
+  bucket: "bucket"
+  region: "us-west-2"
+
+jwt:
+  secret_key: "test-secret-key"
+  refresh_secret_key: "test-refresh-secret-key"
+  expiration_in_seconds: 3600 # 1h
+
+encryption:
+  database_iv_key: "verysecretkey"

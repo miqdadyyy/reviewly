@@ -1,0 +1,11 @@
+all: true
+testonly: false
+inpackage: false
+with-expecter: true
+dir: "{{.InterfaceDir}}/mocks"
+packages:
+  github.com/Aincrads/go-project-template:
+    config:
+      recursive: true
+#      exclude:
+#        - pkg
