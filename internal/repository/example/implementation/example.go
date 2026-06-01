@@ -1,8 +1,8 @@
 package implementation
 
 import (
-	"github.com/Aincrads/go-project-template/internal/pkg/repository"
-	"github.com/Aincrads/go-project-template/internal/repository/example"
+	"github.com/miqdadyyy/reviewly/internal/pkg/repository"
+	"github.com/miqdadyyy/reviewly/internal/repository/example"
 )
 
 type ExampleRepository struct {

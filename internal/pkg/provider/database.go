@@ -9,7 +9,7 @@ import (
 	"gorm.io/gorm/logger"
 	"gorm.io/plugin/dbresolver"
 
-	"github.com/Aincrads/go-project-template/internal/pkg/config"
+	"github.com/miqdadyyy/reviewly/internal/pkg/config"
 )
 
 func ProvideDatabase(cfg config.Config) *gorm.DB {

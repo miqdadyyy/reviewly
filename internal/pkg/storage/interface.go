@@ -8,7 +8,7 @@ import (
 
 	"github.com/guregu/null/v5"
 
-	"github.com/Aincrads/go-project-template/internal/pkg/log"
+	"github.com/miqdadyyy/reviewly/internal/pkg/log"
 )
 
 type UploadInfo struct {

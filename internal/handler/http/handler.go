@@ -7,10 +7,10 @@ import (
 	"github.com/miqdadyyy/flaggo/web"
 	"github.com/yokeTH/gofiber-scalar/scalar/v3"
 
-	_ "github.com/Aincrads/go-project-template/docs/http"
-	"github.com/Aincrads/go-project-template/internal/pkg/config"
-	"github.com/Aincrads/go-project-template/internal/pkg/log"
-	"github.com/Aincrads/go-project-template/internal/usecase/example"
+	_ "github.com/miqdadyyy/reviewly/docs/http"
+	"github.com/miqdadyyy/reviewly/internal/pkg/config"
+	"github.com/miqdadyyy/reviewly/internal/pkg/log"
+	"github.com/miqdadyyy/reviewly/internal/usecase/example"
 )
 
 type Handler struct {

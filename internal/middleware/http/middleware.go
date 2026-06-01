@@ -1,7 +1,7 @@
 package http
 
 import (
-	"github.com/Aincrads/go-project-template/internal/pkg/jwt"
+	"github.com/miqdadyyy/reviewly/internal/pkg/jwt"
 )
 
 type HttpMiddleware struct {

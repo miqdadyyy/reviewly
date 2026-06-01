@@ -2,10 +2,11 @@ package main
 
 import (
 	"fmt"
-	"log"
 	"os"
 
 	"github.com/urfave/cli/v2"
+
+	"github.com/miqdadyyy/reviewly/cmd/cli/ui"
 )
 
 func main() {
@@ -22,6 +23,7 @@ func main() {
 	}
 
 	if err := app.Run(os.Args); err != nil {
-		log.Fatal(err)
+		_, _ = fmt.Fprintln(os.Stderr, ui.RenderError(err.Error()))
+		os.Exit(1)
 	}
 }
