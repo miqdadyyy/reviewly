@@ -40,18 +40,6 @@ func ProvideCronLogger(cfg config.Config) *log.Logger {
 	)
 }
 
-func ProvideGrpcLogger(cfg config.Config) *log.Logger {
-	return log.InitLogger(
-		cfg,
-		[]constant.ContextKey{
-			constant.ContextRequestUUID,
-			constant.ContextRequestStartTime,
-			constant.ContextRequestFinishTime,
-		},
-		"grpc",
-	)
-}
-
 func ProvideHttpLogger(cfg config.Config) *log.Logger {
 	return log.InitLogger(
 		cfg,

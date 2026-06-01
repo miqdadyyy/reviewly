@@ -12,9 +12,6 @@ cli:
 cron:
 	GOPRIVATE=${REPO} go run ./cmd/cron/
 
-grpc:
-	GOPRIVATE=${REPO} go run ./cmd/grpc/
-
 build-http:
 	GOPRIVATE=${REPO} go build -o ./bin/http ./cmd/http/
 
@@ -29,9 +26,6 @@ build-cron:
 
 wire:
 	wire gen ./...
-
-proto-gen:
-	protoc --proto_path=api/grpc --go_out=api/grpc --go_opt=paths=source_relative --go-grpc_out=api/grpc --go-grpc_opt=paths=source_relative ./api/grpc/*.proto
 
 lint:
 	golangci-lint run ./...

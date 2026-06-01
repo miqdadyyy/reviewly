@@ -3,16 +3,6 @@ app:
 
 database:
   driver: "sqlite"
-  dsn: "host=127.0.0.1 user=admin password=admin dbname=database port=5432 sslmode=disable"
-  #  replicas:
-  #    - "host=127.0.0.1 user=admin password=admin dbname=database port=5432 sslmode=disable"
-  max-idle-connections: 10
-  max-open-connections: 100
-  host: "127.0.0.1"
-  port: 5432
-  username: "admin"
-  password: "admin"
-  database_name: "database"
 
 http_app:
   host: "0.0.0.0"
@@ -27,17 +17,6 @@ cron_app:
 
 worker_app:
   provider: "nats"
-  nsq:
-    prefix: "example_"
-    deferred_time_in_second: 5
-    nsqd_host: "localhost"
-    nsqd_port: "4150"
-    nsq_lookupd_address: "127.0.0.1:4161"
-    default_max_in_flight: 100
-    default_max_attempt: 5
-    default_workers: 50
-  redis:
-    connection: "redis://localhost:6379"
   nats:
     url: "nats://127.0.0.1:4222"
 
@@ -57,10 +36,6 @@ redis:
   connection: "redis://localhost:6379"
   timeout: 60
   prefix: "project:"
-
-grpc_app:
-  host: "0.0.0.0"
-  port: 8082
 
 log:
   file:

@@ -1,6 +1,6 @@
 # Golang Project Template
 
-A production-ready Go project template with multiple application entry points (HTTP, gRPC, Worker, Cron, CLI), clean architecture, and common infrastructure packages built-in.
+A production-ready Go project template with multiple application entry points (HTTP, Worker, Cron, CLI), clean architecture, and common infrastructure packages built-in.
 
 ## Quick Start
 
@@ -9,7 +9,6 @@ A production-ready Go project template with multiple application entry points (H
 - Go 1.26.2+
 - [Wire](https://github.com/google/wire) — dependency injection code generation
 - [golangci-lint](https://golangci-lint.run/) — linting
-- [protoc](https://grpc.io/docs/protoc-installation/) + Go plugins — only if using gRPC
 
 ### Setup
 
@@ -28,7 +27,6 @@ A production-ready Go project template with multiple application entry points (H
 3. Run the desired application:
    ```bash
    make http     # HTTP server  (default: 0.0.0.0:8080)
-   make grpc     # gRPC server  (default: 0.0.0.0:8082)
    make worker   # Message queue worker
    make cron     # Cron job scheduler (default: 0.0.0.0:8081)
    make cli      # CLI commands
@@ -54,8 +52,6 @@ Based on [Golang Standard Project Layout](https://github.com/golang-standards/pr
 
 ```
 .
-├── api/
-│   └── grpc/                        # Protobuf definitions (.proto) and generated Go code
 ├── cmd/                             # Application entry points
 │   ├── http/                        # HTTP server (Fiber v3)
 │   │   ├── main.go                  # Server bootstrap, middleware chain, graceful shutdown
@@ -63,9 +59,6 @@ Based on [Golang Standard Project Layout](https://github.com/golang-standards/pr
 │   │   ├── routes/                  # Route group definitions (one file per domain)
 │   │   ├── wire.go                  # Wire provider sets
 │   │   └── wire_gen.go              # Generated Wire code (do not edit)
-│   ├── grpc/                        # gRPC server
-│   │   ├── main.go                  # Server bootstrap with interceptors
-│   │   └── services.go              # gRPC service registration
 │   ├── worker/                      # Message queue consumer
 │   │   ├── main.go                  # PubSub client bootstrap, graceful shutdown
 │   │   └── consumers.go             # Topic subscription registration
@@ -83,13 +76,11 @@ Based on [Golang Standard Project Layout](https://github.com/golang-standards/pr
 │   ├── entity/                      # Domain entities and shared response models
 │   ├── handler/                     # Request handlers per transport
 │   │   ├── http/                    # HTTP handlers (Fiber)
-│   │   ├── grpc/                    # gRPC handlers
 │   │   ├── worker/                  # Worker message handlers
 │   │   ├── cron/                    # Cron job handlers
 │   │   └── cli/                     # CLI command handlers
 │   ├── middleware/                   # Middleware per transport
 │   │   ├── http/                    # HTTP middleware (auth, request meta)
-│   │   ├── grpc/                    # gRPC interceptors
 │   │   └── cron/                    # Cron interceptors
 │   ├── repository/                  # Data access layer
 │   │   └── <domain>/
@@ -116,7 +107,7 @@ Based on [Golang Standard Project Layout](https://github.com/golang-standards/pr
 │       │   ├── nats_jetstream/      # NATS JetStream implementation
 │       │   └── redis/               # Redis Pub/Sub implementation
 │       ├── repository/              # Base repository with common CRUD operations
-│       ├── response/                # HTTP & gRPC response helpers (with request metadata)
+│       ├── response/                # HTTP response helpers (with request metadata)
 │       ├── storage/                 # Object storage (S3/MinIO)
 │       ├── str/                     # String utilities
 │       └── validator/               # Request validation (go-playground/validator)
@@ -137,7 +128,7 @@ The project follows **Clean Architecture** with three main layers:
 Handler (Transport) → Usecase (Business Logic) → Repository (Data Access)
 ```
 
-- **Handler** — Transport layer (HTTP, gRPC, worker, cron, CLI). Handles request parsing, validation, and response formatting. Each transport has its own handler package.
+- **Handler** — Transport layer (HTTP, worker, cron, CLI). Handles request parsing, validation, and response formatting. Each transport has its own handler package.
 - **Usecase** — Business logic layer. Contains application rules independent of transport. Receives repository interfaces and infrastructure clients via constructor injection.
 - **Repository** — Data access layer. Abstracts database operations behind interfaces. Uses GORM models for schema definition.
 
@@ -160,7 +151,6 @@ All configuration is managed via YAML files in `config/`. Key sections:
 | `app`        | Application name                                     |
 | `database`   | Database driver (`sqlite`/`postgres`), DSN, connection pool settings |
 | `http_app`   | HTTP server host, port, debug mode                   |
-| `grpc_app`   | gRPC server host and port                            |
 | `cron_app`   | Cron server host and port                            |
 | `worker_app` | Worker provider (`nsq`, `nats`, `redis`) and provider-specific config |
 | `log`        | Log file settings (enable, rotation, stdout format)  |
@@ -174,7 +164,6 @@ All configuration is managed via YAML files in `config/`. Key sections:
 ```bash
 # Run applications
 make http             # Run HTTP server
-make grpc             # Run gRPC server
 make worker           # Run message queue worker
 make cron             # Run cron scheduler
 make cli              # Run CLI commands
@@ -220,7 +209,6 @@ GitHub Actions workflow (`.github/workflows/build.yaml`) runs on push/PR to `mai
 | Package | Purpose |
 |---------|---------|
 | [Fiber v3](https://gofiber.io/) | HTTP framework |
-| [gRPC](https://grpc.io/) | RPC framework |
 | [GORM](https://gorm.io/) | ORM (Postgres, SQLite) with read replica support |
 | [Viper](https://github.com/spf13/viper) | Configuration management |
 | [Wire](https://github.com/google/wire) | Compile-time dependency injection |

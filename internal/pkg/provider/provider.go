@@ -13,8 +13,6 @@ import (
 	"github.com/Aincrads/go-project-template/internal/pkg/encryption"
 	"github.com/Aincrads/go-project-template/internal/pkg/pubsub"
 	"github.com/Aincrads/go-project-template/internal/pkg/pubsub/nats_jetstream"
-	"github.com/Aincrads/go-project-template/internal/pkg/pubsub/nsq"
-	"github.com/Aincrads/go-project-template/internal/pkg/pubsub/redis"
 )
 
 func ProvideConfig() config.Config {
@@ -67,10 +65,6 @@ func ProvideFlaggo(cfg config.Config) *flaggo.Flaggo {
 
 func ProvidePubSub(cfg config.Config) pubsub.IPubSub {
 	switch cfg.WorkerApp.Provider {
-	case constant.WorkerProviderNSQ:
-		return nsq.NewNSQPubSub(cfg)
-	case constant.WorkerProviderRedis:
-		return redis.NewRedisPubSub(cfg)
 	case constant.WorkerProviderNATS:
 		return nats_jetstream.NewNATSJetStreamPubSub(cfg)
 	}

@@ -61,11 +61,6 @@ type (
 		URL string `mapstructure:"url"`
 	}
 
-	GrpcAppConfig struct {
-		Host string
-		Port int
-	}
-
 	LogConfig struct {
 		File struct {
 			Enable   bool   `mapstructure:"enable"`
@@ -121,6 +116,5 @@ type (
 		HttpApp    HttpAppConfig    `mapstructure:"http_app"`
 		CronApp    CronAppConfig    `mapstructure:"cron_app"`
 		WorkerApp  WorkerAppConfig  `mapstructure:"worker_app"`
-		GrpcApp    GrpcAppConfig    `mapstructure:"grpc_app"`
 	}
 )

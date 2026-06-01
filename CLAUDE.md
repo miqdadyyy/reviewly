@@ -8,7 +8,6 @@ Development guide and conventions for the Go Project Template.
 make mod              # Download dependencies
 make wire             # Generate Wire DI code (run after changing wire.go)
 make http             # Run HTTP server (0.0.0.0:8080)
-make grpc             # Run gRPC server (0.0.0.0:8082)
 make worker           # Run message queue worker
 make cron             # Run cron scheduler (0.0.0.0:8081)
 make cli              # Run CLI commands
@@ -20,7 +19,6 @@ make proto-gen        # Generate protobuf Go code
 ## Project Layout
 
 ```
-cmd/<app>/main.go       Entry point per application (http, grpc, worker, cron, cli)
 cmd/<app>/wire.go       Wire provider sets for DI
 cmd/<app>/wire_gen.go   Generated Wire code — DO NOT EDIT manually
 internal/handler/       Transport layer (one subdir per transport)
@@ -32,7 +30,6 @@ internal/middleware/     Middleware per transport
 internal/pkg/           Internal shared packages (config, errors, log, pubsub, etc.)
 config/                 YAML config files (loaded by APP_ENV, default: local)
 tools/migrations/       Database migration files (golang-migrate format)
-api/grpc/               Protobuf definitions and generated code
 ```
 
 ## Architecture Conventions
@@ -57,7 +54,7 @@ All layers communicate through **interfaces**. Dependencies are injected via Goo
 4. **Define the usecase interface** in `internal/usecase/<domain>/interface.go`
 5. **Implement the usecase** in `internal/usecase/<domain>/implementation/`
 6. **Create handlers** in `internal/handler/<transport>/` (e.g., `internal/handler/http/`)
-7. **Register routes/services** in `cmd/<app>/` (e.g., `cmd/http/routes/`, `cmd/grpc/services.go`)
+7. **Register routes/services** in `cmd/<app>/` (e.g., `cmd/http/routes/`)
 8. **Wire it up** — add providers to `cmd/<app>/wire.go` and run `make wire`
 
 ### Interface Naming
@@ -229,10 +226,6 @@ app.Subscribe(ctx, constant.PubSubTopicTest, handler.HandleExample,
 - `AuthorizationMiddleware()` — Bearer token validation via JWT, injects user ID into context
 - Fiber built-ins: recover, CORS, logger
 
-### gRPC
-
-- `AttachMetadataInterceptor` — unary interceptor for request metadata
-
 ### Cron
 
 - cronx interceptors: RequestID, Recover, DefaultWorkerPool, LoggerInterceptor
@@ -255,7 +248,7 @@ logger.Info("message")
 logger.Error("error message")
 ```
 
-Per-transport logger providers in `internal/pkg/provider/logger.go` (HTTP, gRPC, cron, CLI, worker).
+Per-transport logger providers in `internal/pkg/provider/logger.go` (HTTP, cron, CLI, worker).
 
 ## Testing
 
