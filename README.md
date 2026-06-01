@@ -1,6 +1,6 @@
 # Golang Project Template
 
-A production-ready Go project template with multiple application entry points (HTTP, Worker, Cron, CLI), clean architecture, and common infrastructure packages built-in.
+A production-ready Go project template with a single CLI entry point that manages HTTP, Worker, and Cron runtime services, plus clean architecture and common infrastructure packages built-in.
 
 ## Quick Start
 
@@ -24,12 +24,10 @@ A production-ready Go project template with multiple application entry points (H
    make wire   # Generate Wire dependency injection code
    ```
 
-3. Run the desired application:
+3. Generate the CLI binary or run commands directly:
    ```bash
-   make http     # HTTP server  (default: 0.0.0.0:8080)
-   make worker   # Message queue worker
-   make cron     # Cron job scheduler (default: 0.0.0.0:8081)
-   make cli      # CLI commands
+   make run      # Start HTTP + worker + cron in one process
+   make cli      # Run CLI commands directly
    ```
 
 ## Environment Configuration
@@ -38,10 +36,10 @@ The app reads `APP_ENV` to determine which config file to load from `config/`. D
 
 ```bash
 # Use a different environment
-APP_ENV=dev make http
+APP_ENV=dev make run
 
 # Or pass a config path directly
-go run ./cmd/http/ -config /path/to/config.yaml
+go run ./cmd/cli/ start -config /path/to/config.yaml
 ```
 
 Environment variables can override config values using double-underscore notation (e.g., `DATABASE__DSN` overrides `database.dsn`).
@@ -53,22 +51,12 @@ Based on [Golang Standard Project Layout](https://github.com/golang-standards/pr
 ```
 .
 ├── cmd/                             # Application entry points
-│   ├── http/                        # HTTP server (Fiber v3)
-│   │   ├── main.go                  # Server bootstrap, middleware chain, graceful shutdown
-│   │   ├── route.go                 # Top-level route registration
-│   │   ├── routes/                  # Route group definitions (one file per domain)
-│   │   ├── wire.go                  # Wire provider sets
-│   │   └── wire_gen.go              # Generated Wire code (do not edit)
-│   ├── worker/                      # Message queue consumer
-│   │   ├── main.go                  # PubSub client bootstrap, graceful shutdown
-│   │   └── consumers.go             # Topic subscription registration
-│   ├── cron/                        # Cron job scheduler (cronx)
-│   │   ├── main.go                  # Cron manager bootstrap with interceptors
-│   │   └── job.go                   # Job schedule registration
 │   └── cli/                         # CLI commands (urfave/cli)
 │       ├── main.go                  # CLI app bootstrap
 │       ├── command.go               # Command registration
-│       └── commands/                # Command implementations
+│       ├── commands/                # start/stop/restart/status/example commands
+│       ├── runner/                  # HTTP/worker/cron orchestration and daemon helpers
+│       └── ui/                      # Lip Gloss-based terminal rendering helpers
 ├── config/
 │   └── local.yaml                   # Application configuration (per-environment)
 ├── internal/
@@ -128,7 +116,7 @@ The project follows **Clean Architecture** with three main layers:
 Handler (Transport) → Usecase (Business Logic) → Repository (Data Access)
 ```
 
-- **Handler** — Transport layer (HTTP, worker, cron, CLI). Handles request parsing, validation, and response formatting. Each transport has its own handler package.
+- **Handler** — Transport layer (HTTP, worker, cron, CLI). Handles request parsing, validation, and response formatting. Each transport still has its own handler package even though runtime startup is unified under `cmd/cli`.
 - **Usecase** — Business logic layer. Contains application rules independent of transport. Receives repository interfaces and infrastructure clients via constructor injection.
 - **Repository** — Data access layer. Abstracts database operations behind interfaces. Uses GORM models for schema definition.
 
@@ -137,8 +125,8 @@ Each layer communicates through **interfaces**, and dependencies are injected at
 ### Dependency Injection Flow
 
 ```
-cmd/<app>/wire.go          → Defines provider sets (Pkg, Repo, Usecase, Handler)
-cmd/<app>/wire_gen.go      → Generated initialization code (do not edit)
+cmd/cli/wire.go            → Unified provider sets for CLI + HTTP + worker + cron handlers
+cmd/cli/wire_gen.go        → Generated initialization code (do not edit)
 internal/pkg/provider/     → Infrastructure providers (config, DB, logger, pubsub)
 ```
 
@@ -162,16 +150,21 @@ All configuration is managed via YAML files in `config/`. Key sections:
 ## Commands
 
 ```bash
-# Run applications
-make http             # Run HTTP server
-make worker           # Run message queue worker
-make cron             # Run cron scheduler
-make cli              # Run CLI commands
+# Start all runtime services
+make run              # Start HTTP server + worker + cron together
+
+# Run CLI commands
+make cli              # Run CLI command entrypoint
+
+# Direct CLI examples
+go run ./cmd/cli/ start              # Start in background
+go run ./cmd/cli/ start --foreground # Start attached
+go run ./cmd/cli/ stop               # Stop background process
+go run ./cmd/cli/ restart            # Restart background process
+go run ./cmd/cli/ status             # Show PID, uptime, CPU, memory, HTTP/Cron/Worker status
 
 # Build binaries
-make build-http       # Build HTTP binary
 make build-cli        # Build CLI binary
-make build-cron       # Build cron binary
 
 # Code generation
 make wire             # Generate dependency injection (Wire)
@@ -187,21 +180,21 @@ make mod              # Download Go module dependencies
 
 ## Docker
 
-Multi-stage Dockerfile builds all binaries into a minimal Alpine image:
+Multi-stage Dockerfile builds a single CLI binary into a minimal Alpine image:
 
 ```bash
 docker build -t go-project-template .
 docker run -p 8080:8080 -e APP_ENV=production go-project-template
 ```
 
-The image includes `http`, `nsq`, `cron`, and `cli` binaries. Default entrypoint is `/app/http`.
+The image includes only the `cli` binary. Default entrypoint is `/app/cli start --foreground`.
 
 ## CI/CD
 
 GitHub Actions workflow (`.github/workflows/build.yaml`) runs on push/PR to `main`:
 
 1. **Lint** — golangci-lint
-2. **Build** — `go build -v ./cmd/http`
+2. **Build** — `go build -v ./cmd/cli`
 3. **Test** — `make cover` (tests with coverage)
 
 ## Key Dependencies
@@ -219,6 +212,8 @@ GitHub Actions workflow (`.github/workflows/build.yaml`) runs on push/PR to `mai
 | [cronx](https://github.com/rizalgowandy/cronx) | Cron scheduler with interceptors |
 | [golang-migrate](https://github.com/golang-migrate/migrate) | Database migrations |
 | [urfave/cli](https://github.com/urfave/cli) | CLI framework |
+| [Lip Gloss](https://github.com/charmbracelet/lipgloss) | Styled terminal output for lifecycle/status commands |
+| [gopsutil](https://github.com/shirou/gopsutil) | Process metrics for `cli status` |
 | [go-playground/validator](https://github.com/go-playground/validator) | Struct validation |
 | [golang-jwt](https://github.com/golang-jwt/jwt) | JWT authentication |
 | [AWS SDK v2](https://github.com/aws/aws-sdk-go-v2) | S3/MinIO object storage |
@@ -229,7 +224,7 @@ GitHub Actions workflow (`.github/workflows/build.yaml`) runs on push/PR to `mai
 
 ### HTTP Utilities (Docs, Feature Flags, Metrics)
 
-These utilities are exposed under the `/utility` route group and can be toggled via `http_app` config flags.
+These utilities are exposed under the `/utility` route group and can be toggled via `http_app` config flags. They are served by the HTTP service started via `cli start` / `make run`.
 
 - API Docs UI (Swagger via Scalar)
   - Toggle: `http_app.docs: true`
@@ -258,7 +253,29 @@ These utilities are exposed under the `/utility` route group and can be toggled 
 
 #### Generating/Updating API Docs
 
-If you change handlers or annotations, regenerate the Swagger files located in `docs/http` using your preferred Swagger generation tool. This project currently checks in `docs/http/swagger.json` and `docs/http/docs.go` (for runtime registration), and serves an interactive UI via Scalar at `/utility/docs`.
+If you change handlers or annotations, regenerate the Swagger files located in `docs/http` using your preferred Swagger generation tool. This project currently checks in `docs/http/swagger.json` and `docs/http/docs.go` (for runtime registration), serves an interactive UI via Scalar at `/utility/docs`, and points the `swag` Make target at `cmd/cli/runner/http.go`.
+
+## CLI Lifecycle Commands
+
+The unified runtime is managed through `cmd/cli`.
+
+- `start` — starts HTTP, worker, and cron together
+  - default: daemonized/background mode
+  - `--foreground`: attached mode for Docker and local debugging
+- `stop` — stops the background runtime using the PID file at `/tmp/reviewly-cli.pid`
+- `restart` — restarts the background runtime, or starts it if not already running
+- `status` — shows process/runtime details including:
+  - running state
+  - PID
+  - uptime
+  - CPU usage
+  - memory RSS
+  - executable path
+  - HTTP bind/port status
+  - Cron bind/port status
+  - Worker provider/state
+
+Background `start` writes stdout/stderr to the configured app log destination (for example `go-app-app.log` when `log.file.stdout` is `go-app-%s.log`).
 
 ### Configuration Additions
 
