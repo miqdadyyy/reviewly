@@ -28,4 +28,4 @@ ENV APP_ENV=production
 # Exposing app ports
 EXPOSE 8080
 # Auto-run all services on container start
-ENTRYPOINT ["/app/cli", "run"]
+ENTRYPOINT ["/app/cli", "run", "--foreground"]

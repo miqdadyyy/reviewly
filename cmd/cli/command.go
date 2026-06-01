@@ -11,6 +11,8 @@ func InitializeCommands() []*cli.Command {
 
 	cmd := make([]*cli.Command, 0)
 	cmd = append(cmd, commands.InitRunCommand(app)...)
+	cmd = append(cmd, commands.InitStopCommand()...)
+	cmd = append(cmd, commands.InitRestartCommand(app)...)
 	cmd = append(cmd, commands.InitExampleCommand(app.CLIHandler)...)
 
 	return cmd
