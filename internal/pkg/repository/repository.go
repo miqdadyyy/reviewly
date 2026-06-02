@@ -5,8 +5,8 @@ import (
 
 	"gorm.io/gorm"
 
-	"github.com/Aincrads/go-project-template/internal/pkg/cache"
-	"github.com/Aincrads/go-project-template/internal/pkg/encryption"
+	"github.com/miqdadyyy/reviewly/internal/pkg/cache"
+	"github.com/miqdadyyy/reviewly/internal/pkg/encryption"
 )
 
 type BaseRepository struct {

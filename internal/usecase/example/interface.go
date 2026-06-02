@@ -3,7 +3,7 @@ package example
 import (
 	"context"
 
-	"github.com/Aincrads/go-project-template/internal/pkg/errors"
+	"github.com/miqdadyyy/reviewly/internal/pkg/errors"
 )
 
 type IExampleUsecase interface {

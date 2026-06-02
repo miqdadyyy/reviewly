@@ -7,20 +7,31 @@ Development guide and conventions for the Go Project Template.
 ```bash
 make mod              # Download dependencies
 make wire             # Generate Wire DI code (run after changing wire.go)
-make http             # Run HTTP server (0.0.0.0:8080)
-make worker           # Run message queue worker
-make cron             # Run cron scheduler (0.0.0.0:8081)
+make run              # Start HTTP + worker + cron together
 make cli              # Run CLI commands
 make lint             # Run golangci-lint
 make cover            # Run tests with coverage
 make proto-gen        # Generate protobuf Go code
 ```
 
+Direct CLI lifecycle commands:
+
+```bash
+go run ./cmd/cli/ start              # Start background runtime
+go run ./cmd/cli/ start --foreground # Start attached runtime
+go run ./cmd/cli/ stop               # Stop background runtime
+go run ./cmd/cli/ restart            # Restart background runtime
+go run ./cmd/cli/ status             # Show PID, uptime, CPU, memory, HTTP/Cron/Worker status
+```
+
 ## Project Layout
 
 ```
-cmd/<app>/wire.go       Wire provider sets for DI
-cmd/<app>/wire_gen.go   Generated Wire code — DO NOT EDIT manually
+cmd/cli/wire.go         Unified Wire provider sets for CLI + HTTP + worker + cron
+cmd/cli/wire_gen.go     Generated Wire code — DO NOT EDIT manually
+cmd/cli/commands/       CLI command implementations (`start`, `stop`, `restart`, `status`, etc.)
+cmd/cli/runner/         Runtime orchestration, daemon helpers, status collection
+cmd/cli/ui/             Lip Gloss terminal rendering helpers
 internal/handler/       Transport layer (one subdir per transport)
 internal/usecase/       Business logic layer
 internal/repository/    Data access layer
@@ -54,8 +65,8 @@ All layers communicate through **interfaces**. Dependencies are injected via Goo
 4. **Define the usecase interface** in `internal/usecase/<domain>/interface.go`
 5. **Implement the usecase** in `internal/usecase/<domain>/implementation/`
 6. **Create handlers** in `internal/handler/<transport>/` (e.g., `internal/handler/http/`)
-7. **Register routes/services** in `cmd/<app>/` (e.g., `cmd/http/routes/`)
-8. **Wire it up** — add providers to `cmd/<app>/wire.go` and run `make wire`
+7. **Register routes/services** in `cmd/cli/runner/` or shared route packages (for example `cmd/http/routes/`)
+8. **Wire it up** — add providers to `cmd/cli/wire.go` and run `make wire`
 
 ### Interface Naming
 
@@ -105,16 +116,16 @@ Full import example:
 
 ```go
 import (
-    examplerp  "github.com/Aincrads/go-project-template/internal/repository/example"
-    examplerpm "github.com/Aincrads/go-project-template/internal/repository/example/models"
-    examplerpi "github.com/Aincrads/go-project-template/internal/repository/example/implementation"
+    examplerp  "github.com/miqdadyyy/reviewly/internal/repository/example"
+    examplerpm "github.com/miqdadyyy/reviewly/internal/repository/example/models"
+    examplerpi "github.com/miqdadyyy/reviewly/internal/repository/example/implementation"
 
-    exampleuc  "github.com/Aincrads/go-project-template/internal/usecase/example"
-    exampleucm "github.com/Aincrads/go-project-template/internal/usecase/example/models"
-    exampleuci "github.com/Aincrads/go-project-template/internal/usecase/example/implementation"
+    exampleuc  "github.com/miqdadyyy/reviewly/internal/usecase/example"
+    exampleucm "github.com/miqdadyyy/reviewly/internal/usecase/example/models"
+    exampleuci "github.com/miqdadyyy/reviewly/internal/usecase/example/implementation"
 
-    httpmiddleware "github.com/Aincrads/go-project-template/internal/middleware/http"
-    httphandler    "github.com/Aincrads/go-project-template/internal/handler/http"
+    httpmiddleware "github.com/miqdadyyy/reviewly/internal/middleware/http"
+    httphandler    "github.com/miqdadyyy/reviewly/internal/handler/http"
 )
 ```
 
@@ -176,14 +187,14 @@ Response JSON shape:
 
 ## Wire (Dependency Injection)
 
-Each `cmd/<app>/` has its own `wire.go` with provider sets:
+The project now uses a unified `cmd/cli/wire.go` graph for CLI, HTTP, worker, and cron handlers:
 
 ```go
 var (
-    PkgSet     = wire.NewSet(provider.ProvideConfig, provider.ProvidePubSub, provider.ProvideHttpLogger)
+    PkgSet     = wire.NewSet(provider.ProvideConfig, provider.ProvidePubSub, provider.ProvideAppLogger)
     RepoSet    = wire.NewSet(examplerpi.NewExampleRepository)
     UsecaseSet = wire.NewSet(exampleuci.NewExampleUsecase)
-    AllSet     = wire.NewSet(PkgSet, RepoSet, UsecaseSet, httpmiddleware.NewHttpMiddleware, httphandler.NewHandler)
+    AllSet     = wire.NewSet(PkgSet, RepoSet, UsecaseSet, httphandler.NewHandler, workerhandler.NewHandler, cronhandler.NewHandler, clihandler.NewHandler)
 )
 ```
 
@@ -248,7 +259,7 @@ logger.Info("message")
 logger.Error("error message")
 ```
 
-Per-transport logger providers in `internal/pkg/provider/logger.go` (HTTP, cron, CLI, worker).
+The runtime now uses a unified app logger provider in `internal/pkg/provider/logger.go`.
 
 ## Testing
 
@@ -273,22 +284,22 @@ Config in `.golangci.yml`:
 ## Docker
 
 Multi-stage build:
-1. **Builder** (golang:1.24): builds all binaries with `CGO_ENABLED=0`
-2. **Runtime** (alpine): copies binaries, config, storage, and tools
+1. **Builder** (golang:1.26): builds the single `cli` binary with `CGO_ENABLED=0`
+2. **Runtime** (alpine): copies the `cli` binary, config, storage, and tools
 
-Default `APP_ENV=production`, exposes port 8080, entrypoint `/app/http`.
+Default `APP_ENV=production`, exposes port 8080, entrypoint `/app/cli start --foreground`.
 
 ## CI/CD
 
 GitHub Actions on push/PR to `main`:
 1. golangci-lint
-2. `go build -v ./cmd/http`
+2. `go build -v ./cmd/cli`
 3. `make cover`
 
 ## Module
 
 ```
-module: github.com/Aincrads/go-project-template
+module: github.com/miqdadyyy/reviewly
 go: 1.26.2
 ```
 

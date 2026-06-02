@@ -1,28 +1,16 @@
 REPO = github.com/miqdadyyy
 
-http:
-	GOPRIVATE=${REPO} go run ./cmd/http/
+.PHONY: run cli build-cli wire lint coverage-clear coverage-total coverage-test cover mod migrate-up migrate-down migrate-status migrate-reset swag
 
-worker:
-	GOPRIVATE=${REPO} go run ./cmd/worker/
+# Run all services concurrently (HTTP + worker + cron)
+run:
+	GOPRIVATE=${REPO} go run ./cmd/cli/ run
 
 cli:
 	GOPRIVATE=${REPO} go run ./cmd/cli/
 
-cron:
-	GOPRIVATE=${REPO} go run ./cmd/cron/
-
-build-http:
-	GOPRIVATE=${REPO} go build -o ./bin/http ./cmd/http/
-
-build-nsq:
-	GOPRIVATE=${REPO} go build -o ./bin/nsq ./cmd/nsq/
-
 build-cli:
 	GOPRIVATE=${REPO} go build -o ./bin/cli ./cmd/cli/
-
-build-cron:
-	GOPRIVATE=${REPO} go build -o ./bin/cron ./cmd/cron/
 
 wire:
 	wire gen ./...
@@ -61,4 +49,4 @@ migrate-reset:
 	goose -dir $(GOOSE_MIGRATION_DIR) $(GOOSE_DRIVER) $(GOOSE_DBSTRING) reset
 
 swag:
-	swag init -g cmd/http/main.go -o docs/http --parseDependency
+	swag init -g cmd/cli/runner/http.go -o docs/http --parseDependency

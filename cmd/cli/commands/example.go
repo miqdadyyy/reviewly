@@ -3,7 +3,7 @@ package commands
 import (
 	"github.com/urfave/cli/v2"
 
-	clihandler "github.com/Aincrads/go-project-template/internal/handler/cli"
+	clihandler "github.com/miqdadyyy/reviewly/internal/handler/cli"
 )
 
 func InitExampleCommand(h *clihandler.Handler) []*cli.Command {

@@ -1,7 +1,7 @@
 package nats_jetstream
 
 import (
-	"github.com/Aincrads/go-project-template/internal/pkg/pubsub"
+	"github.com/miqdadyyy/reviewly/internal/pkg/pubsub"
 	"github.com/nats-io/nats.go"
 )
 

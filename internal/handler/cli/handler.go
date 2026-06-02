@@ -1,8 +1,8 @@
 package cli
 
 import (
-	"github.com/Aincrads/go-project-template/internal/pkg/log"
-	"github.com/Aincrads/go-project-template/internal/usecase/example"
+	"github.com/miqdadyyy/reviewly/internal/pkg/log"
+	"github.com/miqdadyyy/reviewly/internal/usecase/example"
 )
 
 type Handler struct {

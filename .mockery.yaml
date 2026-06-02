@@ -4,7 +4,7 @@ inpackage: false
 with-expecter: true
 dir: "{{.InterfaceDir}}/mocks"
 packages:
-  github.com/Aincrads/go-project-template:
+  github.com/miqdadyyy/reviewly:
     config:
       recursive: true
 #      exclude:
