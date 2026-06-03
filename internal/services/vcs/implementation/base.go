@@ -6,8 +6,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
-	"net/http"
 
+	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/client"
 	"github.com/miqdadyyy/reviewly/internal/constant"
 	"github.com/miqdadyyy/reviewly/internal/pkg/errors"
@@ -31,7 +31,7 @@ func doJSON(
 
 	resp, err := req.Custom(url, method)
 	if err != nil {
-		return errors.New(http.StatusBadGateway, fmt.Errorf("vcs request failed: %w", err))
+		return errors.New(fiber.StatusBadGateway, fmt.Errorf("vcs request failed: %w", err))
 	}
 	defer resp.Close()
 
@@ -41,7 +41,7 @@ func doJSON(
 
 	if out != nil {
 		if err := resp.JSON(out); err != nil {
-			return errors.New(http.StatusBadGateway, fmt.Errorf("decode vcs response: %w", err))
+			return errors.New(fiber.StatusBadGateway, fmt.Errorf("decode vcs response: %w", err))
 		}
 	}
 	return nil
@@ -56,7 +56,7 @@ func doRaw(
 
 	resp, err := req.Custom(url, method)
 	if err != nil {
-		return nil, errors.New(http.StatusBadGateway, fmt.Errorf("vcs request failed: %w", err))
+		return nil, errors.New(fiber.StatusBadGateway, fmt.Errorf("vcs request failed: %w", err))
 	}
 	defer resp.Close()
 
@@ -72,7 +72,7 @@ func doRaw(
 
 func checkStatus(resp *client.Response) errors.IError {
 	code := resp.StatusCode()
-	if code >= http.StatusOK && code < http.StatusMultipleChoices {
+	if code >= fiber.StatusOK && code < fiber.StatusMultipleChoices {
 		return nil
 	}
 	return errors.New(mapUpstreamStatus(code), fmt.Errorf("vcs api returned %d: %s", code, resp.String()))
@@ -80,14 +80,14 @@ func checkStatus(resp *client.Response) errors.IError {
 
 func mapUpstreamStatus(code int) int {
 	switch code {
-	case http.StatusUnauthorized, http.StatusForbidden:
-		return http.StatusForbidden
-	case http.StatusNotFound:
-		return http.StatusNotFound
-	case http.StatusTooManyRequests:
-		return http.StatusTooManyRequests
+	case fiber.StatusUnauthorized, fiber.StatusForbidden:
+		return fiber.StatusForbidden
+	case fiber.StatusNotFound:
+		return fiber.StatusNotFound
+	case fiber.StatusTooManyRequests:
+		return fiber.StatusTooManyRequests
 	default:
-		return http.StatusBadGateway
+		return fiber.StatusBadGateway
 	}
 }
 

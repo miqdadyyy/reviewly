@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/client"
 	"golang.org/x/oauth2"
 
@@ -165,7 +166,7 @@ func (s *GitlabVCSService) VerifyWebhook(_ context.Context, req vcssm.WebhookReq
 		return nil
 	}
 	if header(req.Headers, "x-gitlab-token") != s.meta.WebhookSecret.String {
-		return errors.New(http.StatusUnauthorized, fmt.Errorf("invalid gitlab webhook token"))
+		return errors.New(fiber.StatusUnauthorized, fmt.Errorf("invalid gitlab webhook token"))
 	}
 	return nil
 }
@@ -188,7 +189,7 @@ func (s *GitlabVCSService) ParseWebhook(
 		} `json:"project"`
 	}
 	if err := json.Unmarshal(req.Body, &payload); err != nil {
-		return nil, errors.New(http.StatusBadRequest, fmt.Errorf("parse gitlab webhook: %w", err))
+		return nil, errors.New(fiber.StatusBadRequest, fmt.Errorf("parse gitlab webhook: %w", err))
 	}
 
 	return &vcssm.WebhookEvent{

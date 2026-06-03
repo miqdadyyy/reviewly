@@ -1,0 +1,30 @@
+package implementation
+
+import (
+	"testing"
+
+	"github.com/miqdadyyy/reviewly/internal/pkg/repository"
+	"github.com/stretchr/testify/assert"
+)
+
+func TestNewExampleRepository(t *testing.T) {
+	tests := []struct {
+		name           string
+		baseRepository *repository.BaseRepository
+	}{
+		{
+			name:           "returns concrete repository with base repository",
+			baseRepository: &repository.BaseRepository{},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := NewExampleRepository(tt.baseRepository)
+
+			repo, ok := got.(*ExampleRepository)
+			assert.True(t, ok)
+			assert.Same(t, tt.baseRepository, repo.BaseRepository)
+		})
+	}
+}

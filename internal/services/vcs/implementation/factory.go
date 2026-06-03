@@ -2,8 +2,8 @@ package implementation
 
 import (
 	"fmt"
-	"net/http"
 
+	"github.com/gofiber/fiber/v3"
 	"github.com/miqdadyyy/reviewly/internal/constant"
 	"github.com/miqdadyyy/reviewly/internal/pkg/errors"
 	providerrpm "github.com/miqdadyyy/reviewly/internal/repository/provider/models"
@@ -24,22 +24,22 @@ func (f *VCSFactory) ForProvider(
 	case constant.ProviderTypeGitHub:
 		var meta providerrpm.ProviderGithubMetadata
 		if err := provider.GetMetadata(&meta); err != nil {
-			return nil, errors.New(http.StatusInternalServerError, err)
+			return nil, errors.New(fiber.StatusInternalServerError, err)
 		}
 		return NewGithubVCSService(meta, persist), nil
 	case constant.ProviderTypeGitLab:
 		var meta providerrpm.ProviderGitlabMetadata
 		if err := provider.GetMetadata(&meta); err != nil {
-			return nil, errors.New(http.StatusInternalServerError, err)
+			return nil, errors.New(fiber.StatusInternalServerError, err)
 		}
 		return NewGitlabVCSService(meta, persist), nil
 	case constant.ProviderTypeBitbucket:
 		var meta providerrpm.ProviderBitbucketMetadata
 		if err := provider.GetMetadata(&meta); err != nil {
-			return nil, errors.New(http.StatusInternalServerError, err)
+			return nil, errors.New(fiber.StatusInternalServerError, err)
 		}
 		return NewBitbucketVCSService(meta, persist), nil
 	default:
-		return nil, errors.New(http.StatusBadRequest, fmt.Errorf("unsupported vcs provider type: %q", provider.Type))
+		return nil, errors.New(fiber.StatusBadRequest, fmt.Errorf("unsupported vcs provider type: %q", provider.Type))
 	}
 }

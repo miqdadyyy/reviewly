@@ -1,8 +1,6 @@
 package http
 
 import (
-	"net/http"
-
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/miqdadyyy/reviewly/internal/pkg/response"
@@ -22,7 +20,7 @@ func (h *Handler) HandleExample(ctx fiber.Ctx) error {
 	data := map[string]string{
 		"message": "hello world",
 	}
-	return response.New(http.StatusOK, "OK BANG", data).Render(ctx)
+	return response.New(fiber.StatusOK, "OK BANG", data).Render(ctx)
 }
 
 func (h *Handler) HandleExampleSuccess(ctx fiber.Ctx) error {
@@ -31,7 +29,7 @@ func (h *Handler) HandleExampleSuccess(ctx fiber.Ctx) error {
 		return response.New(err.GetHttpCode(), err.GetMessage(), nil).Render(ctx)
 	}
 
-	return response.New(http.StatusOK, "OK BANG", data).Render(ctx)
+	return response.New(fiber.StatusOK, "OK BANG", data).Render(ctx)
 }
 
 func (h *Handler) HandleExampleBadRequest(ctx fiber.Ctx) error {

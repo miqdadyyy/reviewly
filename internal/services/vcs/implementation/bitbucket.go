@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/client"
 	"golang.org/x/oauth2/bitbucket"
 
@@ -140,7 +141,7 @@ func (s *BitbucketVCSService) VerifyWebhook(_ context.Context, req vcssm.Webhook
 	}
 	signature := strings.TrimPrefix(header(req.Headers, "x-hub-signature"), constant.VCSGitHubSignaturePfix)
 	if !verifyHMACSHA256(s.meta.WebhookSecret.String, signature, req.Body) {
-		return errors.New(http.StatusUnauthorized, fmt.Errorf("invalid bitbucket webhook signature"))
+		return errors.New(fiber.StatusUnauthorized, fmt.Errorf("invalid bitbucket webhook signature"))
 	}
 	return nil
 }
@@ -168,7 +169,7 @@ func (s *BitbucketVCSService) ParseWebhook(
 		} `json:"repository"`
 	}
 	if err := json.Unmarshal(req.Body, &payload); err != nil {
-		return nil, errors.New(http.StatusBadRequest, fmt.Errorf("parse bitbucket webhook: %w", err))
+		return nil, errors.New(fiber.StatusBadRequest, fmt.Errorf("parse bitbucket webhook: %w", err))
 	}
 
 	workspace, repo := splitFullName(payload.Repository.FullName)

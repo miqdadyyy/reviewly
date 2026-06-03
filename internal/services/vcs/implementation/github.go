@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/client"
 	"github.com/golang-jwt/jwt"
 	"golang.org/x/oauth2/endpoints"
@@ -70,7 +71,7 @@ func (s *GithubVCSService) GetAccessToken(ctx context.Context) (vcssm.AccessToke
 
 	appJWT, err := s.signJWT(s.meta, time.Now())
 	if err != nil {
-		return vcssm.AccessToken{}, errors.New(http.StatusInternalServerError, fmt.Errorf("sign github jwt: %w", err))
+		return vcssm.AccessToken{}, errors.New(fiber.StatusInternalServerError, fmt.Errorf("sign github jwt: %w", err))
 	}
 
 	var out struct {
@@ -184,7 +185,7 @@ func (s *GithubVCSService) GetFileContent(
 
 	decoded, derr := decodeGithubContent(out.Content, out.Encoding)
 	if derr != nil {
-		return nil, errors.New(http.StatusBadGateway, derr)
+		return nil, errors.New(fiber.StatusBadGateway, derr)
 	}
 	return &vcssm.FileContent{
 		Path:    ref.Path,
@@ -197,7 +198,7 @@ func (s *GithubVCSService) GetFileContent(
 func (s *GithubVCSService) VerifyWebhook(_ context.Context, req vcssm.WebhookRequest) errors.IError {
 	signature := strings.TrimPrefix(header(req.Headers, "x-hub-signature-256"), constant.VCSGitHubSignaturePfix)
 	if !verifyHMACSHA256(s.meta.WebhookSecret, signature, req.Body) {
-		return errors.New(http.StatusUnauthorized, fmt.Errorf("invalid github webhook signature"))
+		return errors.New(fiber.StatusUnauthorized, fmt.Errorf("invalid github webhook signature"))
 	}
 	return nil
 }
@@ -224,7 +225,7 @@ func (s *GithubVCSService) ParseWebhook(
 		} `json:"repository"`
 	}
 	if err := json.Unmarshal(req.Body, &payload); err != nil {
-		return nil, errors.New(http.StatusBadRequest, fmt.Errorf("parse github webhook: %w", err))
+		return nil, errors.New(fiber.StatusBadRequest, fmt.Errorf("parse github webhook: %w", err))
 	}
 
 	eventType := mapGithubAction(payload.Action)

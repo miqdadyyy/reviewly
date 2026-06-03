@@ -3,10 +3,10 @@ package implementation
 import (
 	"context"
 	"fmt"
-	"net/http"
 	"sync"
 	"time"
 
+	"github.com/gofiber/fiber/v3"
 	"golang.org/x/oauth2"
 	"gopkg.in/guregu/null.v4"
 
@@ -41,30 +41,30 @@ func newOAuthClient(app *providerrpm.OAuthApp, endpoint oauth2.Endpoint) *oauthC
 
 func (c *oauthClient) authorizeURL(state string) (string, errors.IError) {
 	if c == nil || c.config.ClientID == "" {
-		return "", errors.New(http.StatusBadRequest, fmt.Errorf("oauth credentials not configured"))
+		return "", errors.New(fiber.StatusBadRequest, fmt.Errorf("oauth credentials not configured"))
 	}
 	return c.config.AuthCodeURL(state, oauth2.AccessTypeOffline), nil
 }
 
 func (c *oauthClient) exchange(ctx context.Context, code string) (providerrpm.OAuthTokens, errors.IError) {
 	if c == nil || c.config.ClientID == "" {
-		return providerrpm.OAuthTokens{}, errors.New(http.StatusBadRequest, fmt.Errorf("oauth credentials not configured"))
+		return providerrpm.OAuthTokens{}, errors.New(fiber.StatusBadRequest, fmt.Errorf("oauth credentials not configured"))
 	}
 	token, err := c.config.Exchange(ctx, code)
 	if err != nil {
-		return providerrpm.OAuthTokens{}, errors.New(http.StatusBadGateway, fmt.Errorf("oauth exchange: %w", err))
+		return providerrpm.OAuthTokens{}, errors.New(fiber.StatusBadGateway, fmt.Errorf("oauth exchange: %w", err))
 	}
 	return oauthTokensFromToken(token), nil
 }
 
 func (c *oauthClient) refresh(ctx context.Context, refreshToken string) (providerrpm.OAuthTokens, errors.IError) {
 	if c == nil || c.config.ClientID == "" {
-		return providerrpm.OAuthTokens{}, errors.New(http.StatusBadRequest, fmt.Errorf("oauth credentials not configured"))
+		return providerrpm.OAuthTokens{}, errors.New(fiber.StatusBadRequest, fmt.Errorf("oauth credentials not configured"))
 	}
 	source := c.config.TokenSource(ctx, &oauth2.Token{RefreshToken: refreshToken})
 	token, err := source.Token()
 	if err != nil {
-		return providerrpm.OAuthTokens{}, errors.New(http.StatusBadGateway, fmt.Errorf("oauth refresh: %w", err))
+		return providerrpm.OAuthTokens{}, errors.New(fiber.StatusBadGateway, fmt.Errorf("oauth refresh: %w", err))
 	}
 	return oauthTokensFromToken(token), nil
 }
@@ -100,7 +100,7 @@ func (a *oauthAuthenticator) accessToken(ctx context.Context) (vcssm.AccessToken
 	defer a.mu.Unlock()
 
 	if a.tokens == nil {
-		return vcssm.AccessToken{}, errors.New(http.StatusUnauthorized, fmt.Errorf("oauth not connected"))
+		return vcssm.AccessToken{}, errors.New(fiber.StatusUnauthorized, fmt.Errorf("oauth not connected"))
 	}
 
 	if a.tokens.AccessToken != "" && !a.isExpired() {
@@ -108,7 +108,7 @@ func (a *oauthAuthenticator) accessToken(ctx context.Context) (vcssm.AccessToken
 	}
 
 	if a.client == nil || a.tokens.RefreshToken == "" {
-		return vcssm.AccessToken{}, errors.New(http.StatusUnauthorized, fmt.Errorf("oauth token expired and not refreshable"))
+		return vcssm.AccessToken{}, errors.New(fiber.StatusUnauthorized, fmt.Errorf("oauth token expired and not refreshable"))
 	}
 
 	refreshed, ierr := a.client.refresh(ctx, a.tokens.RefreshToken)
