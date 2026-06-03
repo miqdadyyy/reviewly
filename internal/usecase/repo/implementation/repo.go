@@ -2,11 +2,10 @@ package implementation
 
 import (
 	"context"
-	"fmt"
-	"net/http"
 	"strconv"
 	"time"
 
+	"github.com/gofiber/fiber/v3"
 	"github.com/golang-jwt/jwt"
 	"gopkg.in/guregu/null.v4"
 
@@ -23,8 +22,6 @@ import (
 	repouc "github.com/miqdadyyy/reviewly/internal/usecase/repo"
 	repoucm "github.com/miqdadyyy/reviewly/internal/usecase/repo/models"
 )
-
-const oauthStateTTL = 10 * time.Minute
 
 type RepoUsecase struct {
 	cfg           config.Config
@@ -51,13 +48,16 @@ func (u *RepoUsecase) RegisterProvider(
 	ctx context.Context,
 	req repoucm.RegisterProviderRequest,
 ) (*repoucm.RegisterProviderResponse, errors.IError) {
-	provider, ierr := u.buildProvider(req)
-	if ierr != nil {
-		return nil, ierr
+	logger := log.WithContext(ctx)
+	provider, errs := u.buildProvider(ctx, req)
+	if errs != nil {
+		logger.Errorf("failed to build repo provider: %s", errs.Error())
+		return nil, errs
 	}
 
 	if err := u.providerRepo.Create(ctx, provider); err != nil {
-		return nil, errors.New(http.StatusInternalServerError, err)
+		logger.Errorf("failed to create repo provider: %s", err.Error())
+		return nil, errors.New(fiber.StatusInternalServerError, err)
 	}
 
 	return &repoucm.RegisterProviderResponse{
@@ -71,24 +71,29 @@ func (u *RepoUsecase) Connect(
 	ctx context.Context,
 	providerID int64,
 ) (*repoucm.ConnectResponse, errors.IError) {
-	provider, ierr := u.loadProvider(ctx, providerID)
-	if ierr != nil {
-		return nil, ierr
+	logger := log.WithContext(ctx)
+	provider, errs := u.loadProvider(ctx, providerID)
+	if errs != nil {
+		logger.Errorf("failed to load repo provider %d: %s", providerID, errs.Error())
+		return nil, errs
 	}
 
-	vcsSvc, ierr := u.vcsFactory.ForProvider(provider, nil)
-	if ierr != nil {
-		return nil, ierr
+	vcsSvc, errs := u.vcsFactory.ForProvider(provider, nil)
+	if errs != nil {
+		logger.Errorf("failed to create vcs service for provider %d: %s", provider.ID, errs.Error())
+		return nil, errs
 	}
 
-	state, ierr := u.signState(provider.ID)
-	if ierr != nil {
-		return nil, ierr
+	state, errs := u.signState(ctx, provider.ID)
+	if errs != nil {
+		logger.Errorf("failed to sign oauth state for provider %d: %s", provider.ID, errs.Error())
+		return nil, errs
 	}
 
-	authorizeURL, ierr := vcsSvc.AuthorizeURL(state)
-	if ierr != nil {
-		return nil, ierr
+	authorizeURL, errs := vcsSvc.AuthorizeURL(state)
+	if errs != nil {
+		logger.Errorf("failed to build authorize url for provider %d: %s", provider.ID, errs.Error())
+		return nil, errs
 	}
 
 	return &repoucm.ConnectResponse{
@@ -102,47 +107,50 @@ func (u *RepoUsecase) HandleCallback(
 	req repoucm.CallbackRequest,
 ) (*repoucm.CallbackResponse, errors.IError) {
 	logger := log.WithContext(ctx)
-
-	if req.Error != "" {
-		return nil, errors.New(http.StatusBadRequest, fmt.Errorf("oauth provider error: %s", req.Error))
-	}
-	if req.Code == "" {
-		return nil, errors.New(http.StatusBadRequest, fmt.Errorf("missing oauth code"))
+	if req.Error.Valid {
+		logger.Errorf("oauth provider returned error: %s", req.Error.String)
+		return nil, errors.New(fiber.StatusBadRequest, errors.ErrOAuthProviderFailed)
 	}
 
-	providerID, ierr := u.verifyState(req.State)
-	if ierr != nil {
-		return nil, ierr
+	providerID, errs := u.verifyState(ctx, req.State)
+	if errs != nil {
+		logger.Errorf("failed to verify oauth state: %s", errs.Error())
+		return nil, errs
 	}
 
-	provider, ierr := u.loadProvider(ctx, providerID)
-	if ierr != nil {
-		return nil, ierr
+	provider, errs := u.loadProvider(ctx, providerID)
+	if errs != nil {
+		logger.Errorf("failed to load callback provider %d: %s", providerID, errs.Error())
+		return nil, errs
 	}
 
-	vcsSvc, ierr := u.vcsFactory.ForProvider(provider, nil)
-	if ierr != nil {
-		return nil, ierr
+	vcsSvc, errs := u.vcsFactory.ForProvider(provider, nil)
+	if errs != nil {
+		logger.Errorf("failed to create callback vcs service for provider %d: %s", provider.ID, errs.Error())
+		return nil, errs
 	}
 
-	tokens, ierr := vcsSvc.ExchangeCode(ctx, req.Code)
-	if ierr != nil {
-		return nil, ierr
+	tokens, errs := vcsSvc.ExchangeCode(ctx, req.Code)
+	if errs != nil {
+		logger.Errorf("failed to exchange oauth code for provider %d: %s", provider.ID, errs.Error())
+		return nil, errs
 	}
 
 	if err := u.providerRepo.UpdateOAuthTokens(ctx, provider.ID, tokens); err != nil {
-		return nil, errors.New(http.StatusInternalServerError, err)
+		logger.Errorf("failed to update oauth tokens for provider %d: %s", provider.ID, err.Error())
+		return nil, errors.New(fiber.StatusInternalServerError, err)
 	}
 
-	refreshed, ierr := u.loadProvider(ctx, providerID)
-	if ierr != nil {
-		return nil, ierr
+	refreshed, errs := u.loadProvider(ctx, providerID)
+	if errs != nil {
+		logger.Errorf("failed to reload provider %d after oauth token update: %s", providerID, errs.Error())
+		return nil, errs
 	}
 
-	repoCount, ierr := u.syncRepos(ctx, refreshed)
-	if ierr != nil {
-		logger.Error(fmt.Sprintf("connected provider %d but repo sync failed: %s", provider.ID, ierr.Error()))
-		return nil, ierr
+	repoCount, errs := u.syncRepos(ctx, refreshed)
+	if errs != nil {
+		logger.Errorf("connected provider %d but repo sync failed: %s", provider.ID, errs.Error())
+		return nil, errs
 	}
 
 	return &repoucm.CallbackResponse{
@@ -153,9 +161,11 @@ func (u *RepoUsecase) HandleCallback(
 }
 
 func (u *RepoUsecase) List(ctx context.Context) ([]*repoucm.RepoResponse, errors.IError) {
+	logger := log.WithContext(ctx)
 	items, err := u.connectedRepo.FindByPayload(ctx, connectedreporpm.FindByPayload{})
 	if err != nil {
-		return nil, errors.New(http.StatusInternalServerError, err)
+		logger.Errorf("failed to list connected repos: %s", err.Error())
+		return nil, errors.New(fiber.StatusInternalServerError, err)
 	}
 
 	out := make([]*repoucm.RepoResponse, 0, len(items))
@@ -166,8 +176,10 @@ func (u *RepoUsecase) List(ctx context.Context) ([]*repoucm.RepoResponse, errors
 }
 
 func (u *RepoUsecase) Disconnect(ctx context.Context, id int64) errors.IError {
+	logger := log.WithContext(ctx)
 	if err := u.connectedRepo.Delete(ctx, id); err != nil {
-		return errors.New(http.StatusInternalServerError, err)
+		logger.Errorf("failed to disconnect repo %d: %s", id, err.Error())
+		return errors.New(fiber.StatusInternalServerError, err)
 	}
 	return nil
 }
@@ -176,9 +188,11 @@ func (u *RepoUsecase) loadProvider(
 	ctx context.Context,
 	providerID int64,
 ) (*providerrpm.Provider, errors.IError) {
+	logger := log.WithContext(ctx)
 	provider, err := u.providerRepo.First(ctx, providerrpm.FindByPayload{ID: null.IntFrom(providerID)})
 	if err != nil {
-		return nil, errors.New(http.StatusNotFound, fmt.Errorf("provider %d not found", providerID))
+		logger.Errorf("provider %d not found: %s", providerID, err.Error())
+		return nil, errors.New(fiber.StatusNotFound, errors.ErrProviderNotFound)
 	}
 	return provider, nil
 }
@@ -187,21 +201,25 @@ func (u *RepoUsecase) syncRepos(
 	ctx context.Context,
 	provider *providerrpm.Provider,
 ) (int, errors.IError) {
+	logger := log.WithContext(ctx)
 	persist := func(ctx context.Context, tokens providerrpm.OAuthTokens) errors.IError {
 		if err := u.providerRepo.UpdateOAuthTokens(ctx, provider.ID, tokens); err != nil {
-			return errors.New(http.StatusInternalServerError, err)
+			logger.Errorf("failed to persist refreshed oauth tokens for provider %d: %s", provider.ID, err.Error())
+			return errors.New(fiber.StatusInternalServerError, err)
 		}
 		return nil
 	}
 
-	vcsSvc, ierr := u.vcsFactory.ForProvider(provider, persist)
-	if ierr != nil {
-		return 0, ierr
+	vcsSvc, errs := u.vcsFactory.ForProvider(provider, persist)
+	if errs != nil {
+		logger.Errorf("failed to create sync vcs service for provider %d: %s", provider.ID, errs.Error())
+		return 0, errs
 	}
 
-	repos, ierr := vcsSvc.ListRepos(ctx)
-	if ierr != nil {
-		return 0, ierr
+	repos, errs := vcsSvc.ListRepos(ctx)
+	if errs != nil {
+		logger.Errorf("failed to list repos from provider %d: %s", provider.ID, errs.Error())
+		return 0, errs
 	}
 
 	now := time.Now()
@@ -222,16 +240,19 @@ func (u *RepoUsecase) syncRepos(
 	}
 
 	if err := u.connectedRepo.BulkUpsert(ctx, rows); err != nil {
-		return 0, errors.New(http.StatusInternalServerError, err)
+		logger.Errorf("failed to upsert connected repos for provider %d: %s", provider.ID, err.Error())
+		return 0, errors.New(fiber.StatusInternalServerError, err)
 	}
 	return len(rows), nil
 }
 
 func (u *RepoUsecase) buildProvider(
+	ctx context.Context,
 	req repoucm.RegisterProviderRequest,
 ) (*providerrpm.Provider, errors.IError) {
-	name := req.Name
-	if name == "" {
+	logger := log.WithContext(ctx)
+	name := req.Name.String
+	if !req.Name.Valid {
 		name = string(req.ProviderType)
 	}
 
@@ -251,75 +272,89 @@ func (u *RepoUsecase) buildProvider(
 	var meta any
 	switch req.ProviderType {
 	case constant.ProviderTypeGitHub:
-		meta = providerrpm.ProviderGithubMetadata{AuthMode: providerrpm.AuthModeOAuth, OAuthApp: app}
+		meta = providerrpm.ProviderGithubMetadata{AuthMode: constant.ProviderAuthModeOAuth, OAuthApp: app}
 	case constant.ProviderTypeGitLab:
 		meta = providerrpm.ProviderGitlabMetadata{
-			AuthMode: providerrpm.AuthModeOAuth,
-			BaseURL:  req.BaseURL,
+			AuthMode: constant.ProviderAuthModeOAuth,
+			BaseURL:  req.BaseURL.String,
 			OAuthApp: app,
 		}
 	case constant.ProviderTypeBitbucket:
-		meta = providerrpm.ProviderBitbucketMetadata{AuthMode: providerrpm.AuthModeOAuth, OAuthApp: app}
+		meta = providerrpm.ProviderBitbucketMetadata{AuthMode: constant.ProviderAuthModeOAuth, OAuthApp: app}
 	default:
-		return nil, errors.New(http.StatusBadRequest, fmt.Errorf("unsupported provider type: %q", req.ProviderType))
+		logger.Errorf("unsupported repo provider type: %s", req.ProviderType)
+		return nil, errors.New(fiber.StatusBadRequest, errors.ErrUnsupportedProvider)
 	}
 
 	if err := provider.SetMetadata(meta); err != nil {
-		return nil, errors.New(http.StatusInternalServerError, err)
+		logger.Errorf("failed to set provider metadata: %s", err.Error())
+		return nil, errors.New(fiber.StatusInternalServerError, err)
 	}
 	return provider, nil
 }
 
-func (u *RepoUsecase) signState(providerID int64) (string, errors.IError) {
+func (u *RepoUsecase) signState(ctx context.Context, providerID int64) (string, errors.IError) {
+	logger := log.WithContext(ctx)
 	claims := jwt.MapClaims{
 		"provider_id": providerID,
 		"nonce":       str.RandomString(16),
-		"exp":         time.Now().Add(oauthStateTTL).Unix(),
+		"exp":         time.Now().Add(constant.RepoOAuthStateTTL).Unix(),
 	}
 	signed, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).
 		SignedString([]byte(u.cfg.JWT.SecretKey))
 	if err != nil {
-		return "", errors.New(http.StatusInternalServerError, fmt.Errorf("sign oauth state: %w", err))
+		logger.Errorf("failed to sign oauth state: %s", err.Error())
+		return "", errors.New(fiber.StatusInternalServerError, errors.ErrSignOAuthState)
 	}
 	return signed, nil
 }
 
-func (u *RepoUsecase) verifyState(state string) (int64, errors.IError) {
-	if state == "" {
-		return 0, errors.New(http.StatusBadRequest, fmt.Errorf("missing oauth state"))
-	}
-
+func (u *RepoUsecase) verifyState(ctx context.Context, state string) (int64, errors.IError) {
+	logger := log.WithContext(ctx)
 	token, err := jwt.Parse(state, func(token *jwt.Token) (any, error) {
+		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
+			return nil, errors.ErrInvalidOAuthState
+		}
 		return []byte(u.cfg.JWT.SecretKey), nil
 	})
 	if err != nil || !token.Valid {
-		return 0, errors.New(http.StatusBadRequest, fmt.Errorf("invalid oauth state"))
+		if err != nil {
+			logger.Errorf("failed to parse oauth state: %s", err.Error())
+		} else {
+			logger.Errorf("oauth state token is invalid")
+		}
+		return 0, errors.New(fiber.StatusBadRequest, errors.ErrInvalidOAuthState)
 	}
 
 	claims, ok := token.Claims.(jwt.MapClaims)
 	if !ok {
-		return 0, errors.New(http.StatusBadRequest, fmt.Errorf("invalid oauth state claims"))
+		logger.Errorf("oauth state claims have invalid type")
+		return 0, errors.New(fiber.StatusBadRequest, errors.ErrInvalidOAuthClaims)
 	}
 
-	providerID, ierr := claimInt64(claims, "provider_id")
-	if ierr != nil {
-		return 0, ierr
+	providerID, errs := claimInt64(ctx, claims, "provider_id")
+	if errs != nil {
+		logger.Errorf("failed to read provider id from oauth state: %s", errs.Error())
+		return 0, errs
 	}
 	return providerID, nil
 }
 
-func claimInt64(claims jwt.MapClaims, key string) (int64, errors.IError) {
+func claimInt64(ctx context.Context, claims jwt.MapClaims, key string) (int64, errors.IError) {
+	logger := log.WithContext(ctx)
 	switch v := claims[key].(type) {
 	case float64:
 		return int64(v), nil
 	case string:
 		parsed, err := strconv.ParseInt(v, 10, 64)
 		if err != nil {
-			return 0, errors.New(http.StatusBadRequest, fmt.Errorf("invalid oauth state %s", key))
+			logger.Errorf("invalid oauth state %s value: %s", key, err.Error())
+			return 0, errors.New(fiber.StatusBadRequest, errors.ErrInvalidOAuthState)
 		}
 		return parsed, nil
 	default:
-		return 0, errors.New(http.StatusBadRequest, fmt.Errorf("invalid oauth state %s", key))
+		logger.Errorf("invalid oauth state %s value type", key)
+		return 0, errors.New(fiber.StatusBadRequest, errors.ErrInvalidOAuthState)
 	}
 }
 

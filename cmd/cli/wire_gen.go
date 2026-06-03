@@ -31,6 +31,7 @@ func InitApp() *runner.App {
 	iPubSub := provider.ProvidePubSub(config)
 	flaggo := provider.ProvideFlaggo(config)
 	logger := provider.ProvideAppLogger(config)
+	validator := provider.ProvideValidator()
 	db := provider.ProvideDatabase(config)
 	iEncryptionProvider := provider.ProvideEncryptionProvider(config)
 	baseRepository := repository.NewBaseRepository(db, iEncryptionProvider)
@@ -40,7 +41,7 @@ func InitApp() *runner.App {
 	iProviderRepository := implementation4.NewProviderRepository(baseRepository)
 	iConnectedRepoRepository := implementation5.NewConnectedRepoRepository(baseRepository)
 	iRepoUsecase := implementation6.NewRepoUsecase(config, ivcsFactory, iProviderRepository, iConnectedRepoRepository)
-	handler := http.NewHandler(config, logger, flaggo, iExampleUsecase, iRepoUsecase)
+	handler := http.NewHandler(config, logger, flaggo, validator, iExampleUsecase, iRepoUsecase)
 	workerHandler := worker.NewHandler(logger, iExampleUsecase)
 	cronHandler := cron.NewHandler(logger, iExampleUsecase)
 	cliHandler := cli.NewHandler(logger, iExampleUsecase)
@@ -62,7 +63,7 @@ func InitApp() *runner.App {
 // wire.go:
 
 var (
-	PkgSet = wire.NewSet(provider.ProvideConfig, provider.ProvideDatabase, provider.ProvidePubSub, provider.ProvideAppLogger, provider.ProvideEncryptionProvider, provider.ProvideJWTClient, provider.ProvideFlaggo, repository.NewBaseRepository)
+	PkgSet = wire.NewSet(provider.ProvideConfig, provider.ProvideValidator, provider.ProvideDatabase, provider.ProvidePubSub, provider.ProvideAppLogger, provider.ProvideEncryptionProvider, provider.ProvideJWTClient, provider.ProvideFlaggo, repository.NewBaseRepository)
 
 	ServiceSet = wire.NewSet(implementation3.NewVCSFactory)
 

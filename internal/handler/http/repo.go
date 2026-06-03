@@ -1,10 +1,10 @@
 package http
 
 import (
-	"net/http"
 	"strconv"
 
 	"github.com/gofiber/fiber/v3"
+	"gopkg.in/guregu/null.v4"
 
 	"github.com/miqdadyyy/reviewly/internal/pkg/response"
 	repoucm "github.com/miqdadyyy/reviewly/internal/usecase/repo/models"
@@ -13,7 +13,11 @@ import (
 func (h *Handler) HandleRegisterProvider(ctx fiber.Ctx) error {
 	var req repoucm.RegisterProviderRequest
 	if err := ctx.Bind().Body(&req); err != nil {
-		return response.New(http.StatusBadRequest, err.Error(), nil).Render(ctx)
+		return response.New(fiber.StatusBadRequest, err.Error(), nil).Render(ctx)
+	}
+
+	if err := h.validator.ValidateStruct(req); err != nil {
+		return response.New(fiber.StatusUnprocessableEntity, "validation failed", err).Render(ctx)
 	}
 
 	resp, err := h.repoUsecase.RegisterProvider(ctx.Context(), req)
@@ -21,13 +25,13 @@ func (h *Handler) HandleRegisterProvider(ctx fiber.Ctx) error {
 		return response.New(err.GetHttpCode(), err.GetMessage(), nil).Render(ctx)
 	}
 
-	return response.New(http.StatusCreated, "OK", resp).Render(ctx)
+	return response.New(fiber.StatusCreated, "OK", resp).Render(ctx)
 }
 
 func (h *Handler) HandleConnectRepo(ctx fiber.Ctx) error {
 	providerID, parseErr := strconv.ParseInt(ctx.Params("provider_id"), 10, 64)
 	if parseErr != nil {
-		return response.New(http.StatusBadRequest, "invalid provider id", nil).Render(ctx)
+		return response.New(fiber.StatusBadRequest, "invalid provider id", nil).Render(ctx)
 	}
 
 	resp, err := h.repoUsecase.Connect(ctx.Context(), providerID)
@@ -35,14 +39,21 @@ func (h *Handler) HandleConnectRepo(ctx fiber.Ctx) error {
 		return response.New(err.GetHttpCode(), err.GetMessage(), nil).Render(ctx)
 	}
 
-	return response.New(http.StatusOK, "OK", resp).Render(ctx)
+	return response.New(fiber.StatusOK, "OK", resp).Render(ctx)
 }
 
 func (h *Handler) HandleRepoCallback(ctx fiber.Ctx) error {
+	providerErr := ctx.Query("error")
 	req := repoucm.CallbackRequest{
 		Code:  ctx.Query("code"),
 		State: ctx.Query("state"),
-		Error: ctx.Query("error"),
+		Error: null.NewString(providerErr, providerErr != ""),
+	}
+
+	if !req.Error.Valid {
+		if err := h.validator.ValidateStruct(req); err != nil {
+			return response.New(fiber.StatusUnprocessableEntity, "validation failed", err).Render(ctx)
+		}
 	}
 
 	resp, err := h.repoUsecase.HandleCallback(ctx.Context(), req)
@@ -53,7 +64,7 @@ func (h *Handler) HandleRepoCallback(ctx fiber.Ctx) error {
 	if resp.RedirectURL != "" {
 		return ctx.Redirect().To(resp.RedirectURL)
 	}
-	return response.New(http.StatusOK, "OK", resp).Render(ctx)
+	return response.New(fiber.StatusOK, "OK", resp).Render(ctx)
 }
 
 func (h *Handler) HandleListRepos(ctx fiber.Ctx) error {
@@ -62,18 +73,18 @@ func (h *Handler) HandleListRepos(ctx fiber.Ctx) error {
 		return response.New(err.GetHttpCode(), err.GetMessage(), nil).Render(ctx)
 	}
 
-	return response.New(http.StatusOK, "OK", repos).Render(ctx)
+	return response.New(fiber.StatusOK, "OK", repos).Render(ctx)
 }
 
 func (h *Handler) HandleDisconnectRepo(ctx fiber.Ctx) error {
 	id, parseErr := strconv.ParseInt(ctx.Params("id"), 10, 64)
 	if parseErr != nil {
-		return response.New(http.StatusBadRequest, "invalid repo id", nil).Render(ctx)
+		return response.New(fiber.StatusBadRequest, "invalid repo id", nil).Render(ctx)
 	}
 
 	if err := h.repoUsecase.Disconnect(ctx.Context(), id); err != nil {
 		return response.New(err.GetHttpCode(), err.GetMessage(), nil).Render(ctx)
 	}
 
-	return response.New(http.StatusOK, "OK", nil).Render(ctx)
+	return response.New(fiber.StatusOK, "OK", nil).Render(ctx)
 }

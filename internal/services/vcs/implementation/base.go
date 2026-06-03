@@ -7,13 +7,11 @@ import (
 	"encoding/hex"
 	"fmt"
 	"net/http"
-	"time"
 
 	"github.com/gofiber/fiber/v3/client"
+	"github.com/miqdadyyy/reviewly/internal/constant"
 	"github.com/miqdadyyy/reviewly/internal/pkg/errors"
 )
-
-const requestTimeout = 30 * time.Second
 
 func newHTTPClient(baseURL string) *client.Client {
 	c := client.New()
@@ -29,7 +27,7 @@ func doJSON(
 	method, url string,
 	out any,
 ) errors.IError {
-	req.SetContext(ctx).SetTimeout(requestTimeout)
+	req.SetContext(ctx).SetTimeout(constant.VCSRequestTimeout)
 
 	resp, err := req.Custom(url, method)
 	if err != nil {
@@ -54,7 +52,7 @@ func doRaw(
 	req *client.Request,
 	method, url string,
 ) ([]byte, errors.IError) {
-	req.SetContext(ctx).SetTimeout(requestTimeout)
+	req.SetContext(ctx).SetTimeout(constant.VCSRequestTimeout)
 
 	resp, err := req.Custom(url, method)
 	if err != nil {

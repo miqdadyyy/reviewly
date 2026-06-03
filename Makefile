@@ -32,5 +32,5 @@ cover: coverage-clear coverage-test coverage-total
 mod:
 	go mod download
 
-swag:
-	swag init -g cmd/cli/runner/http.go -o docs/http --parseDependency
+mock:
+	mockery

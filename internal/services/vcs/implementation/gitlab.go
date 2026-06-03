@@ -20,11 +20,6 @@ import (
 	"gopkg.in/guregu/null.v4"
 )
 
-const (
-	gitlabDefaultBaseURL = "https://gitlab.com"
-	gitlabAPIPrefix      = "/api/v4"
-)
-
 type GitlabVCSService struct {
 	meta      providerrpm.ProviderGitlabMetadata
 	http      *client.Client
@@ -38,13 +33,13 @@ func NewGitlabVCSService(
 ) vcs.IVCSService {
 	baseURL := meta.BaseURL
 	if baseURL == "" {
-		baseURL = gitlabDefaultBaseURL
+		baseURL = constant.VCSGitLabDefaultBaseURL
 	}
 	baseURL = strings.TrimSuffix(baseURL, "/")
 	oauthCli := newOAuthClient(meta.OAuthApp, gitlabOAuthEndpoint(baseURL))
 	return &GitlabVCSService{
 		meta:      meta,
-		http:      newHTTPClient(baseURL + gitlabAPIPrefix),
+		http:      newHTTPClient(baseURL + constant.VCSGitLabAPIPrefix),
 		oauth:     oauthCli,
 		oauthAuth: &oauthAuthenticator{tokens: meta.OAuth, client: oauthCli, persist: persist},
 	}
@@ -66,7 +61,7 @@ func (s *GitlabVCSService) ExchangeCode(ctx context.Context, code string) (provi
 }
 
 func (s *GitlabVCSService) GetAccessToken(ctx context.Context) (vcssm.AccessToken, errors.IError) {
-	if s.meta.AuthMode == providerrpm.AuthModeOAuth {
+	if s.meta.AuthMode == constant.ProviderAuthModeOAuth {
 		return s.oauthAuth.accessToken(ctx)
 	}
 	return vcssm.AccessToken{Token: s.meta.Token}, nil
@@ -146,11 +141,11 @@ func (s *GitlabVCSService) ListRepos(ctx context.Context) ([]*vcssm.Repository, 
 	}
 
 	repos := make([]*vcssm.Repository, 0)
-	for page := 1; page <= listReposPageCap; page++ {
+	for page := 1; page <= constant.VCSListReposPageCap; page++ {
 		var out []gitlabProject
 		endpoint := fmt.Sprintf(
 			"/projects?membership=true&per_page=%d&page=%d&order_by=path&sort=asc",
-			listReposPageSize, page,
+			constant.VCSListReposPageSize, page,
 		)
 		if ierr := doJSON(ctx, s.authedReqWithToken(token.Token), http.MethodGet, endpoint, &out); ierr != nil {
 			return nil, ierr
@@ -158,7 +153,7 @@ func (s *GitlabVCSService) ListRepos(ctx context.Context) ([]*vcssm.Repository, 
 		for i := range out {
 			repos = append(repos, out[i].toRepoModel())
 		}
-		if len(out) < listReposPageSize {
+		if len(out) < constant.VCSListReposPageSize {
 			break
 		}
 	}
@@ -180,7 +175,7 @@ func (s *GitlabVCSService) ParseWebhook(
 	req vcssm.WebhookRequest,
 ) (*vcssm.WebhookEvent, errors.IError) {
 	if header(req.Headers, "x-gitlab-event") != "Merge Request Hook" {
-		return &vcssm.WebhookEvent{Type: vcssm.WebhookEventUnsupported, Provider: constant.ProviderTypeGitLab}, nil
+		return &vcssm.WebhookEvent{Type: constant.WebhookEventUnsupported, Provider: constant.ProviderTypeGitLab}, nil
 	}
 
 	var payload struct {
@@ -207,20 +202,20 @@ func (s *GitlabVCSService) ParseWebhook(
 }
 
 func (s *GitlabVCSService) authedReqWithToken(token string) *client.Request {
-	if s.meta.AuthMode == providerrpm.AuthModeOAuth {
+	if s.meta.AuthMode == constant.ProviderAuthModeOAuth {
 		return s.http.R().SetHeader("Authorization", "Bearer "+token)
 	}
 	return s.http.R().SetHeader("PRIVATE-TOKEN", token)
 }
 
-func mapGitlabAction(action string) vcssm.WebhookEventType {
+func mapGitlabAction(action string) constant.WebhookEventType {
 	switch action {
 	case "open", "reopen":
-		return vcssm.WebhookEventPullRequestOpened
+		return constant.WebhookEventPullRequestOpened
 	case "update":
-		return vcssm.WebhookEventPullRequestUpdated
+		return constant.WebhookEventPullRequestUpdated
 	default:
-		return vcssm.WebhookEventUnsupported
+		return constant.WebhookEventUnsupported
 	}
 }
 
@@ -245,12 +240,12 @@ type gitlabMergeRequest struct {
 }
 
 func (m gitlabMergeRequest) toModel() *vcssm.PullRequest {
-	state := vcssm.PullRequestStateOpen
+	state := constant.PullRequestStateOpen
 	switch m.State {
 	case "merged":
-		state = vcssm.PullRequestStateMerged
+		state = constant.PullRequestStateMerged
 	case "closed", "locked":
-		state = vcssm.PullRequestStateClosed
+		state = constant.PullRequestStateClosed
 	}
 
 	headSHA := m.DiffRefs.HeadSHA
@@ -296,16 +291,16 @@ func (c gitlabChange) toModel() *vcssm.ChangedFile {
 	return cf
 }
 
-func mapGitlabChangeType(c gitlabChange) vcssm.FileChangeType {
+func mapGitlabChangeType(c gitlabChange) constant.FileChangeType {
 	switch {
 	case c.NewFile:
-		return vcssm.FileChangeAdded
+		return constant.FileChangeAdded
 	case c.DeletedFile:
-		return vcssm.FileChangeRemoved
+		return constant.FileChangeRemoved
 	case c.RenamedFile:
-		return vcssm.FileChangeRenamed
+		return constant.FileChangeRenamed
 	default:
-		return vcssm.FileChangeModified
+		return constant.FileChangeModified
 	}
 }
 

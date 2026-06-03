@@ -4,8 +4,8 @@
 package main
 
 import (
-	"github.com/miqdadyyy/reviewly/cmd/cli/runner"
 	"github.com/google/wire"
+	"github.com/miqdadyyy/reviewly/cmd/cli/runner"
 
 	clihandler "github.com/miqdadyyy/reviewly/internal/handler/cli"
 	cronhandler "github.com/miqdadyyy/reviewly/internal/handler/cron"
@@ -25,6 +25,7 @@ import (
 var (
 	PkgSet = wire.NewSet(
 		provider.ProvideConfig,
+		provider.ProvideValidator,
 		provider.ProvideDatabase,
 		provider.ProvidePubSub,
 		provider.ProvideAppLogger,

@@ -3,6 +3,7 @@ package implementation
 import (
 	"strings"
 
+	"github.com/miqdadyyy/reviewly/internal/constant"
 	vcssm "github.com/miqdadyyy/reviewly/internal/services/vcs/models"
 	"gopkg.in/guregu/null.v4"
 )
@@ -43,7 +44,7 @@ func parseUnifiedDiff(diff string) []*vcssm.ChangedFile {
 			oldPath, newPath := parseDiffGitHeader(line)
 			current = &vcssm.ChangedFile{
 				Path:       newPath,
-				ChangeType: vcssm.FileChangeModified,
+				ChangeType: constant.FileChangeModified,
 			}
 			if oldPath != "" && oldPath != newPath {
 				current.PreviousPath = null.StringFrom(oldPath)
@@ -52,13 +53,13 @@ func parseUnifiedDiff(diff string) []*vcssm.ChangedFile {
 		case current == nil:
 			continue
 		case strings.HasPrefix(line, "new file mode"):
-			current.ChangeType = vcssm.FileChangeAdded
+			current.ChangeType = constant.FileChangeAdded
 			patch.WriteString(line + "\n")
 		case strings.HasPrefix(line, "deleted file mode"):
-			current.ChangeType = vcssm.FileChangeRemoved
+			current.ChangeType = constant.FileChangeRemoved
 			patch.WriteString(line + "\n")
 		case strings.HasPrefix(line, "rename from") || strings.HasPrefix(line, "rename to"):
-			current.ChangeType = vcssm.FileChangeRenamed
+			current.ChangeType = constant.FileChangeRenamed
 			patch.WriteString(line + "\n")
 		default:
 			if strings.HasPrefix(line, "+") && !strings.HasPrefix(line, "+++") {

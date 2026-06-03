@@ -10,17 +10,11 @@ import (
 	"golang.org/x/oauth2"
 	"gopkg.in/guregu/null.v4"
 
+	"github.com/miqdadyyy/reviewly/internal/constant"
 	"github.com/miqdadyyy/reviewly/internal/pkg/errors"
 	providerrpm "github.com/miqdadyyy/reviewly/internal/repository/provider/models"
 	vcs "github.com/miqdadyyy/reviewly/internal/services/vcs"
 	vcssm "github.com/miqdadyyy/reviewly/internal/services/vcs/models"
-)
-
-const oauthExpirySkew = 30 * time.Second
-
-const (
-	listReposPageSize = 100
-	listReposPageCap  = 10
 )
 
 // oauthClient wraps the generic OAuth2 authorization-code mechanics. Each VCS
@@ -147,7 +141,7 @@ func (a *oauthAuthenticator) isExpired() bool {
 	if a.tokens.ExpiresAt == nil {
 		return false
 	}
-	return time.Now().Add(oauthExpirySkew).After(*a.tokens.ExpiresAt)
+	return time.Now().Add(constant.VCSOAuthExpirySkew).After(*a.tokens.ExpiresAt)
 }
 
 func (a *oauthAuthenticator) toAccessToken() vcssm.AccessToken {

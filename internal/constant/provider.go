@@ -2,6 +2,7 @@ package constant
 
 type ProviderCategory string
 type ProviderType string
+type ProviderAuthMode string
 
 const (
 	ProviderCategoryVCS               ProviderCategory = "vcs"
@@ -14,4 +15,8 @@ const (
 	ProviderTypeJira    ProviderType = "jira"
 	ProviderTypeLinear  ProviderType = "linear"
 	ProviderTypeClickUp ProviderType = "clickup"
+
+	ProviderAuthModeGithubApp ProviderAuthMode = "github_app"
+	ProviderAuthModeOAuth     ProviderAuthMode = "oauth"
+	ProviderAuthModePAT       ProviderAuthMode = "pat"
 )

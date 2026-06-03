@@ -4,17 +4,18 @@ import (
 	"time"
 
 	"github.com/miqdadyyy/reviewly/internal/constant"
+	"gopkg.in/guregu/null.v4"
 )
 
 type (
 	RegisterProviderRequest struct {
 		ProviderType constant.ProviderType `json:"provider_type" validate:"required"`
-		Name         string                `json:"name"`
+		Name         null.String           `json:"name"`
 		ClientID     string                `json:"client_id" validate:"required"`
 		ClientSecret string                `json:"client_secret" validate:"required"`
 		RedirectURL  string                `json:"redirect_url" validate:"required"`
 		Scopes       []string              `json:"scopes"`
-		BaseURL      string                `json:"base_url"`
+		BaseURL      null.String           `json:"base_url"`
 	}
 
 	RegisterProviderResponse struct {
@@ -29,9 +30,9 @@ type (
 	}
 
 	CallbackRequest struct {
-		Code  string `json:"code"`
-		State string `json:"state"`
-		Error string `json:"error"`
+		Code  string      `json:"code" validate:"required"`
+		State string      `json:"state" validate:"required"`
+		Error null.String `json:"error"`
 	}
 
 	CallbackResponse struct {

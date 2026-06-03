@@ -2,21 +2,13 @@ package models
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"time"
 
 	"github.com/miqdadyyy/reviewly/internal/constant"
+	"github.com/miqdadyyy/reviewly/internal/pkg/errors"
 	"github.com/miqdadyyy/reviewly/internal/pkg/repository"
 	"gopkg.in/guregu/null.v4"
-)
-
-type ProviderAuthMode string
-
-const (
-	AuthModeGithubApp ProviderAuthMode = "github_app"
-	AuthModeOAuth     ProviderAuthMode = "oauth"
-	AuthModePAT       ProviderAuthMode = "pat"
 )
 
 type (
@@ -47,7 +39,7 @@ type (
 	}
 
 	ProviderGithubMetadata struct {
-		AuthMode ProviderAuthMode `json:"auth_mode,omitempty"`
+		AuthMode constant.ProviderAuthMode `json:"auth_mode,omitempty"`
 
 		AppID          string `json:"app_id,omitempty"`
 		PrivateKey     string `json:"private_key,omitempty"`
@@ -67,7 +59,7 @@ type (
 	}
 
 	ProviderGitlabMetadata struct {
-		AuthMode ProviderAuthMode `json:"auth_mode,omitempty"`
+		AuthMode constant.ProviderAuthMode `json:"auth_mode,omitempty"`
 
 		Token   string `json:"token,omitempty"`
 		BaseURL string `json:"base_url,omitempty"`
@@ -86,7 +78,7 @@ type (
 	}
 
 	ProviderBitbucketMetadata struct {
-		AuthMode ProviderAuthMode `json:"auth_mode,omitempty"`
+		AuthMode constant.ProviderAuthMode `json:"auth_mode,omitempty"`
 
 		Token     string `json:"token,omitempty"`
 		Workspace string `json:"workspace,omitempty"`
@@ -143,7 +135,7 @@ type (
 
 func (p *Provider) GetMetadata(dst any) error {
 	if len(p.Metadata.Data) == 0 {
-		return errors.New("provider metadata is empty")
+		return errors.ErrProviderMetadataIsEmpty
 	}
 	return json.Unmarshal(p.Metadata.Data, dst)
 }

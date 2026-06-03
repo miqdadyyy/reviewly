@@ -19,8 +19,6 @@ import (
 	"gopkg.in/guregu/null.v4"
 )
 
-const bitbucketAPIBaseURL = "https://api.bitbucket.org/2.0"
-
 type BitbucketVCSService struct {
 	meta      providerrpm.ProviderBitbucketMetadata
 	http      *client.Client
@@ -35,7 +33,7 @@ func NewBitbucketVCSService(
 	oauthCli := newOAuthClient(meta.OAuthApp, bitbucket.Endpoint)
 	return &BitbucketVCSService{
 		meta:      meta,
-		http:      newHTTPClient(bitbucketAPIBaseURL),
+		http:      newHTTPClient(constant.VCSBitbucketAPIBaseURL),
 		oauth:     oauthCli,
 		oauthAuth: &oauthAuthenticator{tokens: meta.OAuth, client: oauthCli, persist: persist},
 	}
@@ -50,7 +48,7 @@ func (s *BitbucketVCSService) ExchangeCode(ctx context.Context, code string) (pr
 }
 
 func (s *BitbucketVCSService) GetAccessToken(ctx context.Context) (vcssm.AccessToken, errors.IError) {
-	if s.meta.AuthMode == providerrpm.AuthModeOAuth {
+	if s.meta.AuthMode == constant.ProviderAuthModeOAuth {
 		return s.oauthAuth.accessToken(ctx)
 	}
 	return vcssm.AccessToken{Token: s.meta.Token}, nil
@@ -122,8 +120,8 @@ func (s *BitbucketVCSService) ListRepos(ctx context.Context) ([]*vcssm.Repositor
 	workspace := firstNonEmpty(s.meta.Workspace)
 
 	repos := make([]*vcssm.Repository, 0)
-	endpoint := fmt.Sprintf("/repositories/%s?pagelen=%d", workspace, listReposPageSize)
-	for page := 0; page < listReposPageCap && endpoint != ""; page++ {
+	endpoint := fmt.Sprintf("/repositories/%s?pagelen=%d", workspace, constant.VCSListReposPageSize)
+	for page := 0; page < constant.VCSListReposPageCap && endpoint != ""; page++ {
 		var out bitbucketRepoPage
 		if ierr := doJSON(ctx, s.authedReqWithToken(token.Token), http.MethodGet, endpoint, &out); ierr != nil {
 			return nil, ierr
@@ -140,7 +138,7 @@ func (s *BitbucketVCSService) VerifyWebhook(_ context.Context, req vcssm.Webhook
 	if !s.meta.WebhookSecret.Valid {
 		return nil
 	}
-	signature := strings.TrimPrefix(header(req.Headers, "x-hub-signature"), githubSignaturePfix)
+	signature := strings.TrimPrefix(header(req.Headers, "x-hub-signature"), constant.VCSGitHubSignaturePfix)
 	if !verifyHMACSHA256(s.meta.WebhookSecret.String, signature, req.Body) {
 		return errors.New(http.StatusUnauthorized, fmt.Errorf("invalid bitbucket webhook signature"))
 	}
@@ -153,8 +151,8 @@ func (s *BitbucketVCSService) ParseWebhook(
 ) (*vcssm.WebhookEvent, errors.IError) {
 	eventKey := header(req.Headers, "x-event-key")
 	eventType := mapBitbucketEvent(eventKey)
-	if eventType == vcssm.WebhookEventUnsupported {
-		return &vcssm.WebhookEvent{Type: vcssm.WebhookEventUnsupported, Provider: constant.ProviderTypeBitbucket}, nil
+	if eventType == constant.WebhookEventUnsupported {
+		return &vcssm.WebhookEvent{Type: constant.WebhookEventUnsupported, Provider: constant.ProviderTypeBitbucket}, nil
 	}
 
 	var payload struct {
@@ -195,14 +193,14 @@ func (s *BitbucketVCSService) authedReqWithToken(token string) *client.Request {
 	return s.http.R().SetHeader("Authorization", "Bearer "+token)
 }
 
-func mapBitbucketEvent(eventKey string) vcssm.WebhookEventType {
+func mapBitbucketEvent(eventKey string) constant.WebhookEventType {
 	switch eventKey {
 	case "pullrequest:created":
-		return vcssm.WebhookEventPullRequestOpened
+		return constant.WebhookEventPullRequestOpened
 	case "pullrequest:updated":
-		return vcssm.WebhookEventPullRequestUpdated
+		return constant.WebhookEventPullRequestUpdated
 	default:
-		return vcssm.WebhookEventUnsupported
+		return constant.WebhookEventUnsupported
 	}
 }
 
@@ -248,12 +246,12 @@ type bitbucketPullRequest struct {
 }
 
 func (p bitbucketPullRequest) toModel() *vcssm.PullRequest {
-	state := vcssm.PullRequestStateOpen
+	state := constant.PullRequestStateOpen
 	switch p.State {
 	case "MERGED":
-		state = vcssm.PullRequestStateMerged
+		state = constant.PullRequestStateMerged
 	case "DECLINED", "SUPERSEDED":
-		state = vcssm.PullRequestStateClosed
+		state = constant.PullRequestStateClosed
 	}
 	return &vcssm.PullRequest{
 		Number:       p.ID,

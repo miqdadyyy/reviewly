@@ -10,6 +10,7 @@ import (
 	_ "github.com/miqdadyyy/reviewly/docs/http"
 	"github.com/miqdadyyy/reviewly/internal/pkg/config"
 	"github.com/miqdadyyy/reviewly/internal/pkg/log"
+	"github.com/miqdadyyy/reviewly/internal/pkg/validator"
 	"github.com/miqdadyyy/reviewly/internal/usecase/example"
 	"github.com/miqdadyyy/reviewly/internal/usecase/repo"
 )
@@ -18,6 +19,7 @@ type Handler struct {
 	logger         *log.Logger
 	httpConfig     config.HttpAppConfig
 	flaggo         *flaggo.Flaggo
+	validator      *validator.Validator
 	exampleUsecase example.IExampleUsecase
 	repoUsecase    repo.IRepoUsecase
 }
@@ -40,6 +42,7 @@ func NewHandler(
 	cfg config.Config,
 	logger *log.Logger,
 	flaggo *flaggo.Flaggo,
+	validator *validator.Validator,
 	exampleUsecase example.IExampleUsecase,
 	repoUsecase repo.IRepoUsecase,
 ) *Handler {
@@ -47,6 +50,7 @@ func NewHandler(
 		httpConfig:     cfg.HttpApp,
 		logger:         logger,
 		flaggo:         flaggo,
+		validator:      validator,
 		exampleUsecase: exampleUsecase,
 		repoUsecase:    repoUsecase,
 	}

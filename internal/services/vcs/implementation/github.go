@@ -22,14 +22,6 @@ import (
 	"gopkg.in/guregu/null.v4"
 )
 
-const (
-	githubAPIBaseURL    = "https://api.github.com"
-	githubAcceptHeader  = "application/vnd.github+json"
-	githubAPIVersion    = "2022-11-28"
-	githubJWTExpiry     = 9 * time.Minute
-	githubSignaturePfix = "sha256="
-)
-
 type GithubVCSService struct {
 	meta    providerrpm.ProviderGithubMetadata
 	http    *client.Client
@@ -49,7 +41,7 @@ func NewGithubVCSService(
 	oauthCli := newOAuthClient(meta.OAuthApp, endpoints.GitHub)
 	return &GithubVCSService{
 		meta:      meta,
-		http:      newHTTPClient(githubAPIBaseURL),
+		http:      newHTTPClient(constant.VCSGitHubAPIBaseURL),
 		signJWT:   signGithubJWT,
 		oauth:     oauthCli,
 		oauthAuth: &oauthAuthenticator{tokens: meta.OAuth, client: oauthCli, persist: persist},
@@ -65,7 +57,7 @@ func (s *GithubVCSService) ExchangeCode(ctx context.Context, code string) (provi
 }
 
 func (s *GithubVCSService) GetAccessToken(ctx context.Context) (vcssm.AccessToken, errors.IError) {
-	if s.meta.AuthMode == providerrpm.AuthModeOAuth {
+	if s.meta.AuthMode == constant.ProviderAuthModeOAuth {
 		return s.oauthAuth.accessToken(ctx)
 	}
 
@@ -88,8 +80,8 @@ func (s *GithubVCSService) GetAccessToken(ctx context.Context) (vcssm.AccessToke
 	url := fmt.Sprintf("/app/installations/%s/access_tokens", s.meta.InstallationID)
 	req := s.http.R().
 		SetHeader("Authorization", "Bearer "+appJWT).
-		SetHeader("Accept", githubAcceptHeader).
-		SetHeader("X-GitHub-Api-Version", githubAPIVersion)
+		SetHeader("Accept", constant.VCSGitHubAcceptHeader).
+		SetHeader("X-GitHub-Api-Version", constant.VCSGitHubAPIVersion)
 	if ierr := doJSON(ctx, req, http.MethodPost, url, &out); ierr != nil {
 		return vcssm.AccessToken{}, ierr
 	}
@@ -109,11 +101,11 @@ func (s *GithubVCSService) ListRepos(ctx context.Context) ([]*vcssm.Repository, 
 	}
 
 	repos := make([]*vcssm.Repository, 0)
-	for page := 1; page <= listReposPageCap; page++ {
+	for page := 1; page <= constant.VCSListReposPageCap; page++ {
 		var out []githubRepository
 		url := fmt.Sprintf(
 			"/user/repos?per_page=%d&page=%d&affiliation=owner,collaborator,organization_member&sort=full_name",
-			listReposPageSize, page,
+			constant.VCSListReposPageSize, page,
 		)
 		if ierr := doJSON(ctx, s.authedReq(token), http.MethodGet, url, &out); ierr != nil {
 			return nil, ierr
@@ -121,7 +113,7 @@ func (s *GithubVCSService) ListRepos(ctx context.Context) ([]*vcssm.Repository, 
 		for i := range out {
 			repos = append(repos, out[i].toRepoModel())
 		}
-		if len(out) < listReposPageSize {
+		if len(out) < constant.VCSListReposPageSize {
 			break
 		}
 	}
@@ -203,7 +195,7 @@ func (s *GithubVCSService) GetFileContent(
 }
 
 func (s *GithubVCSService) VerifyWebhook(_ context.Context, req vcssm.WebhookRequest) errors.IError {
-	signature := strings.TrimPrefix(header(req.Headers, "x-hub-signature-256"), githubSignaturePfix)
+	signature := strings.TrimPrefix(header(req.Headers, "x-hub-signature-256"), constant.VCSGitHubSignaturePfix)
 	if !verifyHMACSHA256(s.meta.WebhookSecret, signature, req.Body) {
 		return errors.New(http.StatusUnauthorized, fmt.Errorf("invalid github webhook signature"))
 	}
@@ -215,7 +207,7 @@ func (s *GithubVCSService) ParseWebhook(
 	req vcssm.WebhookRequest,
 ) (*vcssm.WebhookEvent, errors.IError) {
 	if header(req.Headers, "x-github-event") != "pull_request" {
-		return &vcssm.WebhookEvent{Type: vcssm.WebhookEventUnsupported, Provider: constant.ProviderTypeGitHub}, nil
+		return &vcssm.WebhookEvent{Type: constant.WebhookEventUnsupported, Provider: constant.ProviderTypeGitHub}, nil
 	}
 
 	var payload struct {
@@ -254,8 +246,8 @@ func (s *GithubVCSService) ParseWebhook(
 func (s *GithubVCSService) authedReq(token vcssm.AccessToken) *client.Request {
 	return s.http.R().
 		SetHeader("Authorization", "Bearer "+token.Token).
-		SetHeader("Accept", githubAcceptHeader).
-		SetHeader("X-GitHub-Api-Version", githubAPIVersion)
+		SetHeader("Accept", constant.VCSGitHubAcceptHeader).
+		SetHeader("X-GitHub-Api-Version", constant.VCSGitHubAPIVersion)
 }
 
 func (s *GithubVCSService) resolveRepo(ref vcssm.PullRequestRef) (owner, repo string) {
@@ -270,19 +262,19 @@ func signGithubJWT(meta providerrpm.ProviderGithubMetadata, now time.Time) (stri
 	claims := jwt.StandardClaims{
 		Issuer:    meta.AppID,
 		IssuedAt:  now.Add(-30 * time.Second).Unix(),
-		ExpiresAt: now.Add(githubJWTExpiry).Unix(),
+		ExpiresAt: now.Add(constant.VCSGitHubJWTExpiry).Unix(),
 	}
 	return jwt.NewWithClaims(jwt.SigningMethodRS256, claims).SignedString(key)
 }
 
-func mapGithubAction(action string) vcssm.WebhookEventType {
+func mapGithubAction(action string) constant.WebhookEventType {
 	switch action {
 	case "opened", "reopened":
-		return vcssm.WebhookEventPullRequestOpened
+		return constant.WebhookEventPullRequestOpened
 	case "synchronize":
-		return vcssm.WebhookEventPullRequestUpdated
+		return constant.WebhookEventPullRequestUpdated
 	default:
-		return vcssm.WebhookEventUnsupported
+		return constant.WebhookEventUnsupported
 	}
 }
 
@@ -316,12 +308,12 @@ type githubPullRequest struct {
 }
 
 func (p githubPullRequest) toModel() *vcssm.PullRequest {
-	state := vcssm.PullRequestStateOpen
+	state := constant.PullRequestStateOpen
 	switch {
 	case p.Merged:
-		state = vcssm.PullRequestStateMerged
+		state = constant.PullRequestStateMerged
 	case p.State == "closed":
-		state = vcssm.PullRequestStateClosed
+		state = constant.PullRequestStateClosed
 	}
 	return &vcssm.PullRequest{
 		Number:       p.Number,
@@ -364,16 +356,16 @@ func (f githubChangedFile) toModel() *vcssm.ChangedFile {
 	return cf
 }
 
-func mapGithubChangeType(status string) vcssm.FileChangeType {
+func mapGithubChangeType(status string) constant.FileChangeType {
 	switch status {
 	case "added":
-		return vcssm.FileChangeAdded
+		return constant.FileChangeAdded
 	case "removed":
-		return vcssm.FileChangeRemoved
+		return constant.FileChangeRemoved
 	case "renamed":
-		return vcssm.FileChangeRenamed
+		return constant.FileChangeRenamed
 	default:
-		return vcssm.FileChangeModified
+		return constant.FileChangeModified
 	}
 }
 

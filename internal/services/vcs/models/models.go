@@ -45,21 +45,12 @@ func (t AccessToken) IsExpired() bool {
 	return time.Now().After(t.ExpiresAt.Time)
 }
 
-// PullRequestState is the normalized lifecycle state of a PR/MR.
-type PullRequestState string
-
-const (
-	PullRequestStateOpen   PullRequestState = "open"
-	PullRequestStateClosed PullRequestState = "closed"
-	PullRequestStateMerged PullRequestState = "merged"
-)
-
 // PullRequest is the provider-agnostic representation of a pull/merge request.
 type PullRequest struct {
 	Number      int64
 	Title       string
 	Description string
-	State       PullRequestState
+	State       constant.PullRequestState
 
 	Author string
 	URL    string
@@ -76,16 +67,6 @@ type PullRequest struct {
 	UpdatedAt null.Time
 }
 
-// FileChangeType is the normalized kind of change applied to a file in a PR.
-type FileChangeType string
-
-const (
-	FileChangeAdded    FileChangeType = "added"
-	FileChangeModified FileChangeType = "modified"
-	FileChangeRemoved  FileChangeType = "removed"
-	FileChangeRenamed  FileChangeType = "renamed"
-)
-
 // ChangedFile describes a single file changed within a pull request.
 type ChangedFile struct {
 	// Path is the current path of the file.
@@ -93,7 +74,7 @@ type ChangedFile struct {
 	// PreviousPath is set when the file was renamed.
 	PreviousPath null.String
 
-	ChangeType FileChangeType
+	ChangeType constant.FileChangeType
 
 	Additions int
 	Deletions int
@@ -127,24 +108,6 @@ type FileContentRef struct {
 	Ref string
 }
 
-// WebhookEventType is the normalized webhook event we care about for reviews.
-type WebhookEventType string
-
-const (
-	// WebhookEventPullRequestOpened maps to:
-	//   GitHub    pull_request (opened, reopened)
-	//   GitLab    merge_request (open)
-	//   Bitbucket pullrequest:created
-	WebhookEventPullRequestOpened WebhookEventType = "pull_request_opened"
-	// WebhookEventPullRequestUpdated maps to:
-	//   GitHub    pull_request (synchronize)
-	//   GitLab    merge_request (update)
-	//   Bitbucket pullrequest:updated
-	WebhookEventPullRequestUpdated WebhookEventType = "pull_request_updated"
-	// WebhookEventUnsupported is returned for events the service does not handle.
-	WebhookEventUnsupported WebhookEventType = "unsupported"
-)
-
 // WebhookRequest is the transport-agnostic inbound webhook used for both
 // signature verification and event parsing. Headers are lower-cased keys.
 type WebhookRequest struct {
@@ -154,7 +117,7 @@ type WebhookRequest struct {
 
 // WebhookEvent is the normalized result of parsing an inbound VCS webhook.
 type WebhookEvent struct {
-	Type     WebhookEventType
+	Type     constant.WebhookEventType
 	Provider constant.ProviderType
 
 	// Ref identifies the pull/merge request the event refers to. Populated for
