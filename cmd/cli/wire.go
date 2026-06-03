@@ -14,12 +14,16 @@ import (
 	httpmiddleware "github.com/miqdadyyy/reviewly/internal/middleware/http"
 	"github.com/miqdadyyy/reviewly/internal/pkg/provider"
 	"github.com/miqdadyyy/reviewly/internal/pkg/repository"
+	aiprompttemplaterpi "github.com/miqdadyyy/reviewly/internal/repository/aiprompttemplate/implementation"
 	connectedreporpi "github.com/miqdadyyy/reviewly/internal/repository/connectedrepo/implementation"
 	examplerpi "github.com/miqdadyyy/reviewly/internal/repository/example/implementation"
 	providerrpi "github.com/miqdadyyy/reviewly/internal/repository/provider/implementation"
+	llmsi "github.com/miqdadyyy/reviewly/internal/services/llm/implementation"
 	vcssi "github.com/miqdadyyy/reviewly/internal/services/vcs/implementation"
+	aiconnectoruci "github.com/miqdadyyy/reviewly/internal/usecase/aiconnector/implementation"
 	exampleuci "github.com/miqdadyyy/reviewly/internal/usecase/example/implementation"
 	repouci "github.com/miqdadyyy/reviewly/internal/usecase/repo/implementation"
+	reviewuci "github.com/miqdadyyy/reviewly/internal/usecase/review/implementation"
 )
 
 var (
@@ -37,17 +41,21 @@ var (
 
 	ServiceSet = wire.NewSet(
 		vcssi.NewVCSFactory,
+		llmsi.NewLLMFactory,
 	)
 
 	RepoSet = wire.NewSet(
 		examplerpi.NewExampleRepository,
 		providerrpi.NewProviderRepository,
 		connectedreporpi.NewConnectedRepoRepository,
+		aiprompttemplaterpi.NewPromptTemplateRepository,
 	)
 
 	UsecaseSet = wire.NewSet(
 		exampleuci.NewExampleUsecase,
 		repouci.NewRepoUsecase,
+		aiconnectoruci.NewAIConnectorUsecase,
+		reviewuci.NewReviewUsecase,
 	)
 
 	AllSet = wire.NewSet(

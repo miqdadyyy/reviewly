@@ -16,12 +16,16 @@ import (
 	http2 "github.com/miqdadyyy/reviewly/internal/middleware/http"
 	"github.com/miqdadyyy/reviewly/internal/pkg/provider"
 	"github.com/miqdadyyy/reviewly/internal/pkg/repository"
+	implementation8 "github.com/miqdadyyy/reviewly/internal/repository/aiprompttemplate/implementation"
 	implementation5 "github.com/miqdadyyy/reviewly/internal/repository/connectedrepo/implementation"
 	"github.com/miqdadyyy/reviewly/internal/repository/example/implementation"
 	implementation4 "github.com/miqdadyyy/reviewly/internal/repository/provider/implementation"
+	implementation9 "github.com/miqdadyyy/reviewly/internal/services/llm/implementation"
 	implementation3 "github.com/miqdadyyy/reviewly/internal/services/vcs/implementation"
+	implementation7 "github.com/miqdadyyy/reviewly/internal/usecase/aiconnector/implementation"
 	implementation2 "github.com/miqdadyyy/reviewly/internal/usecase/example/implementation"
 	implementation6 "github.com/miqdadyyy/reviewly/internal/usecase/repo/implementation"
+	implementation10 "github.com/miqdadyyy/reviewly/internal/usecase/review/implementation"
 )
 
 // Injectors from wire.go:
@@ -41,7 +45,11 @@ func InitApp() *runner.App {
 	iProviderRepository := implementation4.NewProviderRepository(baseRepository)
 	iConnectedRepoRepository := implementation5.NewConnectedRepoRepository(baseRepository)
 	iRepoUsecase := implementation6.NewRepoUsecase(config, ivcsFactory, iProviderRepository, iConnectedRepoRepository)
-	handler := http.NewHandler(config, logger, flaggo, validator, iExampleUsecase, iRepoUsecase)
+	iaiConnectorUsecase := implementation7.NewAIConnectorUsecase(iProviderRepository)
+	iPromptTemplateRepository := implementation8.NewPromptTemplateRepository(baseRepository)
+	illmFactory := implementation9.NewLLMFactory()
+	iReviewUsecase := implementation10.NewReviewUsecase(iProviderRepository, iPromptTemplateRepository, illmFactory)
+	handler := http.NewHandler(config, logger, flaggo, validator, iExampleUsecase, iRepoUsecase, iaiConnectorUsecase, iReviewUsecase)
 	workerHandler := worker.NewHandler(logger, iExampleUsecase)
 	cronHandler := cron.NewHandler(logger, iExampleUsecase)
 	cliHandler := cli.NewHandler(logger, iExampleUsecase)
@@ -65,11 +73,11 @@ func InitApp() *runner.App {
 var (
 	PkgSet = wire.NewSet(provider.ProvideConfig, provider.ProvideValidator, provider.ProvideDatabase, provider.ProvidePubSub, provider.ProvideAppLogger, provider.ProvideEncryptionProvider, provider.ProvideJWTClient, provider.ProvideFlaggo, repository.NewBaseRepository)
 
-	ServiceSet = wire.NewSet(implementation3.NewVCSFactory)
+	ServiceSet = wire.NewSet(implementation3.NewVCSFactory, implementation9.NewLLMFactory)
 
-	RepoSet = wire.NewSet(implementation.NewExampleRepository, implementation4.NewProviderRepository, implementation5.NewConnectedRepoRepository)
+	RepoSet = wire.NewSet(implementation.NewExampleRepository, implementation4.NewProviderRepository, implementation5.NewConnectedRepoRepository, implementation8.NewPromptTemplateRepository)
 
-	UsecaseSet = wire.NewSet(implementation2.NewExampleUsecase, implementation6.NewRepoUsecase)
+	UsecaseSet = wire.NewSet(implementation2.NewExampleUsecase, implementation6.NewRepoUsecase, implementation7.NewAIConnectorUsecase, implementation10.NewReviewUsecase)
 
 	AllSet = wire.NewSet(
 		PkgSet,

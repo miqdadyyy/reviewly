@@ -70,6 +70,12 @@ func RunHTTP(ctx context.Context, app *App) error {
 	reposRouter := apiV1.Group("/repos")
 	routes.InitRepoRouter(reposRouter, app.HTTPHandler)
 
+	connectorsRouter := apiV1.Group("/connectors")
+	routes.InitAIConnectorRouter(connectorsRouter, app.HTTPHandler)
+
+	reviewsRouter := apiV1.Group("/reviews")
+	routes.InitReviewRouter(reviewsRouter, app.HTTPHandler)
+
 	addr := fmt.Sprintf("%s:%d", app.Config.HttpApp.Host, app.Config.HttpApp.Port)
 	errCh := make(chan error, 1)
 	go func() {

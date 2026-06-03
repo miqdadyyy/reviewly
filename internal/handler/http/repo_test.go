@@ -17,9 +17,11 @@ import (
 	"github.com/miqdadyyy/reviewly/internal/pkg/errors"
 	"github.com/miqdadyyy/reviewly/internal/pkg/log"
 	"github.com/miqdadyyy/reviewly/internal/pkg/validator"
+	aiconnectorucmocks "github.com/miqdadyyy/reviewly/internal/usecase/aiconnector/mocks"
 	exampleucmocks "github.com/miqdadyyy/reviewly/internal/usecase/example/mocks"
 	repoucmocks "github.com/miqdadyyy/reviewly/internal/usecase/repo/mocks"
 	repoucm "github.com/miqdadyyy/reviewly/internal/usecase/repo/models"
+	reviewucmocks "github.com/miqdadyyy/reviewly/internal/usecase/review/mocks"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
@@ -37,6 +39,8 @@ func newTestApp(t *testing.T) (*fiber.App, *Handler, *exampleucmocks.MockIExampl
 		validator.NewValidator(),
 		exampleUsecase,
 		repoUsecase,
+		aiconnectorucmocks.NewMockIAIConnectorUsecase(t),
+		reviewucmocks.NewMockIReviewUsecase(t),
 	)
 
 	app := fiber.New()

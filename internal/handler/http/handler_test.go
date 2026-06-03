@@ -8,8 +8,10 @@ import (
 	"github.com/miqdadyyy/reviewly/internal/pkg/config"
 	"github.com/miqdadyyy/reviewly/internal/pkg/log"
 	"github.com/miqdadyyy/reviewly/internal/pkg/validator"
+	aiconnectorucmocks "github.com/miqdadyyy/reviewly/internal/usecase/aiconnector/mocks"
 	exampleucmocks "github.com/miqdadyyy/reviewly/internal/usecase/example/mocks"
 	repoucmocks "github.com/miqdadyyy/reviewly/internal/usecase/repo/mocks"
+	reviewucmocks "github.com/miqdadyyy/reviewly/internal/usecase/review/mocks"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -17,9 +19,11 @@ import (
 func TestNewHandler(t *testing.T) {
 	exampleUsecase := exampleucmocks.NewMockIExampleUsecase(t)
 	repoUsecase := repoucmocks.NewMockIRepoUsecase(t)
+	aiConnectorUsecase := aiconnectorucmocks.NewMockIAIConnectorUsecase(t)
+	reviewUsecase := reviewucmocks.NewMockIReviewUsecase(t)
 	cfg := config.Config{HttpApp: config.HttpAppConfig{Debug: true}}
 
-	handler := NewHandler(cfg, &log.Logger{}, nil, validator.NewValidator(), exampleUsecase, repoUsecase)
+	handler := NewHandler(cfg, &log.Logger{}, nil, validator.NewValidator(), exampleUsecase, repoUsecase, aiConnectorUsecase, reviewUsecase)
 
 	require.NotNil(t, handler)
 	assert.Equal(t, cfg.HttpApp, handler.httpConfig)
@@ -40,7 +44,8 @@ func TestConfigureHttpUtility(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			handler := NewHandler(config.Config{HttpApp: tt.cfg}, &log.Logger{}, nil, validator.NewValidator(),
-				exampleucmocks.NewMockIExampleUsecase(t), repoucmocks.NewMockIRepoUsecase(t))
+				exampleucmocks.NewMockIExampleUsecase(t), repoucmocks.NewMockIRepoUsecase(t),
+				aiconnectorucmocks.NewMockIAIConnectorUsecase(t), reviewucmocks.NewMockIReviewUsecase(t))
 
 			app := fiber.New()
 			handler.ConfigureHttpUtility(app.Group("/utility"))

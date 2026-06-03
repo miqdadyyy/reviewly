@@ -11,17 +11,21 @@ import (
 	"github.com/miqdadyyy/reviewly/internal/pkg/config"
 	"github.com/miqdadyyy/reviewly/internal/pkg/log"
 	"github.com/miqdadyyy/reviewly/internal/pkg/validator"
+	"github.com/miqdadyyy/reviewly/internal/usecase/aiconnector"
 	"github.com/miqdadyyy/reviewly/internal/usecase/example"
 	"github.com/miqdadyyy/reviewly/internal/usecase/repo"
+	"github.com/miqdadyyy/reviewly/internal/usecase/review"
 )
 
 type Handler struct {
-	logger         *log.Logger
-	httpConfig     config.HttpAppConfig
-	flaggo         *flaggo.Flaggo
-	validator      *validator.Validator
-	exampleUsecase example.IExampleUsecase
-	repoUsecase    repo.IRepoUsecase
+	logger             *log.Logger
+	httpConfig         config.HttpAppConfig
+	flaggo             *flaggo.Flaggo
+	validator          *validator.Validator
+	exampleUsecase     example.IExampleUsecase
+	repoUsecase        repo.IRepoUsecase
+	aiConnectorUsecase aiconnector.IAIConnectorUsecase
+	reviewUsecase      review.IReviewUsecase
 }
 
 func (h *Handler) ConfigureHttpUtility(app fiber.Router) {
@@ -45,13 +49,17 @@ func NewHandler(
 	validator *validator.Validator,
 	exampleUsecase example.IExampleUsecase,
 	repoUsecase repo.IRepoUsecase,
+	aiConnectorUsecase aiconnector.IAIConnectorUsecase,
+	reviewUsecase review.IReviewUsecase,
 ) *Handler {
 	return &Handler{
-		httpConfig:     cfg.HttpApp,
-		logger:         logger,
-		flaggo:         flaggo,
-		validator:      validator,
-		exampleUsecase: exampleUsecase,
-		repoUsecase:    repoUsecase,
+		httpConfig:         cfg.HttpApp,
+		logger:             logger,
+		flaggo:             flaggo,
+		validator:          validator,
+		exampleUsecase:     exampleUsecase,
+		repoUsecase:        repoUsecase,
+		aiConnectorUsecase: aiConnectorUsecase,
+		reviewUsecase:      reviewUsecase,
 	}
 }
