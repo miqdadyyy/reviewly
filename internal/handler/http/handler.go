@@ -11,6 +11,7 @@ import (
 	"github.com/miqdadyyy/reviewly/internal/pkg/config"
 	"github.com/miqdadyyy/reviewly/internal/pkg/log"
 	"github.com/miqdadyyy/reviewly/internal/usecase/example"
+	"github.com/miqdadyyy/reviewly/internal/usecase/repo"
 )
 
 type Handler struct {
@@ -18,6 +19,7 @@ type Handler struct {
 	httpConfig     config.HttpAppConfig
 	flaggo         *flaggo.Flaggo
 	exampleUsecase example.IExampleUsecase
+	repoUsecase    repo.IRepoUsecase
 }
 
 func (h *Handler) ConfigureHttpUtility(app fiber.Router) {
@@ -39,11 +41,13 @@ func NewHandler(
 	logger *log.Logger,
 	flaggo *flaggo.Flaggo,
 	exampleUsecase example.IExampleUsecase,
+	repoUsecase repo.IRepoUsecase,
 ) *Handler {
 	return &Handler{
 		httpConfig:     cfg.HttpApp,
 		logger:         logger,
 		flaggo:         flaggo,
 		exampleUsecase: exampleUsecase,
+		repoUsecase:    repoUsecase,
 	}
 }

@@ -14,8 +14,13 @@ import (
 	httpmiddleware "github.com/miqdadyyy/reviewly/internal/middleware/http"
 	"github.com/miqdadyyy/reviewly/internal/pkg/provider"
 	"github.com/miqdadyyy/reviewly/internal/pkg/repository"
+	connectedreporpi "github.com/miqdadyyy/reviewly/internal/repository/connectedrepo/implementation"
 	examplerpi "github.com/miqdadyyy/reviewly/internal/repository/example/implementation"
+	providerrpi "github.com/miqdadyyy/reviewly/internal/repository/provider/implementation"
+	oauthsi "github.com/miqdadyyy/reviewly/internal/services/oauth/implementation"
+	vcssi "github.com/miqdadyyy/reviewly/internal/services/vcs/implementation"
 	exampleuci "github.com/miqdadyyy/reviewly/internal/usecase/example/implementation"
+	repouci "github.com/miqdadyyy/reviewly/internal/usecase/repo/implementation"
 )
 
 var (
@@ -30,16 +35,25 @@ var (
 		repository.NewBaseRepository,
 	)
 
+	ServiceSet = wire.NewSet(
+		oauthsi.NewOAuthFactory,
+		vcssi.NewVCSFactory,
+	)
+
 	RepoSet = wire.NewSet(
 		examplerpi.NewExampleRepository,
+		providerrpi.NewProviderRepository,
+		connectedreporpi.NewConnectedRepoRepository,
 	)
 
 	UsecaseSet = wire.NewSet(
 		exampleuci.NewExampleUsecase,
+		repouci.NewRepoUsecase,
 	)
 
 	AllSet = wire.NewSet(
 		PkgSet,
+		ServiceSet,
 		RepoSet,
 		UsecaseSet,
 		httphandler.NewHandler,

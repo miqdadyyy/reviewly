@@ -66,6 +66,10 @@ func RunHTTP(ctx context.Context, app *App) error {
 	exampleRouter := fiberApp.Group("/example")
 	routes.InitExampleRouter(exampleRouter, app.HTTPHandler)
 
+	apiV1 := fiberApp.Group("/api/v1")
+	reposRouter := apiV1.Group("/repos")
+	routes.InitRepoRouter(reposRouter, app.HTTPHandler)
+
 	addr := fmt.Sprintf("%s:%d", app.Config.HttpApp.Host, app.Config.HttpApp.Port)
 	errCh := make(chan error, 1)
 	go func() {
