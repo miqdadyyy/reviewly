@@ -4,12 +4,12 @@ REPO = github.com/miqdadyyy
 
 # Run all services concurrently (HTTP + worker + cron)
 run:
-	GOPRIVATE=${REPO} go run ./cmd/cli/ run
+	GOPRIVATE=${REPO} go run ./cmd/cli/ start
 
 cli:
 	GOPRIVATE=${REPO} go run ./cmd/cli/
 
-build-cli:
+build:
 	GOPRIVATE=${REPO} go build -o ./bin/cli ./cmd/cli/
 
 wire:
@@ -31,22 +31,6 @@ cover: coverage-clear coverage-test coverage-total
 
 mod:
 	go mod download
-
-GOOSE_DRIVER ?= postgres
-GOOSE_DBSTRING ?= "host=127.0.0.1 user=miqdad password=anone dbname=database_project port=5432 sslmode=disable"
-GOOSE_MIGRATION_DIR ?= tools/migrations
-
-migrate-up:
-	goose -dir $(GOOSE_MIGRATION_DIR) $(GOOSE_DRIVER) $(GOOSE_DBSTRING) up
-
-migrate-down:
-	goose -dir $(GOOSE_MIGRATION_DIR) $(GOOSE_DRIVER) $(GOOSE_DBSTRING) down
-
-migrate-status:
-	goose -dir $(GOOSE_MIGRATION_DIR) $(GOOSE_DRIVER) $(GOOSE_DBSTRING) status
-
-migrate-reset:
-	goose -dir $(GOOSE_MIGRATION_DIR) $(GOOSE_DRIVER) $(GOOSE_DBSTRING) reset
 
 swag:
 	swag init -g cmd/cli/runner/http.go -o docs/http --parseDependency

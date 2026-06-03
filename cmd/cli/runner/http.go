@@ -11,6 +11,7 @@ import (
 	corsmiddleware "github.com/gofiber/fiber/v3/middleware/cors"
 	fiberlogger "github.com/gofiber/fiber/v3/middleware/logger"
 	recovermiddleware "github.com/gofiber/fiber/v3/middleware/recover"
+	"github.com/gofiber/fiber/v3/middleware/static"
 
 	"github.com/miqdadyyy/reviewly/cmd/http/routes"
 	httpmiddleware "github.com/miqdadyyy/reviewly/internal/middleware/http"
@@ -58,6 +59,8 @@ func RunHTTP(ctx context.Context, app *App) error {
 			log.WithContext(c.Context()).Info(string(logString))
 		},
 	}))
+
+	fiberApp.Get("/web/*", static.New("./web/dist"))
 
 	app.HTTPHandler.ConfigureHttpUtility(fiberApp.Group("/utility"))
 	exampleRouter := fiberApp.Group("/example")
