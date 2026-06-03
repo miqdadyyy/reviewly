@@ -4,9 +4,11 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/golang-jwt/jwt"
+	"gopkg.in/guregu/null.v4"
 
 	"github.com/miqdadyyy/reviewly/internal/constant"
 	"github.com/miqdadyyy/reviewly/internal/pkg/config"
@@ -17,8 +19,6 @@ import (
 	connectedreporpm "github.com/miqdadyyy/reviewly/internal/repository/connectedrepo/models"
 	providerrp "github.com/miqdadyyy/reviewly/internal/repository/provider"
 	providerrpm "github.com/miqdadyyy/reviewly/internal/repository/provider/models"
-	oauth "github.com/miqdadyyy/reviewly/internal/services/oauth"
-	oauthsm "github.com/miqdadyyy/reviewly/internal/services/oauth/models"
 	vcs "github.com/miqdadyyy/reviewly/internal/services/vcs"
 	repouc "github.com/miqdadyyy/reviewly/internal/usecase/repo"
 	repoucm "github.com/miqdadyyy/reviewly/internal/usecase/repo/models"
@@ -27,45 +27,72 @@ import (
 const oauthStateTTL = 10 * time.Minute
 
 type RepoUsecase struct {
-	cfg              config.Config
-	oauthFactory     oauth.IOAuthFactory
-	vcsFactory       vcs.IVCSFactory
-	providerRepo     providerrp.IProviderRepository
-	connectedRepo    connectedreporp.IConnectedRepoRepository
+	cfg           config.Config
+	vcsFactory    vcs.IVCSFactory
+	providerRepo  providerrp.IProviderRepository
+	connectedRepo connectedreporp.IConnectedRepoRepository
 }
 
 func NewRepoUsecase(
 	cfg config.Config,
-	oauthFactory oauth.IOAuthFactory,
 	vcsFactory vcs.IVCSFactory,
 	providerRepo providerrp.IProviderRepository,
 	connectedRepo connectedreporp.IConnectedRepoRepository,
 ) repouc.IRepoUsecase {
 	return &RepoUsecase{
 		cfg:           cfg,
-		oauthFactory:  oauthFactory,
 		vcsFactory:    vcsFactory,
 		providerRepo:  providerRepo,
 		connectedRepo: connectedRepo,
 	}
 }
 
-func (u *RepoUsecase) Connect(
+func (u *RepoUsecase) RegisterProvider(
 	ctx context.Context,
-	req repoucm.ConnectRequest,
-) (*repoucm.ConnectResponse, errors.IError) {
-	oauthSvc, ierr := u.oauthFactory.ForType(req.ProviderType)
+	req repoucm.RegisterProviderRequest,
+) (*repoucm.RegisterProviderResponse, errors.IError) {
+	provider, ierr := u.buildProvider(req)
 	if ierr != nil {
 		return nil, ierr
 	}
 
-	state, ierr := u.signState(req.ProviderType)
+	if err := u.providerRepo.Create(ctx, provider); err != nil {
+		return nil, errors.New(http.StatusInternalServerError, err)
+	}
+
+	return &repoucm.RegisterProviderResponse{
+		ProviderID:   provider.ID,
+		ProviderType: string(provider.Type),
+		Name:         provider.Name,
+	}, nil
+}
+
+func (u *RepoUsecase) Connect(
+	ctx context.Context,
+	providerID int64,
+) (*repoucm.ConnectResponse, errors.IError) {
+	provider, ierr := u.loadProvider(ctx, providerID)
+	if ierr != nil {
+		return nil, ierr
+	}
+
+	vcsSvc, ierr := u.vcsFactory.ForProvider(provider, nil)
+	if ierr != nil {
+		return nil, ierr
+	}
+
+	state, ierr := u.signState(provider.ID)
+	if ierr != nil {
+		return nil, ierr
+	}
+
+	authorizeURL, ierr := vcsSvc.AuthorizeURL(state)
 	if ierr != nil {
 		return nil, ierr
 	}
 
 	return &repoucm.ConnectResponse{
-		AuthorizeURL: oauthSvc.AuthorizeURL(state),
+		AuthorizeURL: authorizeURL,
 		State:        state,
 	}, nil
 }
@@ -83,30 +110,36 @@ func (u *RepoUsecase) HandleCallback(
 		return nil, errors.New(http.StatusBadRequest, fmt.Errorf("missing oauth code"))
 	}
 
-	providerType, ierr := u.verifyState(req.State)
+	providerID, ierr := u.verifyState(req.State)
 	if ierr != nil {
 		return nil, ierr
 	}
 
-	oauthSvc, ierr := u.oauthFactory.ForType(providerType)
+	provider, ierr := u.loadProvider(ctx, providerID)
 	if ierr != nil {
 		return nil, ierr
 	}
 
-	token, ierr := oauthSvc.Exchange(ctx, req.Code)
+	vcsSvc, ierr := u.vcsFactory.ForProvider(provider, nil)
 	if ierr != nil {
 		return nil, ierr
 	}
 
-	provider, ierr := u.buildProvider(providerType, token)
+	tokens, ierr := vcsSvc.ExchangeCode(ctx, req.Code)
 	if ierr != nil {
 		return nil, ierr
 	}
-	if err := u.providerRepo.Create(ctx, provider); err != nil {
+
+	if err := u.providerRepo.UpdateOAuthTokens(ctx, provider.ID, tokens); err != nil {
 		return nil, errors.New(http.StatusInternalServerError, err)
 	}
 
-	repoCount, ierr := u.syncRepos(ctx, provider)
+	refreshed, ierr := u.loadProvider(ctx, providerID)
+	if ierr != nil {
+		return nil, ierr
+	}
+
+	repoCount, ierr := u.syncRepos(ctx, refreshed)
 	if ierr != nil {
 		logger.Error(fmt.Sprintf("connected provider %d but repo sync failed: %s", provider.ID, ierr.Error()))
 		return nil, ierr
@@ -137,6 +170,17 @@ func (u *RepoUsecase) Disconnect(ctx context.Context, id int64) errors.IError {
 		return errors.New(http.StatusInternalServerError, err)
 	}
 	return nil
+}
+
+func (u *RepoUsecase) loadProvider(
+	ctx context.Context,
+	providerID int64,
+) (*providerrpm.Provider, errors.IError) {
+	provider, err := u.providerRepo.First(ctx, providerrpm.FindByPayload{ID: null.IntFrom(providerID)})
+	if err != nil {
+		return nil, errors.New(http.StatusNotFound, fmt.Errorf("provider %d not found", providerID))
+	}
+	return provider, nil
 }
 
 func (u *RepoUsecase) syncRepos(
@@ -184,37 +228,40 @@ func (u *RepoUsecase) syncRepos(
 }
 
 func (u *RepoUsecase) buildProvider(
-	providerType constant.ProviderType,
-	token *oauthsm.TokenResponse,
+	req repoucm.RegisterProviderRequest,
 ) (*providerrpm.Provider, errors.IError) {
-	provider := &providerrpm.Provider{
-		Category: constant.ProviderCategoryVCS,
-		Type:     providerType,
-		Name:     string(providerType),
+	name := req.Name
+	if name == "" {
+		name = string(req.ProviderType)
 	}
 
-	tokens := &providerrpm.OAuthTokens{
-		AccessToken:  token.AccessToken,
-		RefreshToken: token.RefreshToken,
-		TokenType:    token.TokenType,
-		ExpiresAt:    token.ExpiresAt,
-		Scope:        token.Scope,
+	provider := &providerrpm.Provider{
+		Category: constant.ProviderCategoryVCS,
+		Type:     req.ProviderType,
+		Name:     name,
+	}
+
+	app := &providerrpm.OAuthApp{
+		ClientID:     req.ClientID,
+		ClientSecret: req.ClientSecret,
+		RedirectURL:  req.RedirectURL,
+		Scopes:       req.Scopes,
 	}
 
 	var meta any
-	switch providerType {
+	switch req.ProviderType {
 	case constant.ProviderTypeGitHub:
-		meta = providerrpm.ProviderGithubMetadata{AuthMode: providerrpm.AuthModeOAuth, OAuth: tokens}
+		meta = providerrpm.ProviderGithubMetadata{AuthMode: providerrpm.AuthModeOAuth, OAuthApp: app}
 	case constant.ProviderTypeGitLab:
 		meta = providerrpm.ProviderGitlabMetadata{
 			AuthMode: providerrpm.AuthModeOAuth,
-			BaseURL:  u.cfg.OAuth.GitLab.BaseURL,
-			OAuth:    tokens,
+			BaseURL:  req.BaseURL,
+			OAuthApp: app,
 		}
 	case constant.ProviderTypeBitbucket:
-		meta = providerrpm.ProviderBitbucketMetadata{AuthMode: providerrpm.AuthModeOAuth, OAuth: tokens}
+		meta = providerrpm.ProviderBitbucketMetadata{AuthMode: providerrpm.AuthModeOAuth, OAuthApp: app}
 	default:
-		return nil, errors.New(http.StatusBadRequest, fmt.Errorf("unsupported provider type: %q", providerType))
+		return nil, errors.New(http.StatusBadRequest, fmt.Errorf("unsupported provider type: %q", req.ProviderType))
 	}
 
 	if err := provider.SetMetadata(meta); err != nil {
@@ -223,11 +270,11 @@ func (u *RepoUsecase) buildProvider(
 	return provider, nil
 }
 
-func (u *RepoUsecase) signState(providerType constant.ProviderType) (string, errors.IError) {
+func (u *RepoUsecase) signState(providerID int64) (string, errors.IError) {
 	claims := jwt.MapClaims{
-		"provider_type": string(providerType),
-		"nonce":         str.RandomString(16),
-		"exp":           time.Now().Add(oauthStateTTL).Unix(),
+		"provider_id": providerID,
+		"nonce":       str.RandomString(16),
+		"exp":         time.Now().Add(oauthStateTTL).Unix(),
 	}
 	signed, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).
 		SignedString([]byte(u.cfg.JWT.SecretKey))
@@ -237,27 +284,43 @@ func (u *RepoUsecase) signState(providerType constant.ProviderType) (string, err
 	return signed, nil
 }
 
-func (u *RepoUsecase) verifyState(state string) (constant.ProviderType, errors.IError) {
+func (u *RepoUsecase) verifyState(state string) (int64, errors.IError) {
 	if state == "" {
-		return "", errors.New(http.StatusBadRequest, fmt.Errorf("missing oauth state"))
+		return 0, errors.New(http.StatusBadRequest, fmt.Errorf("missing oauth state"))
 	}
 
 	token, err := jwt.Parse(state, func(token *jwt.Token) (any, error) {
 		return []byte(u.cfg.JWT.SecretKey), nil
 	})
 	if err != nil || !token.Valid {
-		return "", errors.New(http.StatusBadRequest, fmt.Errorf("invalid oauth state"))
+		return 0, errors.New(http.StatusBadRequest, fmt.Errorf("invalid oauth state"))
 	}
 
 	claims, ok := token.Claims.(jwt.MapClaims)
 	if !ok {
-		return "", errors.New(http.StatusBadRequest, fmt.Errorf("invalid oauth state claims"))
+		return 0, errors.New(http.StatusBadRequest, fmt.Errorf("invalid oauth state claims"))
 	}
-	providerType, ok := claims["provider_type"].(string)
-	if !ok || providerType == "" {
-		return "", errors.New(http.StatusBadRequest, fmt.Errorf("invalid oauth state provider"))
+
+	providerID, ierr := claimInt64(claims, "provider_id")
+	if ierr != nil {
+		return 0, ierr
 	}
-	return constant.ProviderType(providerType), nil
+	return providerID, nil
+}
+
+func claimInt64(claims jwt.MapClaims, key string) (int64, errors.IError) {
+	switch v := claims[key].(type) {
+	case float64:
+		return int64(v), nil
+	case string:
+		parsed, err := strconv.ParseInt(v, 10, 64)
+		if err != nil {
+			return 0, errors.New(http.StatusBadRequest, fmt.Errorf("invalid oauth state %s", key))
+		}
+		return parsed, nil
+	default:
+		return 0, errors.New(http.StatusBadRequest, fmt.Errorf("invalid oauth state %s", key))
+	}
 }
 
 func toRepoResponse(item *connectedreporpm.ConnectedRepo) *repoucm.RepoResponse {

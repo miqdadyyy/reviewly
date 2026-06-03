@@ -16,13 +16,12 @@ import (
 	http2 "github.com/miqdadyyy/reviewly/internal/middleware/http"
 	"github.com/miqdadyyy/reviewly/internal/pkg/provider"
 	"github.com/miqdadyyy/reviewly/internal/pkg/repository"
-	implementation6 "github.com/miqdadyyy/reviewly/internal/repository/connectedrepo/implementation"
+	implementation5 "github.com/miqdadyyy/reviewly/internal/repository/connectedrepo/implementation"
 	"github.com/miqdadyyy/reviewly/internal/repository/example/implementation"
-	implementation5 "github.com/miqdadyyy/reviewly/internal/repository/provider/implementation"
-	implementation3 "github.com/miqdadyyy/reviewly/internal/services/oauth/implementation"
-	implementation4 "github.com/miqdadyyy/reviewly/internal/services/vcs/implementation"
+	implementation4 "github.com/miqdadyyy/reviewly/internal/repository/provider/implementation"
+	implementation3 "github.com/miqdadyyy/reviewly/internal/services/vcs/implementation"
 	implementation2 "github.com/miqdadyyy/reviewly/internal/usecase/example/implementation"
-	implementation7 "github.com/miqdadyyy/reviewly/internal/usecase/repo/implementation"
+	implementation6 "github.com/miqdadyyy/reviewly/internal/usecase/repo/implementation"
 )
 
 // Injectors from wire.go:
@@ -37,11 +36,10 @@ func InitApp() *runner.App {
 	baseRepository := repository.NewBaseRepository(db, iEncryptionProvider)
 	iExampleRepository := implementation.NewExampleRepository(baseRepository)
 	iExampleUsecase := implementation2.NewExampleUsecase(iExampleRepository, iPubSub)
-	ioAuthFactory := implementation3.NewOAuthFactory(config)
-	ivcsFactory := implementation4.NewVCSFactory(ioAuthFactory)
-	iProviderRepository := implementation5.NewProviderRepository(baseRepository)
-	iConnectedRepoRepository := implementation6.NewConnectedRepoRepository(baseRepository)
-	iRepoUsecase := implementation7.NewRepoUsecase(config, ioAuthFactory, ivcsFactory, iProviderRepository, iConnectedRepoRepository)
+	ivcsFactory := implementation3.NewVCSFactory()
+	iProviderRepository := implementation4.NewProviderRepository(baseRepository)
+	iConnectedRepoRepository := implementation5.NewConnectedRepoRepository(baseRepository)
+	iRepoUsecase := implementation6.NewRepoUsecase(config, ivcsFactory, iProviderRepository, iConnectedRepoRepository)
 	handler := http.NewHandler(config, logger, flaggo, iExampleUsecase, iRepoUsecase)
 	workerHandler := worker.NewHandler(logger, iExampleUsecase)
 	cronHandler := cron.NewHandler(logger, iExampleUsecase)
@@ -66,11 +64,11 @@ func InitApp() *runner.App {
 var (
 	PkgSet = wire.NewSet(provider.ProvideConfig, provider.ProvideDatabase, provider.ProvidePubSub, provider.ProvideAppLogger, provider.ProvideEncryptionProvider, provider.ProvideJWTClient, provider.ProvideFlaggo, repository.NewBaseRepository)
 
-	ServiceSet = wire.NewSet(implementation3.NewOAuthFactory, implementation4.NewVCSFactory)
+	ServiceSet = wire.NewSet(implementation3.NewVCSFactory)
 
-	RepoSet = wire.NewSet(implementation.NewExampleRepository, implementation5.NewProviderRepository, implementation6.NewConnectedRepoRepository)
+	RepoSet = wire.NewSet(implementation.NewExampleRepository, implementation4.NewProviderRepository, implementation5.NewConnectedRepoRepository)
 
-	UsecaseSet = wire.NewSet(implementation2.NewExampleUsecase, implementation7.NewRepoUsecase)
+	UsecaseSet = wire.NewSet(implementation2.NewExampleUsecase, implementation6.NewRepoUsecase)
 
 	AllSet = wire.NewSet(
 		PkgSet,

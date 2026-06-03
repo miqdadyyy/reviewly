@@ -104,21 +104,9 @@ type (
 		ExpirationInSeconds int64  `mapstructure:"expiration_in_seconds"`
 	}
 
-	OAuthProviderConfig struct {
-		ClientID     string   `mapstructure:"client_id"`
-		ClientSecret string   `mapstructure:"client_secret"`
-		RedirectURL  string   `mapstructure:"redirect_url"`
-		Scopes       []string `mapstructure:"scopes"`
-		// BaseURL is optional, used for self-hosted instances (e.g. self-managed GitLab).
-		BaseURL string `mapstructure:"base_url"`
-	}
-
 	OAuthConfig struct {
 		// DashboardURL is where the OAuth callback redirects to after a successful connection.
-		DashboardURL string              `mapstructure:"dashboard_url"`
-		GitHub       OAuthProviderConfig `mapstructure:"github"`
-		GitLab       OAuthProviderConfig `mapstructure:"gitlab"`
-		Bitbucket    OAuthProviderConfig `mapstructure:"bitbucket"`
+		DashboardURL string `mapstructure:"dashboard_url"`
 	}
 
 	Config struct {

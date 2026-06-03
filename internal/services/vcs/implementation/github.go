@@ -12,10 +12,11 @@ import (
 
 	"github.com/gofiber/fiber/v3/client"
 	"github.com/golang-jwt/jwt"
+	"golang.org/x/oauth2/endpoints"
+
 	"github.com/miqdadyyy/reviewly/internal/constant"
 	"github.com/miqdadyyy/reviewly/internal/pkg/errors"
 	providerrpm "github.com/miqdadyyy/reviewly/internal/repository/provider/models"
-	oauth "github.com/miqdadyyy/reviewly/internal/services/oauth"
 	vcs "github.com/miqdadyyy/reviewly/internal/services/vcs"
 	vcssm "github.com/miqdadyyy/reviewly/internal/services/vcs/models"
 	"gopkg.in/guregu/null.v4"
@@ -34,6 +35,7 @@ type GithubVCSService struct {
 	http    *client.Client
 	signJWT func(meta providerrpm.ProviderGithubMetadata, now time.Time) (string, error)
 
+	oauth     *oauthClient
 	oauthAuth *oauthAuthenticator
 
 	mu          sync.Mutex
@@ -42,15 +44,24 @@ type GithubVCSService struct {
 
 func NewGithubVCSService(
 	meta providerrpm.ProviderGithubMetadata,
-	oauthSvc oauth.IOAuthService,
 	persist vcs.TokenPersister,
 ) vcs.IVCSService {
+	oauthCli := newOAuthClient(meta.OAuthApp, endpoints.GitHub)
 	return &GithubVCSService{
 		meta:      meta,
 		http:      newHTTPClient(githubAPIBaseURL),
 		signJWT:   signGithubJWT,
-		oauthAuth: &oauthAuthenticator{tokens: meta.OAuth, oauthSvc: oauthSvc, persist: persist},
+		oauth:     oauthCli,
+		oauthAuth: &oauthAuthenticator{tokens: meta.OAuth, client: oauthCli, persist: persist},
 	}
+}
+
+func (s *GithubVCSService) AuthorizeURL(state string) (string, errors.IError) {
+	return s.oauth.authorizeURL(state)
+}
+
+func (s *GithubVCSService) ExchangeCode(ctx context.Context, code string) (providerrpm.OAuthTokens, errors.IError) {
+	return s.oauth.exchange(ctx, code)
 }
 
 func (s *GithubVCSService) GetAccessToken(ctx context.Context) (vcssm.AccessToken, errors.IError) {

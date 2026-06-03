@@ -28,6 +28,13 @@ type (
 		Scope        string     `json:"scope,omitempty"`
 	}
 
+	OAuthApp struct {
+		ClientID     string   `json:"client_id"`
+		ClientSecret string   `json:"client_secret"`
+		RedirectURL  string   `json:"redirect_url"`
+		Scopes       []string `json:"scopes,omitempty"`
+	}
+
 	Provider struct {
 		ID            int64                                      `gorm:"primaryKey;autoIncrement"   json:"id"`
 		Category      constant.ProviderCategory                  `gorm:"type:varchar(32);not null"  json:"category"`
@@ -47,6 +54,7 @@ type (
 		InstallationID string `json:"installation_id,omitempty"`
 		WebhookSecret  string `json:"webhook_secret,omitempty"`
 
+		OAuthApp     *OAuthApp    `json:"oauth_app,omitempty"`
 		OAuth        *OAuthTokens `json:"oauth,omitempty"`
 		AccountLogin string       `json:"account_login,omitempty"`
 
@@ -64,6 +72,7 @@ type (
 		Token   string `json:"token,omitempty"`
 		BaseURL string `json:"base_url,omitempty"`
 
+		OAuthApp     *OAuthApp    `json:"oauth_app,omitempty"`
 		OAuth        *OAuthTokens `json:"oauth,omitempty"`
 		AccountLogin string       `json:"account_login,omitempty"`
 
@@ -82,6 +91,7 @@ type (
 		Token     string `json:"token,omitempty"`
 		Workspace string `json:"workspace,omitempty"`
 
+		OAuthApp     *OAuthApp    `json:"oauth_app,omitempty"`
 		OAuth        *OAuthTokens `json:"oauth,omitempty"`
 		AccountLogin string       `json:"account_login,omitempty"`
 
@@ -194,6 +204,34 @@ func (p *Provider) SetOAuthTokens(tokens OAuthTokens) error {
 		return p.SetMetadata(meta)
 	default:
 		return fmt.Errorf("provider type %q does not support oauth tokens", p.Type)
+	}
+}
+
+// GetOAuthApp returns the OAuth client credentials and the provider base URL
+// (empty for providers without a configurable base URL) for the type-specific
+// metadata. The base URL is currently only meaningful for GitLab.
+func (p *Provider) GetOAuthApp() (app *OAuthApp, baseURL string, err error) {
+	switch p.Type {
+	case constant.ProviderTypeGitHub:
+		var meta ProviderGithubMetadata
+		if err := p.GetMetadata(&meta); err != nil {
+			return nil, "", err
+		}
+		return meta.OAuthApp, "", nil
+	case constant.ProviderTypeGitLab:
+		var meta ProviderGitlabMetadata
+		if err := p.GetMetadata(&meta); err != nil {
+			return nil, "", err
+		}
+		return meta.OAuthApp, meta.BaseURL, nil
+	case constant.ProviderTypeBitbucket:
+		var meta ProviderBitbucketMetadata
+		if err := p.GetMetadata(&meta); err != nil {
+			return nil, "", err
+		}
+		return meta.OAuthApp, "", nil
+	default:
+		return nil, "", fmt.Errorf("provider type %q does not support oauth", p.Type)
 	}
 }
 

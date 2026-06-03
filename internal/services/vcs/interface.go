@@ -20,6 +20,9 @@ type IVCSFactory interface {
 type IVCSService interface {
 	GetAccessToken(ctx context.Context) (token vcssm.AccessToken, err errors.IError)
 
+	AuthorizeURL(state string) (url string, err errors.IError)
+	ExchangeCode(ctx context.Context, code string) (tokens providerrpm.OAuthTokens, err errors.IError)
+
 	ListRepos(ctx context.Context) (repos []*vcssm.Repository, err errors.IError)
 
 	GetPullRequest(ctx context.Context, ref vcssm.PullRequestRef) (pr *vcssm.PullRequest, err errors.IError)

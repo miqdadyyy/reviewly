@@ -61,25 +61,3 @@ encryption:
 
 oauth:
   dashboard_url: "http://localhost:8080/web/repos"
-  github:
-    client_id: ""
-    client_secret: ""
-    redirect_url: "http://localhost:8080/api/v1/repos/callback"
-    scopes:
-      - "repo"
-      - "read:org"
-  gitlab:
-    client_id: ""
-    client_secret: ""
-    redirect_url: "http://localhost:8080/api/v1/repos/callback"
-    base_url: "https://gitlab.com"
-    scopes:
-      - "api"
-      - "read_repository"
-  bitbucket:
-    client_id: ""
-    client_secret: ""
-    redirect_url: "http://localhost:8080/api/v1/repos/callback"
-    scopes:
-      - "repository"
-      - "pullrequest"

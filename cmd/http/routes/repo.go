@@ -7,7 +7,8 @@ import (
 )
 
 func InitRepoRouter(router fiber.Router, h *http.Handler) {
-	router.Post("/connect", h.HandleConnectRepo)
+	router.Post("/providers", h.HandleRegisterProvider)
+	router.Post("/connect/:provider_id", h.HandleConnectRepo)
 	router.Get("/callback", h.HandleRepoCallback)
 	router.Get("/", h.HandleListRepos)
 	router.Delete("/:id", h.HandleDisconnectRepo)

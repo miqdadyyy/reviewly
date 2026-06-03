@@ -10,10 +10,11 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v3/client"
+	"golang.org/x/oauth2"
+
 	"github.com/miqdadyyy/reviewly/internal/constant"
 	"github.com/miqdadyyy/reviewly/internal/pkg/errors"
 	providerrpm "github.com/miqdadyyy/reviewly/internal/repository/provider/models"
-	oauth "github.com/miqdadyyy/reviewly/internal/services/oauth"
 	vcs "github.com/miqdadyyy/reviewly/internal/services/vcs"
 	vcssm "github.com/miqdadyyy/reviewly/internal/services/vcs/models"
 	"gopkg.in/guregu/null.v4"
@@ -27,23 +28,41 @@ const (
 type GitlabVCSService struct {
 	meta      providerrpm.ProviderGitlabMetadata
 	http      *client.Client
+	oauth     *oauthClient
 	oauthAuth *oauthAuthenticator
 }
 
 func NewGitlabVCSService(
 	meta providerrpm.ProviderGitlabMetadata,
-	oauthSvc oauth.IOAuthService,
 	persist vcs.TokenPersister,
 ) vcs.IVCSService {
 	baseURL := meta.BaseURL
 	if baseURL == "" {
 		baseURL = gitlabDefaultBaseURL
 	}
+	baseURL = strings.TrimSuffix(baseURL, "/")
+	oauthCli := newOAuthClient(meta.OAuthApp, gitlabOAuthEndpoint(baseURL))
 	return &GitlabVCSService{
 		meta:      meta,
-		http:      newHTTPClient(strings.TrimSuffix(baseURL, "/") + gitlabAPIPrefix),
-		oauthAuth: &oauthAuthenticator{tokens: meta.OAuth, oauthSvc: oauthSvc, persist: persist},
+		http:      newHTTPClient(baseURL + gitlabAPIPrefix),
+		oauth:     oauthCli,
+		oauthAuth: &oauthAuthenticator{tokens: meta.OAuth, client: oauthCli, persist: persist},
 	}
+}
+
+func gitlabOAuthEndpoint(baseURL string) oauth2.Endpoint {
+	return oauth2.Endpoint{
+		AuthURL:  baseURL + "/oauth/authorize",
+		TokenURL: baseURL + "/oauth/token",
+	}
+}
+
+func (s *GitlabVCSService) AuthorizeURL(state string) (string, errors.IError) {
+	return s.oauth.authorizeURL(state)
+}
+
+func (s *GitlabVCSService) ExchangeCode(ctx context.Context, code string) (providerrpm.OAuthTokens, errors.IError) {
+	return s.oauth.exchange(ctx, code)
 }
 
 func (s *GitlabVCSService) GetAccessToken(ctx context.Context) (vcssm.AccessToken, errors.IError) {

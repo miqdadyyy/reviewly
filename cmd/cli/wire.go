@@ -17,7 +17,6 @@ import (
 	connectedreporpi "github.com/miqdadyyy/reviewly/internal/repository/connectedrepo/implementation"
 	examplerpi "github.com/miqdadyyy/reviewly/internal/repository/example/implementation"
 	providerrpi "github.com/miqdadyyy/reviewly/internal/repository/provider/implementation"
-	oauthsi "github.com/miqdadyyy/reviewly/internal/services/oauth/implementation"
 	vcssi "github.com/miqdadyyy/reviewly/internal/services/vcs/implementation"
 	exampleuci "github.com/miqdadyyy/reviewly/internal/usecase/example/implementation"
 	repouci "github.com/miqdadyyy/reviewly/internal/usecase/repo/implementation"
@@ -36,7 +35,6 @@ var (
 	)
 
 	ServiceSet = wire.NewSet(
-		oauthsi.NewOAuthFactory,
 		vcssi.NewVCSFactory,
 	)
 

@@ -7,9 +7,20 @@ import (
 )
 
 type (
-	ConnectRequest struct {
+	RegisterProviderRequest struct {
 		ProviderType constant.ProviderType `json:"provider_type" validate:"required"`
 		Name         string                `json:"name"`
+		ClientID     string                `json:"client_id" validate:"required"`
+		ClientSecret string                `json:"client_secret" validate:"required"`
+		RedirectURL  string                `json:"redirect_url" validate:"required"`
+		Scopes       []string              `json:"scopes"`
+		BaseURL      string                `json:"base_url"`
+	}
+
+	RegisterProviderResponse struct {
+		ProviderID   int64  `json:"provider_id"`
+		ProviderType string `json:"provider_type"`
+		Name         string `json:"name"`
 	}
 
 	ConnectResponse struct {
@@ -24,9 +35,9 @@ type (
 	}
 
 	CallbackResponse struct {
-		ProviderID   int64  `json:"provider_id"`
-		RepoCount    int    `json:"repo_count"`
-		RedirectURL  string `json:"redirect_url"`
+		ProviderID  int64  `json:"provider_id"`
+		RepoCount   int    `json:"repo_count"`
+		RedirectURL string `json:"redirect_url"`
 	}
 
 	RepoResponse struct {

@@ -9,10 +9,11 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v3/client"
+	"golang.org/x/oauth2/bitbucket"
+
 	"github.com/miqdadyyy/reviewly/internal/constant"
 	"github.com/miqdadyyy/reviewly/internal/pkg/errors"
 	providerrpm "github.com/miqdadyyy/reviewly/internal/repository/provider/models"
-	oauth "github.com/miqdadyyy/reviewly/internal/services/oauth"
 	vcs "github.com/miqdadyyy/reviewly/internal/services/vcs"
 	vcssm "github.com/miqdadyyy/reviewly/internal/services/vcs/models"
 	"gopkg.in/guregu/null.v4"
@@ -23,19 +24,29 @@ const bitbucketAPIBaseURL = "https://api.bitbucket.org/2.0"
 type BitbucketVCSService struct {
 	meta      providerrpm.ProviderBitbucketMetadata
 	http      *client.Client
+	oauth     *oauthClient
 	oauthAuth *oauthAuthenticator
 }
 
 func NewBitbucketVCSService(
 	meta providerrpm.ProviderBitbucketMetadata,
-	oauthSvc oauth.IOAuthService,
 	persist vcs.TokenPersister,
 ) vcs.IVCSService {
+	oauthCli := newOAuthClient(meta.OAuthApp, bitbucket.Endpoint)
 	return &BitbucketVCSService{
 		meta:      meta,
 		http:      newHTTPClient(bitbucketAPIBaseURL),
-		oauthAuth: &oauthAuthenticator{tokens: meta.OAuth, oauthSvc: oauthSvc, persist: persist},
+		oauth:     oauthCli,
+		oauthAuth: &oauthAuthenticator{tokens: meta.OAuth, client: oauthCli, persist: persist},
 	}
+}
+
+func (s *BitbucketVCSService) AuthorizeURL(state string) (string, errors.IError) {
+	return s.oauth.authorizeURL(state)
+}
+
+func (s *BitbucketVCSService) ExchangeCode(ctx context.Context, code string) (providerrpm.OAuthTokens, errors.IError) {
+	return s.oauth.exchange(ctx, code)
 }
 
 func (s *BitbucketVCSService) GetAccessToken(ctx context.Context) (vcssm.AccessToken, errors.IError) {
