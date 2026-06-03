@@ -58,3 +58,6 @@ jwt:
 
 encryption:
   database_iv_key: "verysecretkey"
+
+oauth:
+  dashboard_url: "http://localhost:8080/web/repos"

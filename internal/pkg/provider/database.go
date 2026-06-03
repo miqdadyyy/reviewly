@@ -10,7 +10,18 @@ import (
 	"gorm.io/plugin/dbresolver"
 
 	"github.com/miqdadyyy/reviewly/internal/pkg/config"
+	connectedreporpm "github.com/miqdadyyy/reviewly/internal/repository/connectedrepo/models"
+	providerrpm "github.com/miqdadyyy/reviewly/internal/repository/provider/models"
 )
+
+func autoMigrate(db *gorm.DB) {
+	if err := db.AutoMigrate(
+		&providerrpm.Provider{},
+		&connectedreporpm.ConnectedRepo{},
+	); err != nil {
+		panic(fmt.Sprintf("failed to auto migrate database: %v", err))
+	}
+}
 
 func ProvideDatabase(cfg config.Config) *gorm.DB {
 	if cfg.Database.Driver == "sqlite" {
@@ -60,6 +71,8 @@ func ProvideDatabase(cfg config.Config) *gorm.DB {
 	sqlDB.SetMaxIdleConns(cfg.Database.MaxIdleConnections)
 	sqlDB.SetMaxOpenConns(cfg.Database.MaxOpenConnections)
 
+	autoMigrate(db)
+
 	return db
 }
 
@@ -71,8 +84,7 @@ func ProvideSqliteDatabase() *gorm.DB {
 		panic("failed to connect to SQLite database")
 	}
 
-	// Auto migrate all models here
-	//_ = db.AutoMigrate()
+	autoMigrate(db)
 
 	return db
 }

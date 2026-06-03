@@ -1,7 +1,5 @@
 all: true
-testonly: false
-inpackage: false
-with-expecter: true
+filename: "mock_{{.InterfaceName}}.go"
 dir: "{{.InterfaceDir}}/mocks"
 packages:
   github.com/miqdadyyy/reviewly:
@@ -9,3 +7,4 @@ packages:
       recursive: true
 #      exclude:
 #        - pkg
+

@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [ "main" ]
 
+permissions:
+  contents: read
+  pull-requests: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -21,7 +25,75 @@ jobs:
         uses: golangci/golangci-lint-action@v7
 
       - name: Build
-        run: go build -v ./cmd/http
+        run: go build -v ./cmd/cli
 
       - name: Test
         run: make cover
+
+      - name: Compute coverage
+        id: coverage
+        run: |
+          COVERAGE=$(go tool cover -func=coverage.out | grep total | awk '{print $3}' | sed 's/%//')
+          echo "value=${COVERAGE}" >> "$GITHUB_OUTPUT"
+          echo "Total coverage: ${COVERAGE}%"
+
+      - name: Comment coverage on pull request
+        if: ${{ github.event_name == 'pull_request' }}
+        uses: actions/github-script@v7
+        env:
+          COVERAGE: ${{ steps.coverage.outputs.value }}
+          THRESHOLD: "60"
+        with:
+          script: |
+            const coverage = parseFloat(process.env.COVERAGE).toFixed(1);
+            const threshold = parseFloat(process.env.THRESHOLD).toFixed(1);
+            const passed = parseFloat(coverage) >= parseFloat(threshold);
+            const icon = passed ? '✅' : '❌';
+            const marker = '<!-- coverage-report -->';
+            const body = `${marker}\n## ${icon} Coverage Report\n\n` +
+              `| Metric | Value |\n|--------|-------|\n` +
+              `| Total Coverage | ${coverage}% |\n` +
+              `| Threshold | ${threshold}% |\n` +
+              `| Status | ${passed ? 'Passed' : 'Failed'} |\n`;
+
+            const { owner, repo } = context.repo;
+            const issue_number = context.payload.pull_request.number;
+
+            const { data: comments } = await github.rest.issues.listComments({
+              owner,
+              repo,
+              issue_number,
+            });
+            const existing = comments.find(
+              (c) => c.user.type === 'Bot' && c.body && c.body.includes(marker),
+            );
+
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner,
+                repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number,
+                body,
+              });
+            }
+
+      - name: Enforce coverage threshold
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          COVERAGE: ${{ steps.coverage.outputs.value }}
+          THRESHOLD: "60"
+        run: |
+          awk -v cov="$COVERAGE" -v thr="$THRESHOLD" 'BEGIN {
+            if (cov + 0 < thr + 0) {
+              printf "Coverage %.1f%% is below the required threshold of %.1f%%\n", cov, thr;
+              exit 1;
+            }
+            printf "Coverage %.1f%% meets the required threshold of %.1f%%\n", cov, thr;
+          }'

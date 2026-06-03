@@ -14,6 +14,7 @@ import (
 	internaljwt "github.com/miqdadyyy/reviewly/internal/pkg/jwt"
 	"github.com/miqdadyyy/reviewly/internal/pkg/pubsub"
 	"github.com/miqdadyyy/reviewly/internal/pkg/pubsub/nats_jetstream"
+	"github.com/miqdadyyy/reviewly/internal/pkg/validator"
 )
 
 func ProvideConfig() config.Config {
@@ -23,6 +24,10 @@ func ProvideConfig() config.Config {
 	}
 
 	return config.GetConfig(environment)
+}
+
+func ProvideValidator() *validator.Validator {
+	return validator.NewValidator()
 }
 
 func ProvideFlaggo(cfg config.Config) *flaggo.Flaggo {

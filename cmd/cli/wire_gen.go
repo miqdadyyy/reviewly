@@ -16,8 +16,12 @@ import (
 	http2 "github.com/miqdadyyy/reviewly/internal/middleware/http"
 	"github.com/miqdadyyy/reviewly/internal/pkg/provider"
 	"github.com/miqdadyyy/reviewly/internal/pkg/repository"
+	implementation5 "github.com/miqdadyyy/reviewly/internal/repository/connectedrepo/implementation"
 	"github.com/miqdadyyy/reviewly/internal/repository/example/implementation"
+	implementation4 "github.com/miqdadyyy/reviewly/internal/repository/provider/implementation"
+	implementation3 "github.com/miqdadyyy/reviewly/internal/services/vcs/implementation"
 	implementation2 "github.com/miqdadyyy/reviewly/internal/usecase/example/implementation"
+	implementation6 "github.com/miqdadyyy/reviewly/internal/usecase/repo/implementation"
 )
 
 // Injectors from wire.go:
@@ -27,12 +31,17 @@ func InitApp() *runner.App {
 	iPubSub := provider.ProvidePubSub(config)
 	flaggo := provider.ProvideFlaggo(config)
 	logger := provider.ProvideAppLogger(config)
+	validator := provider.ProvideValidator()
 	db := provider.ProvideDatabase(config)
 	iEncryptionProvider := provider.ProvideEncryptionProvider(config)
 	baseRepository := repository.NewBaseRepository(db, iEncryptionProvider)
 	iExampleRepository := implementation.NewExampleRepository(baseRepository)
 	iExampleUsecase := implementation2.NewExampleUsecase(iExampleRepository, iPubSub)
-	handler := http.NewHandler(config, logger, flaggo, iExampleUsecase)
+	ivcsFactory := implementation3.NewVCSFactory()
+	iProviderRepository := implementation4.NewProviderRepository(baseRepository)
+	iConnectedRepoRepository := implementation5.NewConnectedRepoRepository(baseRepository)
+	iRepoUsecase := implementation6.NewRepoUsecase(config, ivcsFactory, iProviderRepository, iConnectedRepoRepository)
+	handler := http.NewHandler(config, logger, flaggo, validator, iExampleUsecase, iRepoUsecase)
 	workerHandler := worker.NewHandler(logger, iExampleUsecase)
 	cronHandler := cron.NewHandler(logger, iExampleUsecase)
 	cliHandler := cli.NewHandler(logger, iExampleUsecase)
@@ -54,14 +63,17 @@ func InitApp() *runner.App {
 // wire.go:
 
 var (
-	PkgSet = wire.NewSet(provider.ProvideConfig, provider.ProvideDatabase, provider.ProvidePubSub, provider.ProvideAppLogger, provider.ProvideEncryptionProvider, provider.ProvideJWTClient, provider.ProvideFlaggo, repository.NewBaseRepository)
+	PkgSet = wire.NewSet(provider.ProvideConfig, provider.ProvideValidator, provider.ProvideDatabase, provider.ProvidePubSub, provider.ProvideAppLogger, provider.ProvideEncryptionProvider, provider.ProvideJWTClient, provider.ProvideFlaggo, repository.NewBaseRepository)
 
-	RepoSet = wire.NewSet(implementation.NewExampleRepository)
+	ServiceSet = wire.NewSet(implementation3.NewVCSFactory)
 
-	UsecaseSet = wire.NewSet(implementation2.NewExampleUsecase)
+	RepoSet = wire.NewSet(implementation.NewExampleRepository, implementation4.NewProviderRepository, implementation5.NewConnectedRepoRepository)
+
+	UsecaseSet = wire.NewSet(implementation2.NewExampleUsecase, implementation6.NewRepoUsecase)
 
 	AllSet = wire.NewSet(
 		PkgSet,
+		ServiceSet,
 		RepoSet,
 		UsecaseSet, http.NewHandler, worker.NewHandler, cron.NewHandler, cli.NewHandler, http2.NewHttpMiddleware, wire.Struct(new(runner.App), "*"),
 	)

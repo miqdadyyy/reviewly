@@ -3,8 +3,8 @@ package implementation
 import (
 	"context"
 	"fmt"
-	"net/http"
 
+	"github.com/gofiber/fiber/v3"
 	"github.com/miqdadyyy/reviewly/internal/constant"
 	"github.com/miqdadyyy/reviewly/internal/pkg/errors"
 	"github.com/miqdadyyy/reviewly/internal/pkg/log"
@@ -33,7 +33,7 @@ func (e *ExampleUsecase) TestHttpSuccess(
 func (e *ExampleUsecase) TestHttpBadRequest(
 	ctx context.Context,
 ) (err errors.IError) {
-	return errors.New(http.StatusBadRequest, fmt.Errorf("some error"))
+	return errors.New(fiber.StatusBadRequest, fmt.Errorf("some error"))
 }
 
 func (e *ExampleUsecase) TestExample(ctx context.Context) {

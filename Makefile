@@ -25,12 +25,12 @@ coverage-total:
 	go tool cover -func coverage.out | grep total | awk '{print "\nTotal coverage: ", $$3}'
 
 coverage-test:
-	go test -race `go list ./... | grep -v "cmd/" | grep -v "pkg/" | grep -v "tools/" | grep -v "internal/constant" | grep -v "internal/entity"` -coverprofile=coverage.out
+	go test -race `go list ./... | grep -v "cmd/" | grep -v "internal/usecase/example" | grep -v "pkg/" | grep -v "tools/" | grep -v "internal/constant" | grep -v "internal/entity" | grep -v "/mocks$$" | grep -v "/models$$"` -coverprofile=coverage.out
 
 cover: coverage-clear coverage-test coverage-total
 
 mod:
 	go mod download
 
-swag:
-	swag init -g cmd/cli/runner/http.go -o docs/http --parseDependency
+mock:
+	mockery

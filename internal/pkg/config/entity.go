@@ -104,6 +104,11 @@ type (
 		ExpirationInSeconds int64  `mapstructure:"expiration_in_seconds"`
 	}
 
+	OAuthConfig struct {
+		// DashboardURL is where the OAuth callback redirects to after a successful connection.
+		DashboardURL string `mapstructure:"dashboard_url"`
+	}
+
 	Config struct {
 		App        AppConfig        `mapstructure:"app"`
 		Database   DatabaseConfig   `mapstructure:"database"`
@@ -112,6 +117,7 @@ type (
 		Storage    StorageConfig    `mapstructure:"storage"`
 		JWT        JWTConfig        `mapstructure:"jwt"`
 		Encryption EncryptionConfig `mapstructure:"encryption"`
+		OAuth      OAuthConfig      `mapstructure:"oauth"`
 		Flaggo     FlaggoConfig     `mapstructure:"flaggo"`
 		HttpApp    HttpAppConfig    `mapstructure:"http_app"`
 		CronApp    CronAppConfig    `mapstructure:"cron_app"`
