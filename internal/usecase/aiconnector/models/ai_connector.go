@@ -29,7 +29,7 @@ type (
 		Name         string     `json:"name"`
 		Model        string     `json:"model"`
 		BaseURL      string     `json:"base_url"`
-		APIKeyMasked string     `json:"api_key_masked"`
+		APIKey       string     `json:"api_key" mask:"end=4"`
 		CreatedAt    *time.Time `json:"created_at"`
 		UpdatedAt    *time.Time `json:"updated_at"`
 	}

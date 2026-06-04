@@ -39,6 +39,76 @@ func (_m *MockIReviewUsecase) EXPECT() *MockIReviewUsecase_Expecter {
 	return &MockIReviewUsecase_Expecter{mock: &_m.Mock}
 }
 
+// EnqueueReviewDiff provides a mock function for the type MockIReviewUsecase
+func (_mock *MockIReviewUsecase) EnqueueReviewDiff(ctx context.Context, req models.ReviewDiffRequest) (*models.EnqueueReviewResponse, errors.IError) {
+	ret := _mock.Called(ctx, req)
+
+	if len(ret) == 0 {
+		panic("no return value specified for EnqueueReviewDiff")
+	}
+
+	var r0 *models.EnqueueReviewResponse
+	var r1 errors.IError
+	if returnFunc, ok := ret.Get(0).(func(context.Context, models.ReviewDiffRequest) (*models.EnqueueReviewResponse, errors.IError)); ok {
+		return returnFunc(ctx, req)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, models.ReviewDiffRequest) *models.EnqueueReviewResponse); ok {
+		r0 = returnFunc(ctx, req)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*models.EnqueueReviewResponse)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, models.ReviewDiffRequest) errors.IError); ok {
+		r1 = returnFunc(ctx, req)
+	} else {
+		if ret.Get(1) != nil {
+			r1 = ret.Get(1).(errors.IError)
+		}
+	}
+	return r0, r1
+}
+
+// MockIReviewUsecase_EnqueueReviewDiff_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'EnqueueReviewDiff'
+type MockIReviewUsecase_EnqueueReviewDiff_Call struct {
+	*mock.Call
+}
+
+// EnqueueReviewDiff is a helper method to define mock.On call
+//   - ctx context.Context
+//   - req models.ReviewDiffRequest
+func (_e *MockIReviewUsecase_Expecter) EnqueueReviewDiff(ctx interface{}, req interface{}) *MockIReviewUsecase_EnqueueReviewDiff_Call {
+	return &MockIReviewUsecase_EnqueueReviewDiff_Call{Call: _e.mock.On("EnqueueReviewDiff", ctx, req)}
+}
+
+func (_c *MockIReviewUsecase_EnqueueReviewDiff_Call) Run(run func(ctx context.Context, req models.ReviewDiffRequest)) *MockIReviewUsecase_EnqueueReviewDiff_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 models.ReviewDiffRequest
+		if args[1] != nil {
+			arg1 = args[1].(models.ReviewDiffRequest)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockIReviewUsecase_EnqueueReviewDiff_Call) Return(resp *models.EnqueueReviewResponse, err errors.IError) *MockIReviewUsecase_EnqueueReviewDiff_Call {
+	_c.Call.Return(resp, err)
+	return _c
+}
+
+func (_c *MockIReviewUsecase_EnqueueReviewDiff_Call) RunAndReturn(run func(ctx context.Context, req models.ReviewDiffRequest) (*models.EnqueueReviewResponse, errors.IError)) *MockIReviewUsecase_EnqueueReviewDiff_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ReviewDiff provides a mock function for the type MockIReviewUsecase
 func (_mock *MockIReviewUsecase) ReviewDiff(ctx context.Context, req models.ReviewDiffRequest) (*models.ReviewDiffResponse, errors.IError) {
 	ret := _mock.Called(ctx, req)

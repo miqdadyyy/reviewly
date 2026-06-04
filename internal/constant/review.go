@@ -13,4 +13,6 @@ const (
 	ReviewSeverityInfo    = "info"
 	ReviewSeverityWarning = "warning"
 	ReviewSeverityError   = "error"
+
+	ReviewJobStatusQueued = "queued"
 )

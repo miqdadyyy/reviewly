@@ -10,6 +10,8 @@ import (
 
 	"github.com/miqdadyyy/reviewly/internal/constant"
 	"github.com/miqdadyyy/reviewly/internal/pkg/errors"
+	llm "github.com/miqdadyyy/reviewly/internal/services/llm"
+	llmsm "github.com/miqdadyyy/reviewly/internal/services/llm/models"
 )
 
 func newHTTPClient(baseURL string) *client.Client {
@@ -111,4 +113,35 @@ func mapUpstreamStatus(code int) int {
 	default:
 		return fiber.StatusBadGateway
 	}
+}
+
+func firstNonEmptyStr(values ...string) string {
+	for _, v := range values {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+func firstAnthropicText(blocks []llmsm.AnthropicContentBlock) string {
+	for _, b := range blocks {
+		if b.Text != "" {
+			return b.Text
+		}
+	}
+	return ""
+}
+
+func emitStream(onChunk llm.StreamHandler, result *llmsm.CompletionResult) errors.IError {
+	if onChunk == nil {
+		return nil
+	}
+	if err := onChunk(llmsm.StreamChunk{Content: result.Content, Done: false}); err != nil {
+		return errors.New(fiber.StatusInternalServerError, err)
+	}
+	if err := onChunk(llmsm.StreamChunk{Done: true, Usage: &result.Usage}); err != nil {
+		return errors.New(fiber.StatusInternalServerError, err)
+	}
+	return nil
 }

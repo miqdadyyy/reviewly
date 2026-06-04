@@ -141,7 +141,7 @@ func TestAIConnectorUsecase_Get(t *testing.T) {
 				ProviderType: "openai",
 				Name:         "openai",
 				Model:        "gpt-4o-mini",
-				APIKeyMasked: "****1234",
+				APIKey:       "******1234",
 			},
 		},
 		{
@@ -171,6 +171,63 @@ func TestAIConnectorUsecase_Get(t *testing.T) {
 			assert.Equal(t, tt.wantResponse, resp)
 		})
 	}
+}
+
+func TestAIConnectorUsecase_ListAndUpdate(t *testing.T) {
+	t.Run("[success-1] list masks every connector key", func(t *testing.T) {
+		u, providerRepository := newAIConnectorUsecase(t)
+		providerRepository.On("FindByPayload", mockCtx, mock.AnythingOfType("models.FindByPayload")).
+			Return([]*providerrpm.Provider{
+				aiConnector(t, 1, "sk-aaaa1111", "gpt-4o-mini"),
+				aiConnector(t, 2, "sk-bbbb2222", "gpt-4o"),
+			}, nil)
+
+		resp, errs := u.List(mockCtx)
+		require.Nil(t, errs)
+		require.Len(t, resp, 2)
+		assert.Equal(t, "******1111", resp[0].APIKey)
+		assert.Equal(t, "******2222", resp[1].APIKey)
+	})
+
+	t.Run("[failed-1] list repo error is wrapped", func(t *testing.T) {
+		u, providerRepository := newAIConnectorUsecase(t)
+		providerRepository.On("FindByPayload", mockCtx, mock.AnythingOfType("models.FindByPayload")).
+			Return(nil, stderrors.New("db down"))
+
+		resp, errs := u.List(mockCtx)
+		assert.Nil(t, resp)
+		assertIError(t, errs, apperrors.New(fiber.StatusInternalServerError, stderrors.New("db down")))
+	})
+
+	t.Run("[success-2] update changes model and masks key", func(t *testing.T) {
+		u, providerRepository := newAIConnectorUsecase(t)
+		providerRepository.On("First", mockCtx, mock.AnythingOfType("models.FindByPayload")).
+			Return(aiConnector(t, 9, "sk-original9999", "gpt-4o-mini"), nil)
+		providerRepository.On("Update", mockCtx, mock.AnythingOfType("*models.Provider")).
+			Run(func(args mock.Arguments) {
+				provider := args.Get(1).(*providerrpm.Provider)
+				meta, err := provider.AIMetadata()
+				require.NoError(t, err)
+				assert.Equal(t, "gpt-4o", meta.Model)
+			}).Return(nil)
+
+		resp, errs := u.Update(mockCtx, 9, aiconnectorucm.UpdateConnectorRequest{
+			Model: null.StringFrom("gpt-4o"),
+		})
+		require.Nil(t, errs)
+		assert.Equal(t, "gpt-4o", resp.Model)
+		assert.Equal(t, "******9999", resp.APIKey)
+	})
+
+	t.Run("[failed-2] update missing connector", func(t *testing.T) {
+		u, providerRepository := newAIConnectorUsecase(t)
+		providerRepository.On("First", mockCtx, mock.AnythingOfType("models.FindByPayload")).
+			Return(nil, stderrors.New("record not found"))
+
+		resp, errs := u.Update(mockCtx, 9, aiconnectorucm.UpdateConnectorRequest{})
+		assert.Nil(t, resp)
+		assertIError(t, errs, apperrors.New(fiber.StatusNotFound, apperrors.ErrConnectorNotFound))
+	})
 }
 
 func TestAIConnectorUsecase_Delete(t *testing.T) {

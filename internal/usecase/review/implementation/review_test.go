@@ -3,16 +3,20 @@ package implementation
 import (
 	"context"
 	stderrors "errors"
+	"strings"
 	"testing"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+	"gopkg.in/guregu/null.v4"
 
 	"github.com/miqdadyyy/reviewly/internal/constant"
 	apperrors "github.com/miqdadyyy/reviewly/internal/pkg/errors"
+	pubsubmocks "github.com/miqdadyyy/reviewly/internal/pkg/pubsub/mocks"
 	aiprompttemplaterpmocks "github.com/miqdadyyy/reviewly/internal/repository/aiprompttemplate/mocks"
+	aiprompttemplaterpm "github.com/miqdadyyy/reviewly/internal/repository/aiprompttemplate/models"
 	providerrpmocks "github.com/miqdadyyy/reviewly/internal/repository/provider/mocks"
 	providerrpm "github.com/miqdadyyy/reviewly/internal/repository/provider/models"
 	llmmocks "github.com/miqdadyyy/reviewly/internal/services/llm/mocks"
@@ -27,16 +31,19 @@ func newReviewUsecase(t *testing.T) (
 	*providerrpmocks.MockIProviderRepository,
 	*aiprompttemplaterpmocks.MockIPromptTemplateRepository,
 	*llmmocks.MockILLMFactory,
+	*pubsubmocks.MockIPubSub,
 ) {
 	t.Helper()
 	providerRepository := providerrpmocks.NewMockIProviderRepository(t)
 	templateRepository := aiprompttemplaterpmocks.NewMockIPromptTemplateRepository(t)
 	llmFactory := llmmocks.NewMockILLMFactory(t)
+	pubsubClient := pubsubmocks.NewMockIPubSub(t)
 	return &ReviewUsecase{
 		providerRepo: providerRepository,
 		templateRepo: templateRepository,
 		llmFactory:   llmFactory,
-	}, providerRepository, templateRepository, llmFactory
+		pubsubClient: pubsubClient,
+	}, providerRepository, templateRepository, llmFactory, pubsubClient
 }
 
 func assertIError(t *testing.T, got apperrors.IError, want apperrors.IError) {
@@ -134,7 +141,7 @@ func TestReviewUsecase_ReviewDiff(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			u, providerRepository, _, llmFactory := newReviewUsecase(t)
+			u, providerRepository, _, llmFactory, _ := newReviewUsecase(t)
 			tt.mock(providerRepository, llmFactory)
 
 			resp, errs := u.ReviewDiff(mockCtx, tt.req)
@@ -149,4 +156,93 @@ func TestReviewUsecase_ReviewDiff(t *testing.T) {
 			tt.assert(t, resp)
 		})
 	}
+}
+
+func TestReviewUsecase_ReviewDiff_PromptTemplate(t *testing.T) {
+	u, providerRepository, templateRepository, llmFactory, _ := newReviewUsecase(t)
+
+	providerRepository.On("First", mockCtx, mock.AnythingOfType("models.FindByPayload")).
+		Return(aiConnector(t, 1), nil)
+	templateRepository.On("First", mockCtx, mock.AnythingOfType("models.FindByPayload")).
+		Return(&aiprompttemplaterpm.PromptTemplate{
+			Name:         "strict",
+			SystemPrompt: "Be strict.",
+			UserPrompt:   "Custom header.",
+		}, nil)
+
+	service := llmmocks.NewMockILLMService(t)
+	service.On("Complete", mockCtx, mock.MatchedBy(func(req llmsm.CompletionRequest) bool {
+		return req.System == "Be strict." &&
+			len(req.Messages) == 1 &&
+			strings.Contains(req.Messages[0].Content, "Custom header.")
+	})).Return(&llmsm.CompletionResult{
+		Content: `{"comments":[]}`,
+		Model:   "gpt-4o-mini",
+	}, nil)
+	llmFactory.On("ForProvider", mock.AnythingOfType("*models.Provider")).Return(service, nil)
+
+	resp, errs := u.ReviewDiff(mockCtx, reviewucm.ReviewDiffRequest{
+		ConnectorID:    1,
+		PromptTemplate: null.StringFrom("strict"),
+		Diff:           "diff body",
+	})
+	require.Nil(t, errs)
+	require.NotNil(t, resp)
+	assert.Empty(t, resp.Comments)
+}
+
+func TestReviewUsecase_EnqueueReviewDiff(t *testing.T) {
+	t.Run("[success-1] publishes job for valid connector", func(t *testing.T) {
+		u, providerRepository, _, _, pubsubClient := newReviewUsecase(t)
+		providerRepository.On("First", mockCtx, mock.AnythingOfType("models.FindByPayload")).
+			Return(aiConnector(t, 1), nil)
+		pubsubClient.On("Publish",
+			mockCtx,
+			constant.PubSubTopicReviewDiff,
+			mock.AnythingOfType("models.ReviewDiffRequest"),
+			mock.Anything,
+		).Return(nil)
+
+		resp, errs := u.EnqueueReviewDiff(mockCtx, reviewucm.ReviewDiffRequest{
+			ConnectorID: 1,
+			Diff:        "diff",
+		})
+		require.Nil(t, errs)
+		require.NotNil(t, resp)
+		assert.Equal(t, int64(1), resp.ConnectorID)
+		assert.Equal(t, constant.ReviewJobStatusQueued, resp.Status)
+		assert.NotEmpty(t, resp.JobID)
+	})
+
+	t.Run("[failed-1] connector not found is not published", func(t *testing.T) {
+		u, providerRepository, _, _, _ := newReviewUsecase(t)
+		providerRepository.On("First", mockCtx, mock.AnythingOfType("models.FindByPayload")).
+			Return(nil, stderrors.New("record not found"))
+
+		resp, errs := u.EnqueueReviewDiff(mockCtx, reviewucm.ReviewDiffRequest{
+			ConnectorID: 404,
+			Diff:        "diff",
+		})
+		assert.Nil(t, resp)
+		assertIError(t, errs, apperrors.New(fiber.StatusNotFound, apperrors.ErrConnectorNotFound))
+	})
+
+	t.Run("[failed-2] publish error is wrapped", func(t *testing.T) {
+		u, providerRepository, _, _, pubsubClient := newReviewUsecase(t)
+		providerRepository.On("First", mockCtx, mock.AnythingOfType("models.FindByPayload")).
+			Return(aiConnector(t, 1), nil)
+		pubsubClient.On("Publish",
+			mockCtx,
+			constant.PubSubTopicReviewDiff,
+			mock.AnythingOfType("models.ReviewDiffRequest"),
+			mock.Anything,
+		).Return(stderrors.New("broker down"))
+
+		resp, errs := u.EnqueueReviewDiff(mockCtx, reviewucm.ReviewDiffRequest{
+			ConnectorID: 1,
+			Diff:        "diff",
+		})
+		assert.Nil(t, resp)
+		assertIError(t, errs, apperrors.New(fiber.StatusInternalServerError, stderrors.New("broker down")))
+	})
 }

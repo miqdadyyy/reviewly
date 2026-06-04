@@ -12,32 +12,6 @@ import (
 	llmsm "github.com/miqdadyyy/reviewly/internal/services/llm/models"
 )
 
-type openAIChatRequest struct {
-	Model       string              `json:"model"`
-	Messages    []openAIChatMessage `json:"messages"`
-	MaxTokens   int                 `json:"max_tokens,omitempty"`
-	Temperature float64             `json:"temperature,omitempty"`
-	Stream      bool                `json:"stream,omitempty"`
-}
-
-type openAIChatMessage struct {
-	Role    string `json:"role"`
-	Content string `json:"content"`
-}
-
-type openAIChatResponse struct {
-	Model   string `json:"model"`
-	Choices []struct {
-		Message      openAIChatMessage `json:"message"`
-		FinishReason string            `json:"finish_reason"`
-	} `json:"choices"`
-	Usage struct {
-		PromptTokens     int `json:"prompt_tokens"`
-		CompletionTokens int `json:"completion_tokens"`
-		TotalTokens      int `json:"total_tokens"`
-	} `json:"usage"`
-}
-
 type OpenAIService struct {
 	http         *client.Client
 	apiKey       string
@@ -64,7 +38,7 @@ func (s *OpenAIService) Complete(
 ) (*llmsm.CompletionResult, errors.IError) {
 	body := s.buildRequest(req, false)
 
-	var out openAIChatResponse
+	var out llmsm.OpenAIChatResponse
 	call := func() (*client.Response, error) {
 		return s.http.R().
 			SetContext(ctx).
@@ -105,40 +79,26 @@ func (s *OpenAIService) StreamComplete(
 		return nil, ierr
 	}
 
-	if onChunk != nil {
-		if err := onChunk(llmsm.StreamChunk{Content: result.Content, Done: false}); err != nil {
-			return nil, errors.New(fiber.StatusInternalServerError, err)
-		}
-		if err := onChunk(llmsm.StreamChunk{Done: true, Usage: &result.Usage}); err != nil {
-			return nil, errors.New(fiber.StatusInternalServerError, err)
-		}
+	if ierr := emitStream(onChunk, result); ierr != nil {
+		return nil, ierr
 	}
 	return result, nil
 }
 
-func (s *OpenAIService) buildRequest(req llmsm.CompletionRequest, stream bool) openAIChatRequest {
-	messages := make([]openAIChatMessage, 0, len(req.Messages)+1)
+func (s *OpenAIService) buildRequest(req llmsm.CompletionRequest, stream bool) llmsm.OpenAIChatRequest {
+	messages := make([]llmsm.OpenAIChatMessage, 0, len(req.Messages)+1)
 	if req.System != "" {
-		messages = append(messages, openAIChatMessage{Role: "system", Content: req.System})
+		messages = append(messages, llmsm.OpenAIChatMessage{Role: "system", Content: req.System})
 	}
 	for _, m := range req.Messages {
-		messages = append(messages, openAIChatMessage{Role: m.Role, Content: m.Content})
+		messages = append(messages, llmsm.OpenAIChatMessage(m))
 	}
 
-	return openAIChatRequest{
+	return llmsm.OpenAIChatRequest{
 		Model:       req.ResolvedModel(s.defaultModel),
 		Messages:    messages,
 		MaxTokens:   req.ResolvedMaxTokens(),
 		Temperature: req.ResolvedTemperature(),
 		Stream:      stream,
 	}
-}
-
-func firstNonEmptyStr(values ...string) string {
-	for _, v := range values {
-		if v != "" {
-			return v
-		}
-	}
-	return ""
 }

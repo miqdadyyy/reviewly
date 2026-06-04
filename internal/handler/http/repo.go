@@ -17,7 +17,7 @@ func (h *Handler) HandleRegisterProvider(ctx fiber.Ctx) error {
 	}
 
 	if err := h.validator.ValidateStruct(req); err != nil {
-		return response.New(fiber.StatusUnprocessableEntity, "validation failed", err).Render(ctx)
+		return response.New(fiber.StatusUnprocessableEntity, fiber.ErrUnprocessableEntity.Error(), err).Render(ctx)
 	}
 
 	resp, err := h.repoUsecase.RegisterProvider(ctx.Context(), req)
@@ -52,7 +52,7 @@ func (h *Handler) HandleRepoCallback(ctx fiber.Ctx) error {
 
 	if !req.Error.Valid {
 		if err := h.validator.ValidateStruct(req); err != nil {
-			return response.New(fiber.StatusUnprocessableEntity, "validation failed", err).Render(ctx)
+			return response.New(fiber.StatusUnprocessableEntity, fiber.ErrUnprocessableEntity.Error(), err).Render(ctx)
 		}
 	}
 

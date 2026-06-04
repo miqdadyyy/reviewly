@@ -11,6 +11,8 @@ import (
 	"github.com/miqdadyyy/reviewly/internal/constant"
 	"github.com/miqdadyyy/reviewly/internal/pkg/errors"
 	"github.com/miqdadyyy/reviewly/internal/pkg/log"
+	"github.com/miqdadyyy/reviewly/internal/pkg/pubsub"
+	"github.com/miqdadyyy/reviewly/internal/pkg/str"
 	aiprompttemplaterp "github.com/miqdadyyy/reviewly/internal/repository/aiprompttemplate"
 	aiprompttemplaterpm "github.com/miqdadyyy/reviewly/internal/repository/aiprompttemplate/models"
 	providerrp "github.com/miqdadyyy/reviewly/internal/repository/provider"
@@ -25,18 +27,49 @@ type ReviewUsecase struct {
 	providerRepo providerrp.IProviderRepository
 	templateRepo aiprompttemplaterp.IPromptTemplateRepository
 	llmFactory   llm.ILLMFactory
+	pubsubClient pubsub.IPubSub
 }
 
 func NewReviewUsecase(
 	providerRepo providerrp.IProviderRepository,
 	templateRepo aiprompttemplaterp.IPromptTemplateRepository,
 	llmFactory llm.ILLMFactory,
+	pubsubClient pubsub.IPubSub,
 ) reviewuc.IReviewUsecase {
 	return &ReviewUsecase{
 		providerRepo: providerRepo,
 		templateRepo: templateRepo,
 		llmFactory:   llmFactory,
+		pubsubClient: pubsubClient,
 	}
+}
+
+func (u *ReviewUsecase) EnqueueReviewDiff(
+	ctx context.Context,
+	req reviewucm.ReviewDiffRequest,
+) (*reviewucm.EnqueueReviewResponse, errors.IError) {
+	logger := log.WithContext(ctx)
+
+	if _, errs := u.loadConnector(ctx, req.ConnectorID); errs != nil {
+		return nil, errs
+	}
+
+	jobID := str.RandomString(24)
+	if err := u.pubsubClient.Publish(
+		ctx,
+		constant.PubSubTopicReviewDiff,
+		req,
+		pubsub.WithKey(jobID),
+	); err != nil {
+		logger.Errorf("failed to enqueue review job for connector %d: %s", req.ConnectorID, err.Error())
+		return nil, errors.New(fiber.StatusInternalServerError, err)
+	}
+
+	return &reviewucm.EnqueueReviewResponse{
+		JobID:       jobID,
+		ConnectorID: req.ConnectorID,
+		Status:      constant.ReviewJobStatusQueued,
+	}, nil
 }
 
 func (u *ReviewUsecase) ReviewDiff(

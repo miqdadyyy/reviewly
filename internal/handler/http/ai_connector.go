@@ -16,7 +16,7 @@ func (h *Handler) HandleCreateConnector(ctx fiber.Ctx) error {
 	}
 
 	if err := h.validator.ValidateStruct(req); err != nil {
-		return response.New(fiber.StatusUnprocessableEntity, "validation failed", err).Render(ctx)
+		return response.New(fiber.StatusUnprocessableEntity, fiber.ErrUnprocessableEntity.Error(), err).Render(ctx)
 	}
 
 	resp, err := h.aiConnectorUsecase.Create(ctx.Context(), req)
@@ -62,7 +62,7 @@ func (h *Handler) HandleUpdateConnector(ctx fiber.Ctx) error {
 	}
 
 	if err := h.validator.ValidateStruct(req); err != nil {
-		return response.New(fiber.StatusUnprocessableEntity, "validation failed", err).Render(ctx)
+		return response.New(fiber.StatusUnprocessableEntity, fiber.ErrUnprocessableEntity.Error(), err).Render(ctx)
 	}
 
 	resp, err := h.aiConnectorUsecase.Update(ctx.Context(), id, req)

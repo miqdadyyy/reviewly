@@ -32,4 +32,10 @@ type (
 		Usage          TokenUsage      `json:"usage"`
 		EstimatedUsage TokenUsage      `json:"estimated_usage"`
 	}
+
+	EnqueueReviewResponse struct {
+		JobID       string `json:"job_id"`
+		ConnectorID int64  `json:"connector_id"`
+		Status      string `json:"status"`
+	}
 )

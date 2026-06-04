@@ -14,13 +14,13 @@ func (h *Handler) HandleReviewDiff(ctx fiber.Ctx) error {
 	}
 
 	if err := h.validator.ValidateStruct(req); err != nil {
-		return response.New(fiber.StatusUnprocessableEntity, "validation failed", err).Render(ctx)
+		return response.New(fiber.StatusUnprocessableEntity, fiber.ErrUnprocessableEntity.Error(), err).Render(ctx)
 	}
 
-	resp, err := h.reviewUsecase.ReviewDiff(ctx.Context(), req)
+	resp, err := h.reviewUsecase.EnqueueReviewDiff(ctx.Context(), req)
 	if err != nil {
 		return response.New(err.GetHttpCode(), err.GetMessage(), nil).Render(ctx)
 	}
 
-	return response.New(fiber.StatusOK, "OK", resp).Render(ctx)
+	return response.New(fiber.StatusAccepted, "OK", resp).Render(ctx)
 }

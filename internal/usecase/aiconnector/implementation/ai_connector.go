@@ -9,6 +9,7 @@ import (
 	"github.com/miqdadyyy/reviewly/internal/constant"
 	"github.com/miqdadyyy/reviewly/internal/pkg/errors"
 	"github.com/miqdadyyy/reviewly/internal/pkg/log"
+	"github.com/miqdadyyy/reviewly/internal/pkg/mask"
 	providerrp "github.com/miqdadyyy/reviewly/internal/repository/provider"
 	providerrpm "github.com/miqdadyyy/reviewly/internal/repository/provider/models"
 	aiconnectoruc "github.com/miqdadyyy/reviewly/internal/usecase/aiconnector"
@@ -184,24 +185,15 @@ func toConnectorResponse(
 		return nil, errors.New(fiber.StatusInternalServerError, err)
 	}
 
-	return &aiconnectorucm.ConnectorResponse{
+	resp := mask.Apply(aiconnectorucm.ConnectorResponse{
 		ID:           provider.ID,
 		ProviderType: string(provider.Type),
 		Name:         provider.Name,
 		Model:        meta.Model,
 		BaseURL:      meta.BaseURL,
-		APIKeyMasked: maskSecret(meta.APIKey),
+		APIKey:       meta.APIKey,
 		CreatedAt:    provider.CreatedAt,
 		UpdatedAt:    provider.UpdatedAt,
-	}, nil
-}
-
-// maskSecret returns a non-reversible preview of a secret, exposing at most the
-// last 4 characters so API keys are never returned in full by the API.
-func maskSecret(secret string) string {
-	const visible = 4
-	if len(secret) <= visible {
-		return "****"
-	}
-	return "****" + secret[len(secret)-visible:]
+	})
+	return &resp, nil
 }
