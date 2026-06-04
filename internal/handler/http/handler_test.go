@@ -9,6 +9,7 @@ import (
 	"github.com/miqdadyyy/reviewly/internal/pkg/log"
 	"github.com/miqdadyyy/reviewly/internal/pkg/validator"
 	exampleucmocks "github.com/miqdadyyy/reviewly/internal/usecase/example/mocks"
+	prfetcherucmocks "github.com/miqdadyyy/reviewly/internal/usecase/prfetcher/mocks"
 	repoucmocks "github.com/miqdadyyy/reviewly/internal/usecase/repo/mocks"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -19,7 +20,7 @@ func TestNewHandler(t *testing.T) {
 	repoUsecase := repoucmocks.NewMockIRepoUsecase(t)
 	cfg := config.Config{HttpApp: config.HttpAppConfig{Debug: true}}
 
-	handler := NewHandler(cfg, &log.Logger{}, nil, validator.NewValidator(), exampleUsecase, repoUsecase)
+	handler := NewHandler(cfg, &log.Logger{}, nil, validator.NewValidator(), exampleUsecase, repoUsecase, prfetcherucmocks.NewMockIPRFetcherUsecase(t))
 
 	require.NotNil(t, handler)
 	assert.Equal(t, cfg.HttpApp, handler.httpConfig)
@@ -40,7 +41,7 @@ func TestConfigureHttpUtility(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			handler := NewHandler(config.Config{HttpApp: tt.cfg}, &log.Logger{}, nil, validator.NewValidator(),
-				exampleucmocks.NewMockIExampleUsecase(t), repoucmocks.NewMockIRepoUsecase(t))
+				exampleucmocks.NewMockIExampleUsecase(t), repoucmocks.NewMockIRepoUsecase(t), prfetcherucmocks.NewMockIPRFetcherUsecase(t))
 
 			app := fiber.New()
 			handler.ConfigureHttpUtility(app.Group("/utility"))

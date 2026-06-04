@@ -19,6 +19,7 @@ import (
 	providerrpi "github.com/miqdadyyy/reviewly/internal/repository/provider/implementation"
 	vcssi "github.com/miqdadyyy/reviewly/internal/services/vcs/implementation"
 	exampleuci "github.com/miqdadyyy/reviewly/internal/usecase/example/implementation"
+	prfetcheruci "github.com/miqdadyyy/reviewly/internal/usecase/prfetcher/implementation"
 	repouci "github.com/miqdadyyy/reviewly/internal/usecase/repo/implementation"
 )
 
@@ -32,6 +33,7 @@ var (
 		provider.ProvideEncryptionProvider,
 		provider.ProvideJWTClient,
 		provider.ProvideFlaggo,
+		provider.ProvideCache,
 		repository.NewBaseRepository,
 	)
 
@@ -48,6 +50,7 @@ var (
 	UsecaseSet = wire.NewSet(
 		exampleuci.NewExampleUsecase,
 		repouci.NewRepoUsecase,
+		prfetcheruci.NewPRFetcherUsecase,
 	)
 
 	AllSet = wire.NewSet(
