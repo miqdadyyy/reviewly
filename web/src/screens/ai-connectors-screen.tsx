@@ -31,6 +31,7 @@ import {
   useConnectors,
   useCreateConnector,
   useDeleteConnector,
+  useTestConnector,
   useUpdateConnector,
 } from "@/lib/queries/connectors"
 import type {
@@ -244,9 +245,11 @@ function CreateConnectorDialog({ open, onClose }: CreateConnectorDialogProps) {
   const [apiKey, setApiKey] = useState("")
   const [model, setModel] = useState("")
   const [baseUrl, setBaseUrl] = useState("")
+  const [availableModels, setAvailableModels] = useState<string[]>([])
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
   const createMutation = useCreateConnector()
+  const testMutation = useTestConnector()
   const isPending = createMutation.isPending
 
   const canSubmit =
@@ -255,19 +258,53 @@ function CreateConnectorDialog({ open, onClose }: CreateConnectorDialogProps) {
     model.trim().length > 0 &&
     !isPending
 
+  const canTest =
+    providerType !== "" &&
+    apiKey.trim().length > 0 &&
+    !testMutation.isPending
+
   const resetForm = () => {
     setProviderType("")
     setName("")
     setApiKey("")
     setModel("")
     setBaseUrl("")
+    setAvailableModels([])
     setErrorMessage(null)
+    testMutation.reset()
+  }
+
+  const invalidateModels = () => {
+    if (availableModels.length > 0) {
+      setAvailableModels([])
+      setModel("")
+    }
+    if (testMutation.isError || testMutation.isSuccess) {
+      testMutation.reset()
+    }
   }
 
   const handleOpenChange = (next: boolean) => {
     if (!next) {
       onClose()
       resetForm()
+    }
+  }
+
+  const handleTest = async () => {
+    if (!canTest) return
+    try {
+      const result = await testMutation.mutateAsync({
+        provider_type: providerType as AiProviderType,
+        api_key: apiKey,
+        base_url: baseUrl.trim() || undefined,
+      })
+      const models = result.models ?? []
+      setAvailableModels(models)
+      setModel(models[0] ?? "")
+    } catch {
+      setAvailableModels([])
+      setModel("")
     }
   }
 
@@ -304,12 +341,26 @@ function CreateConnectorDialog({ open, onClose }: CreateConnectorDialogProps) {
 
         <form className="space-y-4" onSubmit={handleSubmit}>
           <div className="space-y-1.5">
+            <Label htmlFor="connector-base-url">Base URL</Label>
+            <Input
+              id="connector-base-url"
+              value={baseUrl}
+              onChange={(e) => {
+                setBaseUrl(e.target.value)
+                invalidateModels()
+              }}
+              placeholder="For custom endpoints"
+            />
+          </div>
+
+          <div className="space-y-1.5">
             <Label htmlFor="connector-provider">Provider</Label>
             <Select
               value={providerType}
-              onValueChange={(value) =>
+              onValueChange={(value) => {
                 setProviderType(value as AiProviderType)
-              }
+                invalidateModels()
+              }}
             >
               <SelectTrigger id="connector-provider" className="w-full">
                 <SelectValue placeholder="Select a provider" />
@@ -340,31 +391,62 @@ function CreateConnectorDialog({ open, onClose }: CreateConnectorDialogProps) {
               id="connector-api-key"
               type="password"
               value={apiKey}
-              onChange={(e) => setApiKey(e.target.value)}
+              onChange={(e) => {
+                setApiKey(e.target.value)
+                invalidateModels()
+              }}
               placeholder="sk-..."
               required
             />
           </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="connector-model">Model</Label>
-            <Input
-              id="connector-model"
-              value={model}
-              onChange={(e) => setModel(e.target.value)}
-              placeholder="e.g. gpt-4o, claude-3-7-sonnet"
-              required
-            />
+          <div className="flex items-center gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleTest}
+              disabled={!canTest}
+            >
+              {testMutation.isPending ? "Testing…" : "Test"}
+            </Button>
+            {testMutation.isPending ? (
+              <p className="text-sm text-muted-foreground">Testing…</p>
+            ) : testMutation.isError ? (
+              <p className="text-sm text-destructive">
+                {getApiErrorMessage(testMutation.error)}
+              </p>
+            ) : availableModels.length > 0 ? (
+              <p className="text-sm text-muted-foreground">
+                {availableModels.length} model
+                {availableModels.length === 1 ? "" : "s"} found
+              </p>
+            ) : null}
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="connector-base-url">Base URL</Label>
-            <Input
-              id="connector-base-url"
-              value={baseUrl}
-              onChange={(e) => setBaseUrl(e.target.value)}
-              placeholder="For custom endpoints"
-            />
+            <Label htmlFor="connector-model">Model</Label>
+            <Select
+              value={model}
+              onValueChange={(value) => setModel(value)}
+              disabled={availableModels.length === 0}
+            >
+              <SelectTrigger id="connector-model" className="w-full">
+                <SelectValue
+                  placeholder={
+                    availableModels.length === 0
+                      ? "Test connection to load models"
+                      : "Select a model"
+                  }
+                />
+              </SelectTrigger>
+              <SelectContent>
+                {availableModels.map((m) => (
+                  <SelectItem key={m} value={m}>
+                    {m}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           {errorMessage && (

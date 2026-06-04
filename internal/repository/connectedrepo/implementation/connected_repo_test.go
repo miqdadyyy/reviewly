@@ -109,6 +109,7 @@ func TestConnectedRepoRepository_BulkUpsert(t *testing.T) {
 			seed: func(t *testing.T, db *gorm.DB, provider *providerrpm.Provider) {
 				repo := newConnectedRepo(provider.ID, "repo-1", "miqdadyyy/old-name")
 				repo.Language = "TypeScript"
+				repo.Status = constant.RepoStatusActive
 				require.NoError(t, db.Create(repo).Error)
 			},
 			items: func(provider *providerrpm.Provider) []*connectedreporpm.ConnectedRepo {
@@ -127,6 +128,7 @@ func TestConnectedRepoRepository_BulkUpsert(t *testing.T) {
 				assert.Equal(t, "miqdadyyy/reviewly", got.FullName)
 				assert.Equal(t, "Go", got.Language)
 				assert.True(t, got.Private)
+				assert.Equal(t, constant.RepoStatusActive, got.Status)
 			},
 		},
 	}
@@ -252,6 +254,20 @@ func TestConnectedRepoRepository_Delete(t *testing.T) {
 	var count int64
 	require.NoError(t, db.Model(&connectedreporpm.ConnectedRepo{}).Where("id = ?", item.ID).Count(&count).Error)
 	assert.Zero(t, count)
+}
+
+func TestConnectedRepoRepository_UpdateStatus(t *testing.T) {
+	repo, db := newConnectedRepoRepository(t)
+	provider := seedProvider(t, db, "GitHub", constant.ProviderTypeGitHub)
+	item := newConnectedRepo(provider.ID, "repo-1", "miqdadyyy/reviewly")
+	require.NoError(t, db.Create(item).Error)
+
+	err := repo.UpdateStatus(mockCtx, item.ID, constant.RepoStatusActive)
+
+	require.NoError(t, err)
+	var got connectedreporpm.ConnectedRepo
+	require.NoError(t, db.First(&got, item.ID).Error)
+	assert.Equal(t, constant.RepoStatusActive, got.Status)
 }
 
 func TestConnectedRepoRepository_DeleteByProvider(t *testing.T) {

@@ -110,6 +110,70 @@ func (_c *MockILLMService_Complete_Call) RunAndReturn(run func(ctx context.Conte
 	return _c
 }
 
+// ListModels provides a mock function for the type MockILLMService
+func (_mock *MockILLMService) ListModels(ctx context.Context) ([]string, errors.IError) {
+	ret := _mock.Called(ctx)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListModels")
+	}
+
+	var r0 []string
+	var r1 errors.IError
+	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]string, errors.IError)); ok {
+		return returnFunc(ctx)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context) []string); ok {
+		r0 = returnFunc(ctx)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]string)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context) errors.IError); ok {
+		r1 = returnFunc(ctx)
+	} else {
+		if ret.Get(1) != nil {
+			r1 = ret.Get(1).(errors.IError)
+		}
+	}
+	return r0, r1
+}
+
+// MockILLMService_ListModels_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListModels'
+type MockILLMService_ListModels_Call struct {
+	*mock.Call
+}
+
+// ListModels is a helper method to define mock.On call
+//   - ctx context.Context
+func (_e *MockILLMService_Expecter) ListModels(ctx interface{}) *MockILLMService_ListModels_Call {
+	return &MockILLMService_ListModels_Call{Call: _e.mock.On("ListModels", ctx)}
+}
+
+func (_c *MockILLMService_ListModels_Call) Run(run func(ctx context.Context)) *MockILLMService_ListModels_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockILLMService_ListModels_Call) Return(models1 []string, err errors.IError) *MockILLMService_ListModels_Call {
+	_c.Call.Return(models1, err)
+	return _c
+}
+
+func (_c *MockILLMService_ListModels_Call) RunAndReturn(run func(ctx context.Context) ([]string, errors.IError)) *MockILLMService_ListModels_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // StreamComplete provides a mock function for the type MockILLMService
 func (_mock *MockILLMService) StreamComplete(ctx context.Context, req models.CompletionRequest, onChunk llm.StreamHandler) (*models.CompletionResult, errors.IError) {
 	ret := _mock.Called(ctx, req, onChunk)

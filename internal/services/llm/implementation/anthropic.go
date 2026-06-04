@@ -87,6 +87,35 @@ func (s *AnthropicService) StreamComplete(
 	return result, nil
 }
 
+func (s *AnthropicService) ListModels(ctx context.Context) ([]string, errors.IError) {
+	var out llmsm.AnthropicModelsResponse
+	call := func() (*client.Response, error) {
+		return s.http.R().
+			SetContext(ctx).
+			SetTimeout(constant.LLMRequestTimeout).
+			SetHeader("x-api-key", s.apiKey).
+			SetHeader("anthropic-version", constant.LLMAnthropicVersion).
+			Get("/models")
+	}
+
+	if ierr := doJSONWithRetry(ctx, call, &out); ierr != nil {
+		return nil, ierr
+	}
+
+	models := make([]string, 0, len(out.Data))
+	for _, m := range out.Data {
+		if m.ID != "" {
+			models = append(models, m.ID)
+		}
+	}
+
+	if len(models) == 0 {
+		return nil, errors.New(fiber.StatusBadGateway, errors.ErrLLMNoModelsAvailable)
+	}
+
+	return models, nil
+}
+
 func (s *AnthropicService) buildRequest(req llmsm.CompletionRequest, stream bool) llmsm.AnthropicRequest {
 	messages := make([]llmsm.AnthropicReqMessage, 0, len(req.Messages))
 	for _, m := range req.Messages {

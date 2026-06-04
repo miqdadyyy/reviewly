@@ -40,4 +40,14 @@ type (
 		Name         string `json:"name"`
 		Model        string `json:"model"`
 	}
+
+	TestConnectorRequest struct {
+		ProviderType constant.ProviderType `json:"provider_type" validate:"required,oneof=openai anthropic custom"`
+		APIKey       string                `json:"api_key" validate:"required"`
+		BaseURL      null.String           `json:"base_url"`
+	}
+
+	TestConnectorResponse struct {
+		Models []string `json:"models"`
+	}
 )

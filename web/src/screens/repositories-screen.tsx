@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { useSearchParams } from "react-router-dom"
 
 import { Badge } from "@/components/ui/badge"
@@ -20,7 +20,13 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Switch } from "@/components/ui/switch"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import type { ApiError } from "@/lib/api"
 import {
   useConnectProvider,
@@ -29,6 +35,7 @@ import {
   useGithubAppManifest,
   useRegisterProvider,
   useRepos,
+  useUpdateRepoStatus,
 } from "@/lib/queries/repos"
 import type { Repo, VcsProviderType } from "@/lib/types"
 
@@ -39,6 +46,8 @@ const PROVIDERS: Array<{ type: VcsProviderType; label: string }> = [
 ]
 
 const DEFAULT_REDIRECT_URL = "http://localhost:8080/api/v1/repos/callback"
+const REPO_STATUS_ACTIVE = 200
+const REPO_STATUS_INACTIVE = 0
 
 function getApiErrorMessage(error: unknown): string {
   if (error && typeof error === "object" && "message" in error) {
@@ -75,8 +84,12 @@ function submitGithubManifestForm(actionURL: string, manifest: string) {
 
 export function RepositoriesScreen() {
   const reposQuery = useRepos()
-  const repos = reposQuery.data ?? []
+  const repos = useMemo(() => reposQuery.data ?? [], [reposQuery.data])
   const connectedTypes = new Set(repos.map((repo) => repo.provider_type))
+  const [search, setSearch] = useState("")
+  const [providerFilter, setProviderFilter] = useState("all")
+  const [languageFilter, setLanguageFilter] = useState("all")
+  const [visibilityFilter, setVisibilityFilter] = useState("all")
 
   const [oauthSetupOpen, setOauthSetupOpen] = useState(false)
   const [githubSetupOpen, setGithubSetupOpen] = useState(false)
@@ -85,6 +98,7 @@ export function RepositoriesScreen() {
 
   const [pendingDisconnect, setPendingDisconnect] = useState<Repo | null>(null)
   const disconnectMutation = useDisconnectRepo()
+  const updateStatusMutation = useUpdateRepoStatus()
   const installURLMutation = useGithubAppInstallURL()
 
   const [searchParams, setSearchParams] = useSearchParams()
@@ -132,6 +146,41 @@ export function RepositoriesScreen() {
     })
   }
 
+  const languages = useMemo(() => {
+    return Array.from(
+      new Set(repos.map((repo) => repo.language).filter(Boolean))
+    ).sort((a, b) => a.localeCompare(b))
+  }, [repos])
+
+  const filteredRepos = useMemo(() => {
+    const normalizedSearch = search.trim().toLowerCase()
+    return repos.filter((repo) => {
+      const matchesSearch =
+        normalizedSearch.length === 0 ||
+        repo.full_name.toLowerCase().includes(normalizedSearch) ||
+        repo.name.toLowerCase().includes(normalizedSearch) ||
+        repo.owner.toLowerCase().includes(normalizedSearch)
+      const matchesProvider =
+        providerFilter === "all" || repo.provider_type === providerFilter
+      const matchesLanguage =
+        languageFilter === "all" || repo.language === languageFilter
+      const matchesVisibility =
+        visibilityFilter === "all" ||
+        (visibilityFilter === "private" ? repo.private : !repo.private)
+
+      return (
+        matchesSearch && matchesProvider && matchesLanguage && matchesVisibility
+      )
+    })
+  }, [languageFilter, providerFilter, repos, search, visibilityFilter])
+
+  const updateRepoStatus = (repo: Repo, checked: boolean) => {
+    updateStatusMutation.mutate({
+      id: repo.id,
+      status: checked ? REPO_STATUS_ACTIVE : REPO_STATUS_INACTIVE,
+    })
+  }
+
   const installGithubApp = async () => {
     if (githubProviderID <= 0) return
     const resp = await installURLMutation.mutateAsync(githubProviderID)
@@ -173,7 +222,9 @@ export function RepositoriesScreen() {
               onClick={installGithubApp}
               disabled={installURLMutation.isPending}
             >
-              {installURLMutation.isPending ? "Preparing…" : "Install GitHub App"}
+              {installURLMutation.isPending
+                ? "Preparing…"
+                : "Install GitHub App"}
             </Button>
             <Button size="sm" variant="ghost" onClick={dismissInstallBanner}>
               Dismiss
@@ -215,6 +266,55 @@ export function RepositoriesScreen() {
           </CardDescription>
         </CardHeader>
         <CardContent>
+          {repos.length > 0 && (
+            <div className="mb-4 grid gap-3 rounded-lg border border-border/80 bg-muted/10 p-3 md:grid-cols-[1.2fr_0.8fr_0.8fr_0.8fr]">
+              <Input
+                placeholder="Search repositories..."
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+              <Select value={providerFilter} onValueChange={setProviderFilter}>
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Provider" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All providers</SelectItem>
+                  {PROVIDERS.map((provider) => (
+                    <SelectItem key={provider.type} value={provider.type}>
+                      {provider.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select value={languageFilter} onValueChange={setLanguageFilter}>
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Language" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All languages</SelectItem>
+                  {languages.map((language) => (
+                    <SelectItem key={language} value={language}>
+                      {language}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select
+                value={visibilityFilter}
+                onValueChange={setVisibilityFilter}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Visibility" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Public and private</SelectItem>
+                  <SelectItem value="public">Public only</SelectItem>
+                  <SelectItem value="private">Private only</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+
           {reposQuery.isLoading ? (
             <div className="space-y-3">
               {[0, 1, 2].map((i) => (
@@ -245,12 +345,19 @@ export function RepositoriesScreen() {
                 Set up a provider above to sync your repositories.
               </p>
             </div>
+          ) : filteredRepos.length === 0 ? (
+            <div className="rounded-lg border border-dashed border-border/80 bg-muted/10 p-8 text-center">
+              <p className="font-medium">No repositories match your filters.</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Adjust the provider, language, visibility, or search filters.
+              </p>
+            </div>
           ) : (
             <div className="space-y-3">
-              {repos.map((repo) => (
+              {filteredRepos.map((repo) => (
                 <div
                   key={repo.id}
-                  className="grid gap-3 rounded-lg border border-border/80 bg-muted/20 p-4 md:grid-cols-[1.4fr_0.7fr_0.6fr_0.6fr_0.9fr_auto] md:items-center"
+                  className="grid gap-3 rounded-lg border border-border/80 bg-muted/20 p-4 md:grid-cols-[1.4fr_0.7fr_0.6fr_0.6fr_0.9fr_0.7fr_auto] md:items-center"
                 >
                   <div>
                     <p className="font-medium">{repo.full_name}</p>
@@ -258,7 +365,7 @@ export function RepositoriesScreen() {
                       {repo.provider_name}
                     </p>
                   </div>
-                  <span className="capitalize text-muted-foreground">
+                  <span className="text-muted-foreground capitalize">
                     {repo.provider_type}
                   </span>
                   <span className="text-muted-foreground">
@@ -272,6 +379,51 @@ export function RepositoriesScreen() {
                   <span className="text-xs text-muted-foreground">
                     {formatLastSynced(repo.last_synced_at)}
                   </span>
+                  <div className="flex items-center">
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={repo.status === REPO_STATUS_ACTIVE}
+                      aria-label={`Set ${repo.full_name} status`}
+                      disabled={
+                        updateStatusMutation.isPending &&
+                        updateStatusMutation.variables?.id === repo.id
+                      }
+                      onClick={() =>
+                        updateRepoStatus(
+                          repo,
+                          repo.status !== REPO_STATUS_ACTIVE
+                        )
+                      }
+                      className="relative inline-flex h-8 w-24 shrink-0 items-center rounded-full border border-border bg-muted px-1 text-[11px] font-medium transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-60 aria-checked:border-emerald-500/50 aria-checked:bg-emerald-500/15"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="absolute left-1 size-6 rounded-full bg-background shadow-sm transition-transform aria-checked:translate-x-14"
+                        aria-checked={repo.status === REPO_STATUS_ACTIVE}
+                      />
+                      <span className="z-10 flex w-full justify-between px-2 text-muted-foreground transition-colors">
+                        <span
+                          className={
+                            repo.status === REPO_STATUS_ACTIVE
+                              ? "text-emerald-700 dark:text-emerald-300"
+                              : "text-transparent"
+                          }
+                        >
+                          Active
+                        </span>
+                        <span
+                          className={
+                            repo.status === REPO_STATUS_ACTIVE
+                              ? "text-transparent"
+                              : "text-foreground"
+                          }
+                        >
+                          Inactive
+                        </span>
+                      </span>
+                    </button>
+                  </div>
                   <div className="flex items-center gap-2 justify-self-end">
                     <a
                       href={repo.html_url}
@@ -386,9 +538,7 @@ function GithubAppSetupDialog({ open, onClose }: GithubAppSetupDialogProps) {
     try {
       const resp = await manifestMutation.mutateAsync({
         organization: isOrganization,
-        organization_name: isOrganization
-          ? organizationName.trim()
-          : undefined,
+        organization_name: isOrganization ? organizationName.trim() : undefined,
       })
       submitGithubManifestForm(resp.action_url, resp.manifest)
     } catch (err) {
@@ -412,20 +562,52 @@ function GithubAppSetupDialog({ open, onClose }: GithubAppSetupDialogProps) {
         </DialogHeader>
 
         <form className="space-y-6" onSubmit={handleSubmit}>
-          <div className="flex items-center gap-3">
-            <Label htmlFor="github-organization" className="text-base text-foreground">
+          <div className="flex flex-wrap items-center gap-3">
+            <Label
+              htmlFor="github-organization"
+              className="text-base text-foreground"
+            >
               Organization?
             </Label>
-            <Switch
+            <button
+              type="button"
+              role="switch"
               id="github-organization"
-              checked={isOrganization}
-              onCheckedChange={setIsOrganization}
-            />
+              aria-checked={isOrganization}
+              onClick={() => setIsOrganization((current) => !current)}
+              className="relative inline-flex h-8 w-32 shrink-0 items-center rounded-full border border-border bg-muted px-1 text-[11px] font-medium transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-checked:border-emerald-500/50 aria-checked:bg-emerald-500/15"
+            >
+              <span
+                aria-hidden="true"
+                aria-checked={isOrganization}
+                className="absolute left-1 size-6 rounded-full bg-background shadow-sm transition-transform aria-checked:translate-x-24"
+              />
+              <span className="z-10 flex w-full justify-between px-2 text-muted-foreground transition-colors">
+                <span
+                  className={
+                    isOrganization ? "text-transparent" : "text-foreground"
+                  }
+                >
+                  User
+                </span>
+                <span
+                  className={
+                    isOrganization
+                      ? "text-emerald-700 dark:text-emerald-300"
+                      : "text-transparent"
+                  }
+                >
+                  Organization
+                </span>
+              </span>
+            </button>
           </div>
 
           {isOrganization && (
             <div className="space-y-1.5">
-              <Label htmlFor="github-organization-name">Organization name</Label>
+              <Label htmlFor="github-organization-name">
+                Organization name
+              </Label>
               <Input
                 id="github-organization-name"
                 value={organizationName}

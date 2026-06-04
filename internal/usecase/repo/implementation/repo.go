@@ -40,12 +40,6 @@ type RepoUsecase struct {
 	stateNonces   map[string]time.Time
 }
 
-const (
-	repoStatePurposeOAuth             = "oauth"
-	repoStatePurposeGithubAppManifest = "github_app_manifest"
-	repoStatePurposeGithubAppInstall  = "github_app_install"
-)
-
 func NewRepoUsecase(
 	cfg config.Config,
 	vcsFactory vcs.IVCSFactory,
@@ -188,7 +182,7 @@ func (u *RepoUsecase) GenerateGithubAppManifest(
 		return nil, errors.New(fiber.StatusBadRequest, fmt.Errorf("invalid github organization name"))
 	}
 
-	state, errs := u.signGithubAppState(ctx, repoStatePurposeGithubAppManifest, jwt.MapClaims{
+	state, errs := u.signGithubAppState(ctx, constant.RepoStatePurposeGithubAppManifest, jwt.MapClaims{
 		"organization":      req.Organization,
 		"organization_name": organizationName,
 	})
@@ -197,13 +191,7 @@ func (u *RepoUsecase) GenerateGithubAppManifest(
 		return nil, errs
 	}
 
-	origin, errs := u.publicOrigin(ctx)
-	if errs != nil {
-		logger.Errorf("failed to resolve public origin: %s", errs.Error())
-		return nil, errs
-	}
-
-	manifest, errs := u.buildGithubAppManifest(ctx, origin)
+	manifest, errs := u.buildGithubAppManifest(ctx)
 	if errs != nil {
 		logger.Errorf("failed to build github app manifest: %s", errs.Error())
 		return nil, errs
@@ -239,7 +227,7 @@ func (u *RepoUsecase) HandleGithubAppSetup(
 		return "", errors.New(fiber.StatusBadRequest, errors.ErrInvalidOAuthState)
 	}
 
-	if _, errs := u.verifyStateClaims(ctx, state, repoStatePurposeGithubAppManifest); errs != nil {
+	if _, errs := u.verifyStateClaims(ctx, state, constant.RepoStatePurposeGithubAppManifest); errs != nil {
 		logger.Errorf("failed to verify github app manifest state: %s", errs.Error())
 		return "", errs
 	}
@@ -264,11 +252,10 @@ func (u *RepoUsecase) HandleGithubAppSetup(
 		WebhookSecret: conversion.WebhookSecret,
 	}
 	if conversion.ClientID != "" || conversion.ClientSecret != "" {
-		origin, _ := u.publicOrigin(ctx)
 		meta.OAuthApp = &providerrpm.OAuthApp{
 			ClientID:     conversion.ClientID,
 			ClientSecret: conversion.ClientSecret,
-			RedirectURL:  origin + "/api/v1/repos/github-app/setup",
+			RedirectURL:  u.cfg.HttpApp.PublicURL + "/api/v1/repos/github-app/setup",
 		}
 	}
 	if err := provider.SetMetadata(meta); err != nil {
@@ -310,7 +297,7 @@ func (u *RepoUsecase) GetGithubAppInstallURL(
 		return nil, errors.New(fiber.StatusBadRequest, errors.ErrUnsupportedProvider)
 	}
 
-	state, errs := u.signGithubAppState(ctx, repoStatePurposeGithubAppInstall, jwt.MapClaims{
+	state, errs := u.signGithubAppState(ctx, constant.RepoStatePurposeGithubAppInstall, jwt.MapClaims{
 		"provider_id": providerID,
 	})
 	if errs != nil {
@@ -343,7 +330,7 @@ func (u *RepoUsecase) HandleGithubAppInstall(
 		return "", errors.New(fiber.StatusBadRequest, fmt.Errorf("unsupported github setup action"))
 	}
 
-	claims, errs := u.verifyStateClaims(ctx, state, repoStatePurposeGithubAppInstall)
+	claims, errs := u.verifyStateClaims(ctx, state, constant.RepoStatePurposeGithubAppInstall)
 	if errs != nil {
 		logger.Errorf("failed to verify github app install state: %s", errs.Error())
 		return "", errs
@@ -411,6 +398,29 @@ func (u *RepoUsecase) Disconnect(ctx context.Context, id int64) errors.IError {
 	return nil
 }
 
+func (u *RepoUsecase) UpdateStatus(
+	ctx context.Context,
+	id int64,
+	req repoucm.UpdateRepoStatusRequest,
+) errors.IError {
+	logger := log.WithContext(ctx)
+	if req.Status != constant.RepoStatusInactive && req.Status != constant.RepoStatusActive {
+		logger.Errorf("invalid repo status %d for repo %d", req.Status, id)
+		return errors.New(fiber.StatusBadRequest, errors.ErrInvalidRepoStatus)
+	}
+
+	if _, err := u.connectedRepo.First(ctx, connectedreporpm.FindByPayload{ID: null.IntFrom(id)}); err != nil {
+		logger.Errorf("connected repo %d not found: %s", id, err.Error())
+		return errors.New(fiber.StatusNotFound, errors.ErrConnectedRepoNotFound)
+	}
+
+	if err := u.connectedRepo.UpdateStatus(ctx, id, req.Status); err != nil {
+		logger.Errorf("failed to update connected repo %d status: %s", id, err.Error())
+		return errors.New(fiber.StatusInternalServerError, err)
+	}
+	return nil
+}
+
 func (u *RepoUsecase) loadProvider(
 	ctx context.Context,
 	providerID int64,
@@ -461,6 +471,7 @@ func (u *RepoUsecase) syncRepos(
 			DefaultBranch: r.DefaultBranch,
 			Language:      r.Language,
 			Private:       r.Private,
+			Status:        constant.RepoStatusInactive,
 			HTMLURL:       r.HTMLURL,
 			LastSyncedAt:  &now,
 		})
@@ -520,8 +531,9 @@ func (u *RepoUsecase) buildProvider(
 	return provider, nil
 }
 
-func (u *RepoUsecase) buildGithubAppManifest(ctx context.Context, origin string) (string, errors.IError) {
+func (u *RepoUsecase) buildGithubAppManifest(ctx context.Context) (string, errors.IError) {
 	logger := log.WithContext(ctx)
+	origin := u.cfg.HttpApp.PublicURL
 	setupURL := origin + "/api/v1/repos/github-app/setup"
 	installURL := origin + "/api/v1/repos/github-app/install"
 	manifest := map[string]any{
@@ -541,6 +553,7 @@ func (u *RepoUsecase) buildGithubAppManifest(ctx context.Context, origin string)
 			"metadata":      "read",
 			"emails":        "read",
 			"pull_requests": "write",
+			"checks":        "write",
 		},
 		"default_events": []string{"pull_request", "push"},
 	}
@@ -590,21 +603,6 @@ func (u *RepoUsecase) convertGithubAppManifest(
 	return &out, nil
 }
 
-func (u *RepoUsecase) publicOrigin(ctx context.Context) (string, errors.IError) {
-	logger := log.WithContext(ctx)
-	if u.cfg.OAuth.DashboardURL != "" {
-		parsed, err := url.Parse(u.cfg.OAuth.DashboardURL)
-		if err == nil && parsed.Scheme != "" && parsed.Host != "" {
-			return fmt.Sprintf("%s://%s", parsed.Scheme, parsed.Host), nil
-		}
-		logger.Errorf("invalid oauth dashboard url: %s", u.cfg.OAuth.DashboardURL)
-	}
-	if u.cfg.HttpApp.Port > 0 {
-		return fmt.Sprintf("http://localhost:%d", u.cfg.HttpApp.Port), nil
-	}
-	return "", errors.New(fiber.StatusInternalServerError, fmt.Errorf("public origin is not configured"))
-}
-
 func (u *RepoUsecase) dashboardURLWithQuery(values map[string]string) string {
 	dashboardURL := u.cfg.OAuth.DashboardURL
 	if dashboardURL == "" {
@@ -623,7 +621,7 @@ func (u *RepoUsecase) dashboardURLWithQuery(values map[string]string) string {
 }
 
 func (u *RepoUsecase) signState(ctx context.Context, providerID int64) (string, errors.IError) {
-	return u.signGithubAppState(ctx, repoStatePurposeOAuth, jwt.MapClaims{
+	return u.signGithubAppState(ctx, constant.RepoStatePurposeOAuth, jwt.MapClaims{
 		"provider_id": providerID,
 	})
 }
@@ -646,7 +644,7 @@ func (u *RepoUsecase) signGithubAppState(ctx context.Context, purpose string, cl
 }
 
 func (u *RepoUsecase) verifyState(ctx context.Context, state string) (int64, errors.IError) {
-	claims, errs := u.verifyStateClaims(ctx, state, repoStatePurposeOAuth)
+	claims, errs := u.verifyStateClaims(ctx, state, constant.RepoStatePurposeOAuth)
 	if errs != nil {
 		return 0, errs
 	}
@@ -794,6 +792,7 @@ func toRepoResponse(item *connectedreporpm.ConnectedRepo) *repoucm.RepoResponse 
 		DefaultBranch: item.DefaultBranch,
 		Language:      item.Language,
 		Private:       item.Private,
+		Status:        item.Status,
 		HTMLURL:       item.HTMLURL,
 		LastSyncedAt:  item.LastSyncedAt,
 	}

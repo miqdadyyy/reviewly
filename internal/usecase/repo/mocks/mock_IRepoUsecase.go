@@ -168,6 +168,146 @@ func (_c *MockIRepoUsecase_Disconnect_Call) RunAndReturn(run func(ctx context.Co
 	return _c
 }
 
+// GenerateGithubAppManifest provides a mock function for the type MockIRepoUsecase
+func (_mock *MockIRepoUsecase) GenerateGithubAppManifest(ctx context.Context, req models.GithubAppManifestRequest) (*models.GithubAppManifestResponse, errors.IError) {
+	ret := _mock.Called(ctx, req)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GenerateGithubAppManifest")
+	}
+
+	var r0 *models.GithubAppManifestResponse
+	var r1 errors.IError
+	if returnFunc, ok := ret.Get(0).(func(context.Context, models.GithubAppManifestRequest) (*models.GithubAppManifestResponse, errors.IError)); ok {
+		return returnFunc(ctx, req)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, models.GithubAppManifestRequest) *models.GithubAppManifestResponse); ok {
+		r0 = returnFunc(ctx, req)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*models.GithubAppManifestResponse)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, models.GithubAppManifestRequest) errors.IError); ok {
+		r1 = returnFunc(ctx, req)
+	} else {
+		if ret.Get(1) != nil {
+			r1 = ret.Get(1).(errors.IError)
+		}
+	}
+	return r0, r1
+}
+
+// MockIRepoUsecase_GenerateGithubAppManifest_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GenerateGithubAppManifest'
+type MockIRepoUsecase_GenerateGithubAppManifest_Call struct {
+	*mock.Call
+}
+
+// GenerateGithubAppManifest is a helper method to define mock.On call
+//   - ctx context.Context
+//   - req models.GithubAppManifestRequest
+func (_e *MockIRepoUsecase_Expecter) GenerateGithubAppManifest(ctx interface{}, req interface{}) *MockIRepoUsecase_GenerateGithubAppManifest_Call {
+	return &MockIRepoUsecase_GenerateGithubAppManifest_Call{Call: _e.mock.On("GenerateGithubAppManifest", ctx, req)}
+}
+
+func (_c *MockIRepoUsecase_GenerateGithubAppManifest_Call) Run(run func(ctx context.Context, req models.GithubAppManifestRequest)) *MockIRepoUsecase_GenerateGithubAppManifest_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 models.GithubAppManifestRequest
+		if args[1] != nil {
+			arg1 = args[1].(models.GithubAppManifestRequest)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockIRepoUsecase_GenerateGithubAppManifest_Call) Return(resp *models.GithubAppManifestResponse, err errors.IError) *MockIRepoUsecase_GenerateGithubAppManifest_Call {
+	_c.Call.Return(resp, err)
+	return _c
+}
+
+func (_c *MockIRepoUsecase_GenerateGithubAppManifest_Call) RunAndReturn(run func(ctx context.Context, req models.GithubAppManifestRequest) (*models.GithubAppManifestResponse, errors.IError)) *MockIRepoUsecase_GenerateGithubAppManifest_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetGithubAppInstallURL provides a mock function for the type MockIRepoUsecase
+func (_mock *MockIRepoUsecase) GetGithubAppInstallURL(ctx context.Context, providerID int64) (*models.GithubAppInstallURLResponse, errors.IError) {
+	ret := _mock.Called(ctx, providerID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetGithubAppInstallURL")
+	}
+
+	var r0 *models.GithubAppInstallURLResponse
+	var r1 errors.IError
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int64) (*models.GithubAppInstallURLResponse, errors.IError)); ok {
+		return returnFunc(ctx, providerID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int64) *models.GithubAppInstallURLResponse); ok {
+		r0 = returnFunc(ctx, providerID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*models.GithubAppInstallURLResponse)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, int64) errors.IError); ok {
+		r1 = returnFunc(ctx, providerID)
+	} else {
+		if ret.Get(1) != nil {
+			r1 = ret.Get(1).(errors.IError)
+		}
+	}
+	return r0, r1
+}
+
+// MockIRepoUsecase_GetGithubAppInstallURL_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetGithubAppInstallURL'
+type MockIRepoUsecase_GetGithubAppInstallURL_Call struct {
+	*mock.Call
+}
+
+// GetGithubAppInstallURL is a helper method to define mock.On call
+//   - ctx context.Context
+//   - providerID int64
+func (_e *MockIRepoUsecase_Expecter) GetGithubAppInstallURL(ctx interface{}, providerID interface{}) *MockIRepoUsecase_GetGithubAppInstallURL_Call {
+	return &MockIRepoUsecase_GetGithubAppInstallURL_Call{Call: _e.mock.On("GetGithubAppInstallURL", ctx, providerID)}
+}
+
+func (_c *MockIRepoUsecase_GetGithubAppInstallURL_Call) Run(run func(ctx context.Context, providerID int64)) *MockIRepoUsecase_GetGithubAppInstallURL_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 int64
+		if args[1] != nil {
+			arg1 = args[1].(int64)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockIRepoUsecase_GetGithubAppInstallURL_Call) Return(resp *models.GithubAppInstallURLResponse, err errors.IError) *MockIRepoUsecase_GetGithubAppInstallURL_Call {
+	_c.Call.Return(resp, err)
+	return _c
+}
+
+func (_c *MockIRepoUsecase_GetGithubAppInstallURL_Call) RunAndReturn(run func(ctx context.Context, providerID int64) (*models.GithubAppInstallURLResponse, errors.IError)) *MockIRepoUsecase_GetGithubAppInstallURL_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // HandleCallback provides a mock function for the type MockIRepoUsecase
 func (_mock *MockIRepoUsecase) HandleCallback(ctx context.Context, req models.CallbackRequest) (*models.CallbackResponse, errors.IError) {
 	ret := _mock.Called(ctx, req)
@@ -234,6 +374,160 @@ func (_c *MockIRepoUsecase_HandleCallback_Call) Return(resp *models.CallbackResp
 }
 
 func (_c *MockIRepoUsecase_HandleCallback_Call) RunAndReturn(run func(ctx context.Context, req models.CallbackRequest) (*models.CallbackResponse, errors.IError)) *MockIRepoUsecase_HandleCallback_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// HandleGithubAppInstall provides a mock function for the type MockIRepoUsecase
+func (_mock *MockIRepoUsecase) HandleGithubAppInstall(ctx context.Context, installationID string, setupAction string, state string) (string, errors.IError) {
+	ret := _mock.Called(ctx, installationID, setupAction, state)
+
+	if len(ret) == 0 {
+		panic("no return value specified for HandleGithubAppInstall")
+	}
+
+	var r0 string
+	var r1 errors.IError
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, string) (string, errors.IError)); ok {
+		return returnFunc(ctx, installationID, setupAction, state)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, string) string); ok {
+		r0 = returnFunc(ctx, installationID, setupAction, state)
+	} else {
+		r0 = ret.Get(0).(string)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string, string) errors.IError); ok {
+		r1 = returnFunc(ctx, installationID, setupAction, state)
+	} else {
+		if ret.Get(1) != nil {
+			r1 = ret.Get(1).(errors.IError)
+		}
+	}
+	return r0, r1
+}
+
+// MockIRepoUsecase_HandleGithubAppInstall_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'HandleGithubAppInstall'
+type MockIRepoUsecase_HandleGithubAppInstall_Call struct {
+	*mock.Call
+}
+
+// HandleGithubAppInstall is a helper method to define mock.On call
+//   - ctx context.Context
+//   - installationID string
+//   - setupAction string
+//   - state string
+func (_e *MockIRepoUsecase_Expecter) HandleGithubAppInstall(ctx interface{}, installationID interface{}, setupAction interface{}, state interface{}) *MockIRepoUsecase_HandleGithubAppInstall_Call {
+	return &MockIRepoUsecase_HandleGithubAppInstall_Call{Call: _e.mock.On("HandleGithubAppInstall", ctx, installationID, setupAction, state)}
+}
+
+func (_c *MockIRepoUsecase_HandleGithubAppInstall_Call) Run(run func(ctx context.Context, installationID string, setupAction string, state string)) *MockIRepoUsecase_HandleGithubAppInstall_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		var arg3 string
+		if args[3] != nil {
+			arg3 = args[3].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockIRepoUsecase_HandleGithubAppInstall_Call) Return(redirectURL string, err errors.IError) *MockIRepoUsecase_HandleGithubAppInstall_Call {
+	_c.Call.Return(redirectURL, err)
+	return _c
+}
+
+func (_c *MockIRepoUsecase_HandleGithubAppInstall_Call) RunAndReturn(run func(ctx context.Context, installationID string, setupAction string, state string) (string, errors.IError)) *MockIRepoUsecase_HandleGithubAppInstall_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// HandleGithubAppSetup provides a mock function for the type MockIRepoUsecase
+func (_mock *MockIRepoUsecase) HandleGithubAppSetup(ctx context.Context, code string, state string) (string, errors.IError) {
+	ret := _mock.Called(ctx, code, state)
+
+	if len(ret) == 0 {
+		panic("no return value specified for HandleGithubAppSetup")
+	}
+
+	var r0 string
+	var r1 errors.IError
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) (string, errors.IError)); ok {
+		return returnFunc(ctx, code, state)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) string); ok {
+		r0 = returnFunc(ctx, code, state)
+	} else {
+		r0 = ret.Get(0).(string)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string) errors.IError); ok {
+		r1 = returnFunc(ctx, code, state)
+	} else {
+		if ret.Get(1) != nil {
+			r1 = ret.Get(1).(errors.IError)
+		}
+	}
+	return r0, r1
+}
+
+// MockIRepoUsecase_HandleGithubAppSetup_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'HandleGithubAppSetup'
+type MockIRepoUsecase_HandleGithubAppSetup_Call struct {
+	*mock.Call
+}
+
+// HandleGithubAppSetup is a helper method to define mock.On call
+//   - ctx context.Context
+//   - code string
+//   - state string
+func (_e *MockIRepoUsecase_Expecter) HandleGithubAppSetup(ctx interface{}, code interface{}, state interface{}) *MockIRepoUsecase_HandleGithubAppSetup_Call {
+	return &MockIRepoUsecase_HandleGithubAppSetup_Call{Call: _e.mock.On("HandleGithubAppSetup", ctx, code, state)}
+}
+
+func (_c *MockIRepoUsecase_HandleGithubAppSetup_Call) Run(run func(ctx context.Context, code string, state string)) *MockIRepoUsecase_HandleGithubAppSetup_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockIRepoUsecase_HandleGithubAppSetup_Call) Return(redirectURL string, err errors.IError) *MockIRepoUsecase_HandleGithubAppSetup_Call {
+	_c.Call.Return(redirectURL, err)
+	return _c
+}
+
+func (_c *MockIRepoUsecase_HandleGithubAppSetup_Call) RunAndReturn(run func(ctx context.Context, code string, state string) (string, errors.IError)) *MockIRepoUsecase_HandleGithubAppSetup_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -368,6 +662,71 @@ func (_c *MockIRepoUsecase_RegisterProvider_Call) Return(resp *models.RegisterPr
 }
 
 func (_c *MockIRepoUsecase_RegisterProvider_Call) RunAndReturn(run func(ctx context.Context, req models.RegisterProviderRequest) (*models.RegisterProviderResponse, errors.IError)) *MockIRepoUsecase_RegisterProvider_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// UpdateStatus provides a mock function for the type MockIRepoUsecase
+func (_mock *MockIRepoUsecase) UpdateStatus(ctx context.Context, id int64, req models.UpdateRepoStatusRequest) errors.IError {
+	ret := _mock.Called(ctx, id, req)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpdateStatus")
+	}
+
+	var r0 errors.IError
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int64, models.UpdateRepoStatusRequest) errors.IError); ok {
+		r0 = returnFunc(ctx, id, req)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(errors.IError)
+		}
+	}
+	return r0
+}
+
+// MockIRepoUsecase_UpdateStatus_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateStatus'
+type MockIRepoUsecase_UpdateStatus_Call struct {
+	*mock.Call
+}
+
+// UpdateStatus is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id int64
+//   - req models.UpdateRepoStatusRequest
+func (_e *MockIRepoUsecase_Expecter) UpdateStatus(ctx interface{}, id interface{}, req interface{}) *MockIRepoUsecase_UpdateStatus_Call {
+	return &MockIRepoUsecase_UpdateStatus_Call{Call: _e.mock.On("UpdateStatus", ctx, id, req)}
+}
+
+func (_c *MockIRepoUsecase_UpdateStatus_Call) Run(run func(ctx context.Context, id int64, req models.UpdateRepoStatusRequest)) *MockIRepoUsecase_UpdateStatus_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 int64
+		if args[1] != nil {
+			arg1 = args[1].(int64)
+		}
+		var arg2 models.UpdateRepoStatusRequest
+		if args[2] != nil {
+			arg2 = args[2].(models.UpdateRepoStatusRequest)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockIRepoUsecase_UpdateStatus_Call) Return(err errors.IError) *MockIRepoUsecase_UpdateStatus_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockIRepoUsecase_UpdateStatus_Call) RunAndReturn(run func(ctx context.Context, id int64, req models.UpdateRepoStatusRequest) errors.IError) *MockIRepoUsecase_UpdateStatus_Call {
 	_c.Call.Return(run)
 	return _c
 }

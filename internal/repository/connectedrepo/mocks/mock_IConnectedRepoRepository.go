@@ -420,3 +420,81 @@ func (_c *MockIConnectedRepoRepository_First_Call) RunAndReturn(run func(ctx con
 	_c.Call.Return(run)
 	return _c
 }
+
+// UpdateStatus provides a mock function for the type MockIConnectedRepoRepository
+func (_mock *MockIConnectedRepoRepository) UpdateStatus(ctx context.Context, id int64, status int, opts ...repository.Options) error {
+	var tmpRet mock.Arguments
+	if len(opts) > 0 {
+		tmpRet = _mock.Called(ctx, id, status, opts)
+	} else {
+		tmpRet = _mock.Called(ctx, id, status)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpdateStatus")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int64, int, ...repository.Options) error); ok {
+		r0 = returnFunc(ctx, id, status, opts...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockIConnectedRepoRepository_UpdateStatus_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateStatus'
+type MockIConnectedRepoRepository_UpdateStatus_Call struct {
+	*mock.Call
+}
+
+// UpdateStatus is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id int64
+//   - status int
+//   - opts ...repository.Options
+func (_e *MockIConnectedRepoRepository_Expecter) UpdateStatus(ctx interface{}, id interface{}, status interface{}, opts ...interface{}) *MockIConnectedRepoRepository_UpdateStatus_Call {
+	return &MockIConnectedRepoRepository_UpdateStatus_Call{Call: _e.mock.On("UpdateStatus",
+		append([]interface{}{ctx, id, status}, opts...)...)}
+}
+
+func (_c *MockIConnectedRepoRepository_UpdateStatus_Call) Run(run func(ctx context.Context, id int64, status int, opts ...repository.Options)) *MockIConnectedRepoRepository_UpdateStatus_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 int64
+		if args[1] != nil {
+			arg1 = args[1].(int64)
+		}
+		var arg2 int
+		if args[2] != nil {
+			arg2 = args[2].(int)
+		}
+		var arg3 []repository.Options
+		var variadicArgs []repository.Options
+		if len(args) > 3 {
+			variadicArgs = args[3].([]repository.Options)
+		}
+		arg3 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockIConnectedRepoRepository_UpdateStatus_Call) Return(err error) *MockIConnectedRepoRepository_UpdateStatus_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockIConnectedRepoRepository_UpdateStatus_Call) RunAndReturn(run func(ctx context.Context, id int64, status int, opts ...repository.Options) error) *MockIConnectedRepoRepository_UpdateStatus_Call {
+	_c.Call.Return(run)
+	return _c
+}

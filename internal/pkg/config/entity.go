@@ -6,11 +6,12 @@ type (
 	}
 
 	HttpAppConfig struct {
-		Host   string
-		Port   int
-		Debug  bool
-		Docs   bool
-		Flaggo bool
+		Host      string
+		Port      int
+		PublicURL string `mapstructure:"public_url"`
+		Debug     bool
+		Docs      bool
+		Flaggo    bool
 	}
 
 	CronAppConfig struct {

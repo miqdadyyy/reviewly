@@ -141,3 +141,25 @@ func (h *Handler) HandleDisconnectRepo(ctx fiber.Ctx) error {
 
 	return response.New(fiber.StatusOK, "OK", nil).Render(ctx)
 }
+
+func (h *Handler) HandleUpdateRepoStatus(ctx fiber.Ctx) error {
+	id, parseErr := strconv.ParseInt(ctx.Params("id"), 10, 64)
+	if parseErr != nil {
+		return response.New(fiber.StatusBadRequest, "invalid repo id", nil).Render(ctx)
+	}
+
+	var req repoucm.UpdateRepoStatusRequest
+	if err := ctx.Bind().Body(&req); err != nil {
+		return response.New(fiber.StatusBadRequest, err.Error(), nil).Render(ctx)
+	}
+
+	if err := h.validator.ValidateStruct(req); err != nil {
+		return response.New(fiber.StatusUnprocessableEntity, fiber.ErrUnprocessableEntity.Error(), err).Render(ctx)
+	}
+
+	if err := h.repoUsecase.UpdateStatus(ctx.Context(), id, req); err != nil {
+		return response.New(err.GetHttpCode(), err.GetMessage(), nil).Render(ctx)
+	}
+
+	return response.New(fiber.StatusOK, "OK", nil).Render(ctx)
+}

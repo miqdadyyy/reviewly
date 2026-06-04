@@ -85,6 +85,34 @@ func (s *OpenAIService) StreamComplete(
 	return result, nil
 }
 
+func (s *OpenAIService) ListModels(ctx context.Context) ([]string, errors.IError) {
+	var out llmsm.OpenAIModelsResponse
+	call := func() (*client.Response, error) {
+		return s.http.R().
+			SetContext(ctx).
+			SetTimeout(constant.LLMRequestTimeout).
+			SetHeader("Authorization", "Bearer "+s.apiKey).
+			Get("/models")
+	}
+
+	if ierr := doJSONWithRetry(ctx, call, &out); ierr != nil {
+		return nil, ierr
+	}
+
+	models := make([]string, 0, len(out.Data))
+	for _, m := range out.Data {
+		if m.ID != "" {
+			models = append(models, m.ID)
+		}
+	}
+
+	if len(models) == 0 {
+		return nil, errors.New(fiber.StatusBadGateway, errors.ErrLLMNoModelsAvailable)
+	}
+
+	return models, nil
+}
+
 func (s *OpenAIService) buildRequest(req llmsm.CompletionRequest, stream bool) llmsm.OpenAIChatRequest {
 	messages := make([]llmsm.OpenAIChatMessage, 0, len(req.Messages)+1)
 	if req.System != "" {

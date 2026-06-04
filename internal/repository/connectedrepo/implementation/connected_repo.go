@@ -76,6 +76,7 @@ func (r *ConnectedRepoRepository) BulkUpsert(
 	return db.WithContext(ctx).
 		Clauses(clause.OnConflict{
 			Columns: []clause.Column{{Name: "provider_id"}, {Name: "external_id"}},
+			// status is intentionally excluded so user-controlled active state is not reset on provider re-sync.
 			DoUpdates: clause.AssignmentColumns([]string{
 				"name", "full_name", "owner", "default_branch",
 				"language", "private", "html_url", "last_synced_at", "updated_at",
@@ -91,6 +92,19 @@ func (r *ConnectedRepoRepository) Delete(
 ) (err error) {
 	db := r.GetDatabaseInstance(opts...)
 	return db.WithContext(ctx).Delete(&connectedreporpm.ConnectedRepo{}, id).Error
+}
+
+func (r *ConnectedRepoRepository) UpdateStatus(
+	ctx context.Context,
+	id int64,
+	status int,
+	opts ...repository.Options,
+) (err error) {
+	db := r.GetDatabaseInstance(opts...)
+	return db.WithContext(ctx).
+		Model(&connectedreporpm.ConnectedRepo{}).
+		Where("id = ?", id).
+		Update("status", status).Error
 }
 
 func (r *ConnectedRepoRepository) DeleteByProvider(

@@ -443,6 +443,7 @@ func TestRepoUsecase_HandleCallback(t *testing.T) {
 					assert.Equal(t, "repo-1", rows[0].ExternalID)
 					assert.Equal(t, "miqdadyyy/reviewly", rows[0].FullName)
 					assert.True(t, rows[0].Private)
+					assert.Equal(t, constant.RepoStatusInactive, rows[0].Status)
 					require.NotNil(t, rows[0].LastSyncedAt)
 				}).Return(nil)
 			},
@@ -490,12 +491,12 @@ func TestRepoUsecase_List(t *testing.T) {
 			name: "success maps connected repos",
 			mock: func(connectedRepoRepository *connectedreporpmocks.MockIConnectedRepoRepository) {
 				connectedRepoRepository.On("FindByPayload", mockCtx, connectedreporpm.FindByPayload{}).Return([]*connectedreporpm.ConnectedRepo{
-					{ID: 7, ProviderID: mockProviderID, Provider: provider, ExternalID: "repo-1", Name: "reviewly", FullName: "miqdadyyy/reviewly", Owner: "miqdadyyy", DefaultBranch: "main", Language: "Go", Private: true, HTMLURL: "https://github.com/miqdadyyy/reviewly", LastSyncedAt: &now},
+					{ID: 7, ProviderID: mockProviderID, Provider: provider, ExternalID: "repo-1", Name: "reviewly", FullName: "miqdadyyy/reviewly", Owner: "miqdadyyy", DefaultBranch: "main", Language: "Go", Private: true, Status: constant.RepoStatusActive, HTMLURL: "https://github.com/miqdadyyy/reviewly", LastSyncedAt: &now},
 					{ID: 8, ProviderID: 2, ExternalID: "repo-2", Name: "tools", FullName: "miqdadyyy/tools"},
 				}, nil)
 			},
 			wantResponse: []*repoucm.RepoResponse{
-				{ID: 7, ProviderID: mockProviderID, ProviderType: "github", ProviderName: "Engineering GitHub", ExternalID: "repo-1", Name: "reviewly", FullName: "miqdadyyy/reviewly", Owner: "miqdadyyy", DefaultBranch: "main", Language: "Go", Private: true, HTMLURL: "https://github.com/miqdadyyy/reviewly", LastSyncedAt: &now},
+				{ID: 7, ProviderID: mockProviderID, ProviderType: "github", ProviderName: "Engineering GitHub", ExternalID: "repo-1", Name: "reviewly", FullName: "miqdadyyy/reviewly", Owner: "miqdadyyy", DefaultBranch: "main", Language: "Go", Private: true, Status: constant.RepoStatusActive, HTMLURL: "https://github.com/miqdadyyy/reviewly", LastSyncedAt: &now},
 				{ID: 8, ProviderID: 2, ExternalID: "repo-2", Name: "tools", FullName: "miqdadyyy/tools"},
 			},
 		},
@@ -515,6 +516,66 @@ func TestRepoUsecase_List(t *testing.T) {
 			}
 			require.Nil(t, errs)
 			assert.Equal(t, tt.wantResponse, resp)
+		})
+	}
+}
+
+func TestRepoUsecase_UpdateStatus(t *testing.T) {
+	tests := []struct {
+		name    string
+		req     repoucm.UpdateRepoStatusRequest
+		mock    func(*connectedreporpmocks.MockIConnectedRepoRepository)
+		wantErr apperrors.IError
+	}{
+		{
+			name:    "invalid status fails",
+			req:     repoucm.UpdateRepoStatusRequest{Status: 1},
+			mock:    func(*connectedreporpmocks.MockIConnectedRepoRepository) {},
+			wantErr: apperrors.New(fiber.StatusBadRequest, stderrors.New("invalid repo status")),
+		},
+		{
+			name: "missing repo fails",
+			req:  repoucm.UpdateRepoStatusRequest{Status: constant.RepoStatusActive},
+			mock: func(connectedRepoRepository *connectedreporpmocks.MockIConnectedRepoRepository) {
+				connectedRepoRepository.On("First", mockCtx, connectedreporpm.FindByPayload{ID: null.IntFrom(7)}).
+					Return(nil, stderrors.New("missing"))
+			},
+			wantErr: apperrors.New(fiber.StatusNotFound, apperrors.ErrConnectedRepoNotFound),
+		},
+		{
+			name: "update failure is wrapped",
+			req:  repoucm.UpdateRepoStatusRequest{Status: constant.RepoStatusInactive},
+			mock: func(connectedRepoRepository *connectedreporpmocks.MockIConnectedRepoRepository) {
+				connectedRepoRepository.On("First", mockCtx, connectedreporpm.FindByPayload{ID: null.IntFrom(7)}).
+					Return(&connectedreporpm.ConnectedRepo{ID: 7}, nil)
+				connectedRepoRepository.On("UpdateStatus", mockCtx, int64(7), constant.RepoStatusInactive).
+					Return(stderrors.New("update failed"))
+			},
+			wantErr: apperrors.New(fiber.StatusInternalServerError, stderrors.New("update failed")),
+		},
+		{
+			name: "success",
+			req:  repoucm.UpdateRepoStatusRequest{Status: constant.RepoStatusActive},
+			mock: func(connectedRepoRepository *connectedreporpmocks.MockIConnectedRepoRepository) {
+				connectedRepoRepository.On("First", mockCtx, connectedreporpm.FindByPayload{ID: null.IntFrom(7)}).
+					Return(&connectedreporpm.ConnectedRepo{ID: 7}, nil)
+				connectedRepoRepository.On("UpdateStatus", mockCtx, int64(7), constant.RepoStatusActive).Return(nil)
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			u, _, _, connectedRepoRepository := newRepoUsecase(t)
+			tt.mock(connectedRepoRepository)
+
+			errs := u.UpdateStatus(mockCtx, 7, tt.req)
+
+			if tt.wantErr != nil {
+				assertIError(t, errs, tt.wantErr)
+				return
+			}
+			assert.Nil(t, errs)
 		})
 	}
 }
@@ -717,6 +778,7 @@ func TestToRepoResponse(t *testing.T) {
 		DefaultBranch: "main",
 		Language:      "Go",
 		Private:       true,
+		Status:        constant.RepoStatusActive,
 		HTMLURL:       "https://gitlab.example.com/miqdadyyy/reviewly",
 		LastSyncedAt:  &now,
 	})
@@ -733,6 +795,7 @@ func TestToRepoResponse(t *testing.T) {
 		DefaultBranch: "main",
 		Language:      "Go",
 		Private:       true,
+		Status:        constant.RepoStatusActive,
 		HTMLURL:       "https://gitlab.example.com/miqdadyyy/reviewly",
 		LastSyncedAt:  &now,
 	}, resp)

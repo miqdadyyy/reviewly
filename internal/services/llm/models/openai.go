@@ -30,4 +30,12 @@ type (
 		Choices []OpenAIChatChoice `json:"choices"`
 		Usage   OpenAIUsage        `json:"usage"`
 	}
+
+	OpenAIModel struct {
+		ID string `json:"id"`
+	}
+
+	OpenAIModelsResponse struct {
+		Data []OpenAIModel `json:"data"`
+	}
 )

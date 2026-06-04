@@ -68,7 +68,12 @@ type (
 		DefaultBranch string     `json:"default_branch"`
 		Language      string     `json:"language"`
 		Private       bool       `json:"private"`
+		Status        int        `json:"status"`
 		HTMLURL       string     `json:"html_url"`
 		LastSyncedAt  *time.Time `json:"last_synced_at"`
+	}
+
+	UpdateRepoStatusRequest struct {
+		Status int `json:"status" validate:"oneof=0 200"`
 	}
 )

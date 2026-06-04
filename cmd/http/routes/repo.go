@@ -14,6 +14,7 @@ func InitRepoRouter(router fiber.Router, h *http.Handler) {
 	router.Get("/github-app/setup", h.HandleGithubAppSetup)
 	router.Get("/github-app/install-url/:provider_id", h.HandleGithubAppInstallURL)
 	router.Get("/github-app/install", h.HandleGithubAppInstall)
-	router.Get("/", h.HandleListRepos)
+	router.Get("", h.HandleListRepos)
+	router.Put("/:id/status", h.HandleUpdateRepoStatus)
 	router.Delete("/:id", h.HandleDisconnectRepo)
 }

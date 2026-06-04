@@ -23,6 +23,12 @@ type IConnectedRepoRepository interface {
 		items []*connectedreporpm.ConnectedRepo,
 		opts ...repository.Options,
 	) (err error)
+	UpdateStatus(
+		ctx context.Context,
+		id int64,
+		status int,
+		opts ...repository.Options,
+	) (err error)
 	Delete(
 		ctx context.Context,
 		id int64,

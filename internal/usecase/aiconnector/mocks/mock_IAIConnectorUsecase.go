@@ -302,6 +302,76 @@ func (_c *MockIAIConnectorUsecase_List_Call) RunAndReturn(run func(ctx context.C
 	return _c
 }
 
+// Test provides a mock function for the type MockIAIConnectorUsecase
+func (_mock *MockIAIConnectorUsecase) Test(ctx context.Context, req models.TestConnectorRequest) (*models.TestConnectorResponse, errors.IError) {
+	ret := _mock.Called(ctx, req)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Test")
+	}
+
+	var r0 *models.TestConnectorResponse
+	var r1 errors.IError
+	if returnFunc, ok := ret.Get(0).(func(context.Context, models.TestConnectorRequest) (*models.TestConnectorResponse, errors.IError)); ok {
+		return returnFunc(ctx, req)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, models.TestConnectorRequest) *models.TestConnectorResponse); ok {
+		r0 = returnFunc(ctx, req)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*models.TestConnectorResponse)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, models.TestConnectorRequest) errors.IError); ok {
+		r1 = returnFunc(ctx, req)
+	} else {
+		if ret.Get(1) != nil {
+			r1 = ret.Get(1).(errors.IError)
+		}
+	}
+	return r0, r1
+}
+
+// MockIAIConnectorUsecase_Test_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Test'
+type MockIAIConnectorUsecase_Test_Call struct {
+	*mock.Call
+}
+
+// Test is a helper method to define mock.On call
+//   - ctx context.Context
+//   - req models.TestConnectorRequest
+func (_e *MockIAIConnectorUsecase_Expecter) Test(ctx interface{}, req interface{}) *MockIAIConnectorUsecase_Test_Call {
+	return &MockIAIConnectorUsecase_Test_Call{Call: _e.mock.On("Test", ctx, req)}
+}
+
+func (_c *MockIAIConnectorUsecase_Test_Call) Run(run func(ctx context.Context, req models.TestConnectorRequest)) *MockIAIConnectorUsecase_Test_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 models.TestConnectorRequest
+		if args[1] != nil {
+			arg1 = args[1].(models.TestConnectorRequest)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockIAIConnectorUsecase_Test_Call) Return(resp *models.TestConnectorResponse, err errors.IError) *MockIAIConnectorUsecase_Test_Call {
+	_c.Call.Return(resp, err)
+	return _c
+}
+
+func (_c *MockIAIConnectorUsecase_Test_Call) RunAndReturn(run func(ctx context.Context, req models.TestConnectorRequest) (*models.TestConnectorResponse, errors.IError)) *MockIAIConnectorUsecase_Test_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Update provides a mock function for the type MockIAIConnectorUsecase
 func (_mock *MockIAIConnectorUsecase) Update(ctx context.Context, id int64, req models.UpdateConnectorRequest) (*models.ConnectorResponse, errors.IError) {
 	ret := _mock.Called(ctx, id, req)

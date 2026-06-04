@@ -17,4 +17,5 @@ type ILLMFactory interface {
 type ILLMService interface {
 	Complete(ctx context.Context, req llmsm.CompletionRequest) (result *llmsm.CompletionResult, err errors.IError)
 	StreamComplete(ctx context.Context, req llmsm.CompletionRequest, onChunk StreamHandler) (result *llmsm.CompletionResult, err errors.IError)
+	ListModels(ctx context.Context) (models []string, err errors.IError)
 }

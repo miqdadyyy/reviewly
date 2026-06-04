@@ -8,6 +8,8 @@ import type {
   Connector,
   CreateConnectorRequest,
   CreateConnectorResponse,
+  TestConnectorRequest,
+  TestConnectorResponse,
   UpdateConnectorRequest,
 } from "@/lib/types"
 
@@ -58,5 +60,12 @@ export function useDeleteConnector() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["connectors"] })
     },
+  })
+}
+
+export function useTestConnector() {
+  return useMutation({
+    mutationFn: (body: TestConnectorRequest) =>
+      apiPost<TestConnectorResponse>("/connectors/test", body),
   })
 }

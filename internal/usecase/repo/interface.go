@@ -16,5 +16,6 @@ type IRepoUsecase interface {
 	GetGithubAppInstallURL(ctx context.Context, providerID int64) (resp *repoucm.GithubAppInstallURLResponse, err errors.IError)
 	HandleGithubAppInstall(ctx context.Context, installationID, setupAction, state string) (redirectURL string, err errors.IError)
 	List(ctx context.Context) (repos []*repoucm.RepoResponse, err errors.IError)
+	UpdateStatus(ctx context.Context, id int64, req repoucm.UpdateRepoStatusRequest) (err errors.IError)
 	Disconnect(ctx context.Context, id int64) (err errors.IError)
 }

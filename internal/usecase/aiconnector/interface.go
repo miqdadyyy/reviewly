@@ -13,4 +13,5 @@ type IAIConnectorUsecase interface {
 	Get(ctx context.Context, id int64) (resp *aiconnectorucm.ConnectorResponse, err errors.IError)
 	Update(ctx context.Context, id int64, req aiconnectorucm.UpdateConnectorRequest) (resp *aiconnectorucm.ConnectorResponse, err errors.IError)
 	Delete(ctx context.Context, id int64) (err errors.IError)
+	Test(ctx context.Context, req aiconnectorucm.TestConnectorRequest) (resp *aiconnectorucm.TestConnectorResponse, err errors.IError)
 }

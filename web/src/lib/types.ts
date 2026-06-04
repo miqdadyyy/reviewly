@@ -50,6 +50,7 @@ export interface Repo {
   default_branch: string
   language: string
   private: boolean
+  status: number
   html_url: string
   last_synced_at: string | null
 }
@@ -85,4 +86,14 @@ export interface CreateConnectorResponse {
   provider_type: string
   name: string
   model: string
+}
+
+export interface TestConnectorRequest {
+  provider_type: AiProviderType
+  api_key: string
+  base_url?: string
+}
+
+export interface TestConnectorResponse {
+  models: string[]
 }

@@ -12,19 +12,23 @@ import (
 	"github.com/miqdadyyy/reviewly/internal/pkg/mask"
 	providerrp "github.com/miqdadyyy/reviewly/internal/repository/provider"
 	providerrpm "github.com/miqdadyyy/reviewly/internal/repository/provider/models"
+	llm "github.com/miqdadyyy/reviewly/internal/services/llm"
 	aiconnectoruc "github.com/miqdadyyy/reviewly/internal/usecase/aiconnector"
 	aiconnectorucm "github.com/miqdadyyy/reviewly/internal/usecase/aiconnector/models"
 )
 
 type AIConnectorUsecase struct {
 	providerRepo providerrp.IProviderRepository
+	llmFactory   llm.ILLMFactory
 }
 
 func NewAIConnectorUsecase(
 	providerRepo providerrp.IProviderRepository,
+	llmFactory llm.ILLMFactory,
 ) aiconnectoruc.IAIConnectorUsecase {
 	return &AIConnectorUsecase{
 		providerRepo: providerRepo,
+		llmFactory:   llmFactory,
 	}
 }
 
@@ -159,6 +163,46 @@ func (u *AIConnectorUsecase) Delete(ctx context.Context, id int64) errors.IError
 		return errors.New(fiber.StatusInternalServerError, err)
 	}
 	return nil
+}
+
+func (u *AIConnectorUsecase) Test(
+	ctx context.Context,
+	req aiconnectorucm.TestConnectorRequest,
+) (*aiconnectorucm.TestConnectorResponse, errors.IError) {
+	logger := log.WithContext(ctx)
+
+	provider := &providerrpm.Provider{
+		Category: constant.ProviderCategoryAI,
+		Type:     req.ProviderType,
+		Name:     string(req.ProviderType),
+	}
+
+	meta := providerrpm.ProviderAIMetadata{
+		AuthMode: constant.ProviderAuthModeAPIKey,
+		APIKey:   req.APIKey,
+		BaseURL:  req.BaseURL.String,
+	}
+
+	if err := provider.SetMetadata(meta); err != nil {
+		logger.Errorf("failed to set test ai connector metadata: %s", err.Error())
+		return nil, errors.New(fiber.StatusInternalServerError, err)
+	}
+
+	service, errs := u.llmFactory.ForProvider(provider)
+	if errs != nil {
+		logger.Errorf("failed to build llm service for test: %s", errs.Error())
+		return nil, errs
+	}
+
+	models, errs := service.ListModels(ctx)
+	if errs != nil {
+		logger.Errorf("failed to list models for %s connector: %s", req.ProviderType, errs.Error())
+		return nil, errs
+	}
+
+	return &aiconnectorucm.TestConnectorResponse{
+		Models: models,
+	}, nil
 }
 
 func (u *AIConnectorUsecase) loadConnector(

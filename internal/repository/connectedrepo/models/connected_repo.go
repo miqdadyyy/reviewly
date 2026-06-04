@@ -9,20 +9,21 @@ import (
 
 type (
 	ConnectedRepo struct {
-		ID            int64                `gorm:"primaryKey;autoIncrement"                              json:"id"`
-		ProviderID    int64                `gorm:"index;not null;uniqueIndex:idx_provider_external,priority:1" json:"provider_id"`
+		ID            int64                 `gorm:"primaryKey;autoIncrement"                              json:"id"`
+		ProviderID    int64                 `gorm:"index;not null;uniqueIndex:idx_provider_external,priority:1" json:"provider_id"`
 		Provider      *providerrpm.Provider `gorm:"foreignKey:ProviderID;constraint:OnDelete:CASCADE"     json:"provider,omitempty"`
-		ExternalID    string               `gorm:"type:varchar(255);not null;uniqueIndex:idx_provider_external,priority:2" json:"external_id"`
-		Name          string               `gorm:"type:varchar(255);not null"                           json:"name"`
-		FullName      string               `gorm:"type:varchar(512);not null"                           json:"full_name"`
-		Owner         string               `gorm:"type:varchar(255)"                                    json:"owner"`
-		DefaultBranch string               `gorm:"type:varchar(255)"                                    json:"default_branch"`
-		Language      string               `gorm:"type:varchar(128)"                                    json:"language"`
-		Private       bool                 `gorm:"not null;default:false"                               json:"private"`
-		HTMLURL       string               `gorm:"type:varchar(512)"                                    json:"html_url"`
-		LastSyncedAt  *time.Time           `json:"last_synced_at"`
-		CreatedAt     *time.Time           `gorm:"autoCreateTime"                                       json:"created_at"`
-		UpdatedAt     *time.Time           `gorm:"autoUpdateTime"                                       json:"updated_at"`
+		ExternalID    string                `gorm:"type:varchar(255);not null;uniqueIndex:idx_provider_external,priority:2" json:"external_id"`
+		Name          string                `gorm:"type:varchar(255);not null"                           json:"name"`
+		FullName      string                `gorm:"type:varchar(512);not null"                           json:"full_name"`
+		Owner         string                `gorm:"type:varchar(255)"                                    json:"owner"`
+		DefaultBranch string                `gorm:"type:varchar(255)"                                    json:"default_branch"`
+		Language      string                `gorm:"type:varchar(128)"                                    json:"language"`
+		Private       bool                  `gorm:"not null;default:false"                               json:"private"`
+		Status        int                   `gorm:"not null;default:0"                                   json:"status"`
+		HTMLURL       string                `gorm:"type:varchar(512)"                                    json:"html_url"`
+		LastSyncedAt  *time.Time            `json:"last_synced_at"`
+		CreatedAt     *time.Time            `gorm:"autoCreateTime"                                       json:"created_at"`
+		UpdatedAt     *time.Time            `gorm:"autoUpdateTime"                                       json:"updated_at"`
 	}
 
 	FindByPayload struct {

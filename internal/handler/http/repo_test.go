@@ -260,6 +260,69 @@ func TestHandleListRepos(t *testing.T) {
 	}
 }
 
+func TestHandleUpdateRepoStatus(t *testing.T) {
+	tests := []struct {
+		name       string
+		path       string
+		body       string
+		mock       func(*repoucmocks.MockIRepoUsecase)
+		wantStatus int
+	}{
+		{
+			name:       "invalid id returns 400",
+			path:       "/repos/abc/status",
+			body:       `{"status":200}`,
+			mock:       func(*repoucmocks.MockIRepoUsecase) {},
+			wantStatus: fiber.StatusBadRequest,
+		},
+		{
+			name:       "invalid json returns 400",
+			path:       "/repos/1/status",
+			body:       `{`,
+			mock:       func(*repoucmocks.MockIRepoUsecase) {},
+			wantStatus: fiber.StatusBadRequest,
+		},
+		{
+			name:       "invalid status returns 422",
+			path:       "/repos/1/status",
+			body:       `{"status":1}`,
+			mock:       func(*repoucmocks.MockIRepoUsecase) {},
+			wantStatus: fiber.StatusUnprocessableEntity,
+		},
+		{
+			name: "usecase error surfaces",
+			path: "/repos/1/status",
+			body: `{"status":200}`,
+			mock: func(repoUsecase *repoucmocks.MockIRepoUsecase) {
+				repoUsecase.On("UpdateStatus", mock.Anything, int64(1), repoucm.UpdateRepoStatusRequest{Status: constant.RepoStatusActive}).
+					Return(errors.New(fiber.StatusInternalServerError, stderrors.New("update failed")))
+			},
+			wantStatus: fiber.StatusInternalServerError,
+		},
+		{
+			name: "success returns 200",
+			path: "/repos/1/status",
+			body: `{"status":0}`,
+			mock: func(repoUsecase *repoucmocks.MockIRepoUsecase) {
+				repoUsecase.On("UpdateStatus", mock.Anything, int64(1), repoucm.UpdateRepoStatusRequest{Status: constant.RepoStatusInactive}).Return(nil)
+			},
+			wantStatus: fiber.StatusOK,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			app, handler, _, repoUsecase := newTestApp(t)
+			app.Put("/repos/:id/status", handler.HandleUpdateRepoStatus)
+			tt.mock(repoUsecase)
+
+			resp := performRequest(t, app, http.MethodPut, tt.path, bytes.NewBufferString(tt.body), fiber.MIMEApplicationJSON)
+
+			assert.Equal(t, tt.wantStatus, resp.StatusCode)
+		})
+	}
+}
+
 func TestHandleDisconnectRepo(t *testing.T) {
 	tests := []struct {
 		name       string

@@ -4,9 +4,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/urfave/cli/v2"
-
 	"github.com/miqdadyyy/reviewly/cmd/cli/ui"
+	"github.com/urfave/cli/v2"
 )
 
 func main() {
