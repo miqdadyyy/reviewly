@@ -1,16 +1,10 @@
 import { Sparkles } from "lucide-react"
+import { NavLink } from "react-router-dom"
 
-import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { navGroups } from "@/data/constants"
-import type { Screen } from "@/data/types"
 
-type AppSidebarProps = {
-  screen: Screen
-  onChangeScreen: (screen: Screen) => void
-}
-
-export function AppSidebar({ screen, onChangeScreen }: AppSidebarProps) {
+export function AppSidebar() {
   return (
     <aside className="border-r bg-sidebar px-4 py-4 text-sidebar-foreground">
       <div className="flex items-center gap-3 px-2 pb-4">
@@ -29,27 +23,24 @@ export function AppSidebar({ screen, onChangeScreen }: AppSidebarProps) {
             {group.title}
           </p>
           <div className="space-y-1">
-            {group.items.map((item) => {
-              const isActive = screen === item.screen
-              return (
-                <Button
-                  key={item.screen}
-                  variant="ghost"
-                  size="sm"
-                  data-active={isActive ? "true" : undefined}
-                  className={cn(
-                    "h-9 w-full justify-start gap-3 rounded-lg px-3 text-sm",
+            {group.items.map((item) => (
+              <NavLink
+                key={item.screen}
+                to={item.path}
+                end={item.path === "/"}
+                className={({ isActive }) =>
+                  cn(
+                    "flex h-9 w-full items-center justify-start gap-3 rounded-lg px-3 text-sm",
                     isActive
                       ? "bg-sidebar-accent font-medium text-sidebar-foreground ring-1 ring-foreground/10"
-                      : "text-muted-foreground hover:bg-sidebar-accent/70 hover:text-sidebar-foreground"
-                  )}
-                  onClick={() => onChangeScreen(item.screen)}
-                >
-                  <item.icon className="size-4" />
-                  <span>{item.label}</span>
-                </Button>
-              )
-            })}
+                      : "text-muted-foreground hover:bg-sidebar-accent/70 hover:text-sidebar-foreground",
+                  )
+                }
+              >
+                <item.icon className="size-4" />
+                <span>{item.label}</span>
+              </NavLink>
+            ))}
           </div>
         </div>
       ))}

@@ -1,3 +1,7 @@
+import { useState } from "react"
+import { useSearchParams } from "react-router-dom"
+
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -6,79 +10,437 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { repoRows } from "@/data/constants"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import type { ApiError } from "@/lib/api"
+import {
+  useConnectProvider,
+  useDisconnectRepo,
+  useRegisterProvider,
+  useRepos,
+} from "@/lib/queries/repos"
+import type { Repo, VcsProviderType } from "@/lib/types"
 
-type RepositoriesScreenProps = {
-  onOpenFlow: (flow: "connect" | "manage" | "add" | "edit") => void
+const PROVIDERS: Array<{ type: VcsProviderType; label: string }> = [
+  { type: "github", label: "GitHub" },
+  { type: "gitlab", label: "GitLab" },
+  { type: "bitbucket", label: "Bitbucket" },
+]
+
+const DEFAULT_REDIRECT_URL = "http://localhost:8080/api/v1/repos/callback"
+
+function getApiErrorMessage(error: unknown): string {
+  if (error && typeof error === "object" && "message" in error) {
+    const message = (error as { message?: unknown }).message
+    if (typeof message === "string") return message
+  }
+  return "Something went wrong"
 }
 
-export function RepositoriesScreen({ onOpenFlow }: RepositoriesScreenProps) {
+function formatLastSynced(value: string | null): string {
+  if (!value) return "Never"
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return "Never"
+  return date.toLocaleString()
+}
+
+export function RepositoriesScreen() {
+  const reposQuery = useRepos()
+  const repos = reposQuery.data ?? []
+  const connectedTypes = new Set(repos.map((repo) => repo.provider_type))
+
+  const [setupOpen, setSetupOpen] = useState(false)
+  const [setupProviderType, setSetupProviderType] =
+    useState<VcsProviderType>("github")
+
+  const [pendingDisconnect, setPendingDisconnect] = useState<Repo | null>(null)
+  const disconnectMutation = useDisconnectRepo()
+
+  const [searchParams, setSearchParams] = useSearchParams()
+  const justConnected = searchParams.get("connected") === "1"
+  const [bannerDismissed, setBannerDismissed] = useState(false)
+  const showBanner = justConnected && !bannerDismissed
+
+  const dismissBanner = () => {
+    setBannerDismissed(true)
+    const next = new URLSearchParams(searchParams)
+    next.delete("connected")
+    setSearchParams(next, { replace: true })
+  }
+
+  const openSetup = (providerType: VcsProviderType) => {
+    setSetupProviderType(providerType)
+    setSetupOpen(true)
+  }
+
+  const closeSetup = () => {
+    setSetupOpen(false)
+  }
+
+  const confirmDisconnect = () => {
+    if (!pendingDisconnect) return
+    disconnectMutation.mutate(pendingDisconnect.id, {
+      onSuccess: () => setPendingDisconnect(null),
+    })
+  }
+
   return (
     <div className="space-y-6">
+      {showBanner && (
+        <div className="flex items-start justify-between gap-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-700 dark:text-emerald-300">
+          <div>
+            <p className="font-medium">Repositories connected.</p>
+            <p className="text-emerald-700/80 dark:text-emerald-300/80">
+              We synced your repositories from the provider.
+            </p>
+          </div>
+          <Button size="sm" variant="ghost" onClick={dismissBanner}>
+            Dismiss
+          </Button>
+        </div>
+      )}
+
       <div className="grid gap-4 md:grid-cols-3">
-        {(
-          [
-            { name: "GitHub", status: "Connected", action: "manage" as const },
-            { name: "GitLab", status: "Connected", action: "manage" as const },
-            {
-              name: "Bitbucket",
-              status: "Not connected",
-              action: "connect" as const,
-            },
-          ] as const
-        ).map((provider) => (
-          <Card key={provider.name} size="sm">
-            <CardHeader>
-              <CardTitle>{provider.name}</CardTitle>
-              <CardDescription>{provider.status}</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => onOpenFlow(provider.action)}
-              >
-                {provider.status === "Not connected" ? "Connect" : "Manage"}
-              </Button>
-            </CardContent>
-          </Card>
-        ))}
+        {PROVIDERS.map((provider) => {
+          const connected = connectedTypes.has(provider.type)
+          return (
+            <Card key={provider.type} size="sm">
+              <CardHeader>
+                <CardTitle>{provider.label}</CardTitle>
+                <CardDescription>
+                  {connected ? "Connected" : "Not connected"}
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => openSetup(provider.type)}
+                >
+                  {connected ? "Reconnect" : "Set up"}
+                </Button>
+              </CardContent>
+            </Card>
+          )
+        })}
       </div>
 
       <Card>
         <CardHeader>
           <CardTitle>Connected repositories</CardTitle>
           <CardDescription>
-            Provider, auto-review, trigger, default model
+            Repositories synced from your providers via OAuth
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="space-y-3">
-            {repoRows.map((row) => (
-              <div
-                key={row.repo}
-                className="grid gap-3 rounded-lg border border-border/80 bg-muted/20 p-4 md:grid-cols-[1.2fr_0.9fr_0.7fr_0.9fr_0.9fr_auto] md:items-center"
-              >
-                <span className="font-medium">{row.repo}</span>
-                <span>{row.provider}</span>
-                <span>{row.autoReview}</span>
-                <span>{row.trigger}</span>
-                <span className="text-muted-foreground">{row.model}</span>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => onOpenFlow("edit")}
+          {reposQuery.isLoading ? (
+            <div className="space-y-3">
+              {[0, 1, 2].map((i) => (
+                <div
+                  key={i}
+                  className="grid gap-3 rounded-lg border border-border/80 bg-muted/20 p-4 md:grid-cols-[1.4fr_0.8fr_0.6fr_0.6fr_0.9fr_auto] md:items-center"
                 >
-                  Edit
-                </Button>
-              </div>
-            ))}
-          </div>
-          <div className="mt-4">
-            <Button onClick={() => onOpenFlow("add")}>Add repository</Button>
-          </div>
+                  <div className="h-4 w-3/4 animate-pulse rounded bg-muted" />
+                  <div className="h-4 w-2/3 animate-pulse rounded bg-muted" />
+                  <div className="h-4 w-1/2 animate-pulse rounded bg-muted" />
+                  <div className="h-5 w-16 animate-pulse rounded bg-muted" />
+                  <div className="h-4 w-3/4 animate-pulse rounded bg-muted" />
+                  <div className="h-7 w-20 animate-pulse rounded bg-muted" />
+                </div>
+              ))}
+            </div>
+          ) : reposQuery.isError ? (
+            <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
+              <p className="font-medium">Failed to load repositories</p>
+              <p className="text-destructive/80">
+                {getApiErrorMessage(reposQuery.error)}
+              </p>
+            </div>
+          ) : repos.length === 0 ? (
+            <div className="rounded-lg border border-dashed border-border/80 bg-muted/10 p-8 text-center">
+              <p className="font-medium">No repositories connected yet.</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Set up a provider above to sync your repositories via OAuth.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {repos.map((repo) => (
+                <div
+                  key={repo.id}
+                  className="grid gap-3 rounded-lg border border-border/80 bg-muted/20 p-4 md:grid-cols-[1.4fr_0.7fr_0.6fr_0.6fr_0.9fr_auto] md:items-center"
+                >
+                  <div>
+                    <p className="font-medium">{repo.full_name}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {repo.provider_name}
+                    </p>
+                  </div>
+                  <span className="capitalize text-muted-foreground">
+                    {repo.provider_type}
+                  </span>
+                  <span className="text-muted-foreground">
+                    {repo.language || "—"}
+                  </span>
+                  <div>
+                    <Badge variant={repo.private ? "secondary" : "outline"}>
+                      {repo.private ? "Private" : "Public"}
+                    </Badge>
+                  </div>
+                  <span className="text-xs text-muted-foreground">
+                    {formatLastSynced(repo.last_synced_at)}
+                  </span>
+                  <div className="flex items-center gap-2 justify-self-end">
+                    <a
+                      href={repo.html_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-sm text-primary underline-offset-4 hover:underline"
+                    >
+                      Open ↗
+                    </a>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setPendingDisconnect(repo)}
+                    >
+                      Disconnect
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </CardContent>
       </Card>
+
+      <ProviderSetupDialog
+        open={setupOpen}
+        providerType={setupProviderType}
+        onClose={closeSetup}
+      />
+
+      <Dialog
+        open={pendingDisconnect !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingDisconnect(null)
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              Disconnect {pendingDisconnect?.full_name}?
+            </DialogTitle>
+            <DialogDescription>
+              This removes the repository from Reviewly. You can reconnect later
+              by re-authorizing the provider.
+            </DialogDescription>
+          </DialogHeader>
+          {disconnectMutation.isError && (
+            <p className="text-sm text-destructive">
+              {getApiErrorMessage(disconnectMutation.error)}
+            </p>
+          )}
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setPendingDisconnect(null)}
+              disabled={disconnectMutation.isPending}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={confirmDisconnect}
+              disabled={disconnectMutation.isPending}
+            >
+              {disconnectMutation.isPending ? "Disconnecting…" : "Disconnect"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
+  )
+}
+
+type ProviderSetupDialogProps = {
+  open: boolean
+  providerType: VcsProviderType
+  onClose: () => void
+}
+
+function ProviderSetupDialog({
+  open,
+  providerType,
+  onClose,
+}: ProviderSetupDialogProps) {
+  const [name, setName] = useState("")
+  const [clientId, setClientId] = useState("")
+  const [clientSecret, setClientSecret] = useState("")
+  const [redirectUrl, setRedirectUrl] = useState(DEFAULT_REDIRECT_URL)
+  const [scopes, setScopes] = useState("")
+  const [baseUrl, setBaseUrl] = useState("")
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+
+  const registerMutation = useRegisterProvider()
+  const connectMutation = useConnectProvider()
+  const isPending = registerMutation.isPending || connectMutation.isPending
+
+  const canSubmit =
+    clientId.trim().length > 0 &&
+    clientSecret.trim().length > 0 &&
+    redirectUrl.trim().length > 0 &&
+    !isPending
+
+  const resetForm = () => {
+    setName("")
+    setClientId("")
+    setClientSecret("")
+    setRedirectUrl(DEFAULT_REDIRECT_URL)
+    setScopes("")
+    setBaseUrl("")
+    setErrorMessage(null)
+  }
+
+  const handleOpenChange = (next: boolean) => {
+    if (!next) {
+      onClose()
+      resetForm()
+    }
+  }
+
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!canSubmit) return
+    setErrorMessage(null)
+
+    const trimmedScopes = scopes
+      .split(",")
+      .map((s) => s.trim())
+      .filter((s) => s.length > 0)
+
+    try {
+      const registered = await registerMutation.mutateAsync({
+        provider_type: providerType,
+        name: name.trim() || undefined,
+        client_id: clientId.trim(),
+        client_secret: clientSecret,
+        redirect_url: redirectUrl.trim(),
+        scopes: trimmedScopes.length > 0 ? trimmedScopes : undefined,
+        base_url: baseUrl.trim() || undefined,
+      })
+      const connect = await connectMutation.mutateAsync(registered.provider_id)
+      window.location.href = connect.authorize_url
+    } catch (err) {
+      const apiErr = err as ApiError | null
+      setErrorMessage(getApiErrorMessage(apiErr))
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Set up provider</DialogTitle>
+          <DialogDescription>
+            Register OAuth credentials, then authorize to sync repositories.
+          </DialogDescription>
+        </DialogHeader>
+
+        <form className="space-y-4" onSubmit={handleSubmit}>
+          <div className="space-y-1.5">
+            <Label>Provider</Label>
+            <Input value={providerType} readOnly disabled />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="provider-name">Name</Label>
+            <Input
+              id="provider-name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Optional display name"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="provider-client-id">Client ID</Label>
+            <Input
+              id="provider-client-id"
+              value={clientId}
+              onChange={(e) => setClientId(e.target.value)}
+              required
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="provider-client-secret">Client secret</Label>
+            <Input
+              id="provider-client-secret"
+              type="password"
+              value={clientSecret}
+              onChange={(e) => setClientSecret(e.target.value)}
+              required
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="provider-redirect">Redirect URL</Label>
+            <Input
+              id="provider-redirect"
+              value={redirectUrl}
+              onChange={(e) => setRedirectUrl(e.target.value)}
+              required
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="provider-scopes">Scopes</Label>
+            <Input
+              id="provider-scopes"
+              value={scopes}
+              onChange={(e) => setScopes(e.target.value)}
+              placeholder="comma,separated,scopes"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="provider-base-url">Base URL</Label>
+            <Input
+              id="provider-base-url"
+              value={baseUrl}
+              onChange={(e) => setBaseUrl(e.target.value)}
+              placeholder="Optional self-hosted URL"
+            />
+          </div>
+
+          {errorMessage && (
+            <p className="text-sm text-destructive">{errorMessage}</p>
+          )}
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => handleOpenChange(false)}
+              disabled={isPending}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" disabled={!canSubmit}>
+              {isPending ? "Connecting…" : "Authorize"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   )
 }

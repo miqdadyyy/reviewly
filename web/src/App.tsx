@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react"
+import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom"
 
 import { AppHeader } from "@/components/app-header"
 import { AppSidebar } from "@/components/app-sidebar"
@@ -19,11 +20,18 @@ import { QueueScreen } from "@/screens/queue-screen"
 import { RepositoriesScreen } from "@/screens/repositories-screen"
 import { RulesScreen } from "@/screens/rules-screen"
 
+function pathToScreen(pathname: string): Screen {
+  const item = navGroups
+    .flatMap((group) => group.items)
+    .find((navItem) => navItem.path === pathname)
+  return item?.screen ?? "overview"
+}
+
 function App() {
-  const [screen, setScreen] = useState<Screen>("overview")
-  const [repoModal, setRepoModal] = useState<
-    null | "connect" | "manage" | "add" | "edit"
-  >(null)
+  const location = useLocation()
+  const navigate = useNavigate()
+  const screen = pathToScreen(location.pathname)
+
   const [pmModal, setPmModal] = useState<null | "connect" | "manage">(null)
   const [ruleModal, setRuleModal] = useState<null | "new" | "edit">(null)
 
@@ -35,7 +43,7 @@ function App() {
           title: "Overview",
           subtitle: "Review activity across all connected repos",
           actions: [
-            { label: "+ Connect repo", onClick: () => setScreen("repos") },
+            { label: "+ Connect repo", onClick: () => navigate("/repos") },
           ],
         }
       case "queue":
@@ -63,7 +71,6 @@ function App() {
           crumb: ["Connections", "AI Connectors"],
           title: "AI Connectors",
           subtitle: "Keys, custom endpoints, local proxy & routing",
-          actions: [{ label: "+ Add connector" }],
         }
       case "pm":
         return {
@@ -78,7 +85,7 @@ function App() {
           subtitle: "What the AI reviewer checks",
         }
     }
-  }, [screen])
+  }, [screen, navigate])
 
   const activeNavItem = useMemo(
     () =>
@@ -91,79 +98,37 @@ function App() {
   return (
     <div className="h-svh overflow-hidden bg-background text-sm text-foreground">
       <div className="grid h-svh min-h-0 lg:grid-cols-[280px_minmax(0,1fr)]">
-        <AppSidebar screen={screen} onChangeScreen={setScreen} />
+        <AppSidebar />
 
         <main className="flex min-h-0 flex-1 flex-col overflow-hidden bg-muted/30">
           <AppHeader header={header} icon={activeNavItem?.icon} />
 
           <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 py-6 md:px-6">
-            {screen === "overview" && <OverviewScreen />}
-            {screen === "queue" && (
-              <QueueScreen onOpenDetail={() => setScreen("detail")} />
-            )}
-            {screen === "detail" && <DetailScreen />}
-            {screen === "repos" && (
-              <RepositoriesScreen onOpenFlow={setRepoModal} />
-            )}
-            {screen === "ai" && <AiConnectorsScreen />}
-            {screen === "pm" && (
-              <ProjectManagementScreen onOpenFlow={setPmModal} />
-            )}
-            {screen === "rules" && <RulesScreen onOpenFlow={setRuleModal} />}
+            <Routes>
+              <Route path="/" element={<OverviewScreen />} />
+              <Route
+                path="/queue"
+                element={<QueueScreen onOpenDetail={() => navigate("/detail")} />}
+              />
+              <Route path="/detail" element={<DetailScreen />} />
+              <Route
+                path="/repos"
+                element={<RepositoriesScreen />}
+              />
+              <Route path="/ai" element={<AiConnectorsScreen />} />
+              <Route
+                path="/pm"
+                element={<ProjectManagementScreen onOpenFlow={setPmModal} />}
+              />
+              <Route
+                path="/rules"
+                element={<RulesScreen onOpenFlow={setRuleModal} />}
+              />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
           </div>
         </main>
       </div>
-
-      <Dialog
-        open={repoModal !== null}
-        onOpenChange={(open) => !open && setRepoModal(null)}
-      >
-        <DialogContent className="sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>
-              {repoModal === "connect"
-                ? "GitConnectWizard · 4 steps"
-                : repoModal === "manage"
-                  ? "GitManagePanel · Connection / Repositories / Webhooks"
-                  : repoModal === "add"
-                    ? "AddRepoWizard · Source / Configure / Done"
-                    : "EditRepoPanel"}
-            </DialogTitle>
-            <DialogDescription>
-              Low-fi flow represented as a shadcn-styled overlay.
-            </DialogDescription>
-          </DialogHeader>
-          <OverlayBody
-            lines={
-              repoModal === "connect"
-                ? [
-                    "1. Method → OAuth or token",
-                    "2. Authorize provider",
-                    "3. Import repositories",
-                    "4. Done",
-                  ]
-                : repoModal === "manage"
-                  ? [
-                      "Connected org: acme-platform",
-                      "Synced repos: api-core, web-app",
-                      "Webhook delivery: healthy",
-                    ]
-                  : repoModal === "add"
-                    ? [
-                        "Select provider + repository",
-                        "Choose trigger/model/rules",
-                        "Confirm repo import",
-                      ]
-                    : [
-                        "Auto-review: enabled",
-                        "Trigger: PR open + each push",
-                        "Default model: Anthropic",
-                        "Require linked ticket: enabled",
-                      ]
-            }
-          />
-        </DialogContent>
-      </Dialog>
 
       <Dialog
         open={pmModal !== null}

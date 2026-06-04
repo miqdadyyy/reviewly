@@ -4,6 +4,7 @@ export type Screen = "overview" | "queue" | "detail" | "repos" | "ai" | "pm" | "
 
 export type NavItem = {
   screen: Screen
+  path: string
   label: string
   icon: LucideIcon
 }

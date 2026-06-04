@@ -60,7 +60,11 @@ func RunHTTP(ctx context.Context, app *App) error {
 		},
 	}))
 
-	fiberApp.Get("/web/*", static.New("./web/dist"))
+	fiberApp.Get("/web/*", static.New("./web/dist", static.Config{
+		NotFoundHandler: func(c fiber.Ctx) error {
+			return c.SendFile("./web/dist/index.html")
+		},
+	}))
 
 	app.HTTPHandler.ConfigureHttpUtility(fiberApp.Group("/utility"))
 	exampleRouter := fiberApp.Group("/example")

@@ -8,12 +8,19 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import {
-  activityFeed,
-  aiConnectors,
-  overviewStatsA,
-  repoRows,
-} from "@/data/constants"
+import { activityFeed, overviewStatsA } from "@/data/constants"
+
+const overviewRepoRows = [
+  { repo: "api-core", provider: "GitHub", autoReview: "On", trigger: "PR open", model: "Anthropic" },
+  { repo: "web-app", provider: "GitHub", autoReview: "On", trigger: "+ each push", model: "Custom endpoint" },
+  { repo: "mobile", provider: "GitLab", autoReview: "Off", trigger: "Manual", model: "Local proxy" },
+]
+
+const overviewAiConnectors = [
+  { name: "Anthropic", detail: "BYO key · claude-3.7-sonnet", status: "active" },
+  { name: "Custom endpoint", detail: "review-proxy.internal/v1", status: "fallback" },
+  { name: "Local proxy", detail: "Ollama · codellama", status: "idle" },
+]
 
 export function OverviewScreen() {
   return (
@@ -71,7 +78,7 @@ export function OverviewScreen() {
             </CardHeader>
             <CardContent>
               <div className="space-y-3">
-                {aiConnectors.map((connector) => (
+                {overviewAiConnectors.map((connector) => (
                   <div
                     key={connector.name}
                     className="flex items-center justify-between rounded-lg border border-border/80 bg-muted/20 p-4"
@@ -161,7 +168,7 @@ export function OverviewScreen() {
           </CardHeader>
           <CardContent>
             <div className="space-y-3 text-sm">
-              {repoRows.map((row) => (
+              {overviewRepoRows.map((row) => (
                 <div
                   key={row.repo}
                   className="grid grid-cols-4 gap-3 rounded-lg border border-border/80 bg-muted/20 p-4"
