@@ -61,3 +61,8 @@ encryption:
 
 oauth:
   dashboard_url: "http://localhost:8080/web/repos"
+
+llm:
+  default_provider: "openai"
+  timeout_seconds: 120
+  max_retries: 3

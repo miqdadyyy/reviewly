@@ -123,6 +123,15 @@ type (
 		TeamID null.String `json:"team_id"`
 	}
 
+	ProviderAIMetadata struct {
+		AuthMode constant.ProviderAuthMode `json:"auth_mode,omitempty"`
+
+		APIKey   string `json:"api_key"`
+		BaseURL  string `json:"base_url,omitempty"`
+		Model    string `json:"model"`
+		Endpoint string `json:"endpoint,omitempty"`
+	}
+
 	FindByPayload struct {
 		ID       null.Int
 		Category null.String
@@ -227,6 +236,19 @@ func (p *Provider) GetOAuthApp() (app *OAuthApp, baseURL string, err error) {
 	}
 }
 
+func (p *Provider) AIMetadata() (*ProviderAIMetadata, error) {
+	switch p.Type {
+	case constant.ProviderTypeOpenAI, constant.ProviderTypeAnthropic, constant.ProviderTypeCustom:
+		var meta ProviderAIMetadata
+		if err := p.GetMetadata(&meta); err != nil {
+			return nil, err
+		}
+		return &meta, nil
+	default:
+		return nil, fmt.Errorf("provider type %q is not an ai provider", p.Type)
+	}
+}
+
 func metadataTypeFor(t constant.ProviderType) (any, error) {
 	switch t {
 	case constant.ProviderTypeGitHub:
@@ -241,6 +263,8 @@ func metadataTypeFor(t constant.ProviderType) (any, error) {
 		return ProviderJiraMetadata{}, nil
 	case constant.ProviderTypeLinear:
 		return ProviderLinearMetadata{}, nil
+	case constant.ProviderTypeOpenAI, constant.ProviderTypeAnthropic, constant.ProviderTypeCustom:
+		return ProviderAIMetadata{}, nil
 	default:
 		return nil, fmt.Errorf("unknown provider type: %q", t)
 	}

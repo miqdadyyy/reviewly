@@ -109,6 +109,12 @@ type (
 		DashboardURL string `mapstructure:"dashboard_url"`
 	}
 
+	LLMConfig struct {
+		DefaultProvider string `mapstructure:"default_provider"`
+		TimeoutSeconds  int    `mapstructure:"timeout_seconds"`
+		MaxRetries      int    `mapstructure:"max_retries"`
+	}
+
 	Config struct {
 		App        AppConfig        `mapstructure:"app"`
 		Database   DatabaseConfig   `mapstructure:"database"`
@@ -118,6 +124,7 @@ type (
 		JWT        JWTConfig        `mapstructure:"jwt"`
 		Encryption EncryptionConfig `mapstructure:"encryption"`
 		OAuth      OAuthConfig      `mapstructure:"oauth"`
+		LLM        LLMConfig        `mapstructure:"llm"`
 		Flaggo     FlaggoConfig     `mapstructure:"flaggo"`
 		HttpApp    HttpAppConfig    `mapstructure:"http_app"`
 		CronApp    CronAppConfig    `mapstructure:"cron_app"`

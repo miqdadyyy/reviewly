@@ -11,6 +11,12 @@ var (
 	ErrUnsupportedProvider     = errors.New("unsupported provider type")
 	ErrSignOAuthState          = errors.New("failed to sign oauth state")
 	ErrProviderMetadataIsEmpty = errors.New("provider metadata is empty")
+
+	ErrConnectorNotFound      = errors.New("ai connector not found")
+	ErrUnsupportedLLMProvider = errors.New("unsupported llm provider type")
+	ErrLLMRequestFailed       = errors.New("llm request failed")
+	ErrLLMEmptyResponse       = errors.New("llm returned an empty response")
+	ErrReviewParseFailed      = errors.New("failed to parse llm review response")
 	ErrConnectedRepoNotFound   = errors.New("connected repo not found")
 	ErrPullRequestNotFound     = errors.New("pull request not found")
 )
