@@ -21,6 +21,7 @@ import (
 	implementation4 "github.com/miqdadyyy/reviewly/internal/repository/provider/implementation"
 	implementation3 "github.com/miqdadyyy/reviewly/internal/services/vcs/implementation"
 	implementation2 "github.com/miqdadyyy/reviewly/internal/usecase/example/implementation"
+	implementation7 "github.com/miqdadyyy/reviewly/internal/usecase/prfetcher/implementation"
 	implementation6 "github.com/miqdadyyy/reviewly/internal/usecase/repo/implementation"
 )
 
@@ -41,7 +42,9 @@ func InitApp() *runner.App {
 	iProviderRepository := implementation4.NewProviderRepository(baseRepository)
 	iConnectedRepoRepository := implementation5.NewConnectedRepoRepository(baseRepository)
 	iRepoUsecase := implementation6.NewRepoUsecase(config, ivcsFactory, iProviderRepository, iConnectedRepoRepository)
-	handler := http.NewHandler(config, logger, flaggo, validator, iExampleUsecase, iRepoUsecase)
+	iCache := provider.ProvideCache(config)
+	iprFetcherUsecase := implementation7.NewPRFetcherUsecase(ivcsFactory, iProviderRepository, iConnectedRepoRepository, iCache)
+	handler := http.NewHandler(config, logger, flaggo, validator, iExampleUsecase, iRepoUsecase, iprFetcherUsecase)
 	workerHandler := worker.NewHandler(logger, iExampleUsecase)
 	cronHandler := cron.NewHandler(logger, iExampleUsecase)
 	cliHandler := cli.NewHandler(logger, iExampleUsecase)
@@ -63,13 +66,13 @@ func InitApp() *runner.App {
 // wire.go:
 
 var (
-	PkgSet = wire.NewSet(provider.ProvideConfig, provider.ProvideValidator, provider.ProvideDatabase, provider.ProvidePubSub, provider.ProvideAppLogger, provider.ProvideEncryptionProvider, provider.ProvideJWTClient, provider.ProvideFlaggo, repository.NewBaseRepository)
+	PkgSet = wire.NewSet(provider.ProvideConfig, provider.ProvideValidator, provider.ProvideDatabase, provider.ProvidePubSub, provider.ProvideAppLogger, provider.ProvideEncryptionProvider, provider.ProvideJWTClient, provider.ProvideFlaggo, provider.ProvideCache, repository.NewBaseRepository)
 
 	ServiceSet = wire.NewSet(implementation3.NewVCSFactory)
 
 	RepoSet = wire.NewSet(implementation.NewExampleRepository, implementation4.NewProviderRepository, implementation5.NewConnectedRepoRepository)
 
-	UsecaseSet = wire.NewSet(implementation2.NewExampleUsecase, implementation6.NewRepoUsecase)
+	UsecaseSet = wire.NewSet(implementation2.NewExampleUsecase, implementation6.NewRepoUsecase, implementation7.NewPRFetcherUsecase)
 
 	AllSet = wire.NewSet(
 		PkgSet,

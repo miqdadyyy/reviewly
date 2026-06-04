@@ -18,6 +18,7 @@ import (
 	"github.com/miqdadyyy/reviewly/internal/pkg/log"
 	"github.com/miqdadyyy/reviewly/internal/pkg/validator"
 	exampleucmocks "github.com/miqdadyyy/reviewly/internal/usecase/example/mocks"
+	prfetcherucmocks "github.com/miqdadyyy/reviewly/internal/usecase/prfetcher/mocks"
 	repoucmocks "github.com/miqdadyyy/reviewly/internal/usecase/repo/mocks"
 	repoucm "github.com/miqdadyyy/reviewly/internal/usecase/repo/models"
 	"github.com/stretchr/testify/assert"
@@ -37,6 +38,7 @@ func newTestApp(t *testing.T) (*fiber.App, *Handler, *exampleucmocks.MockIExampl
 		validator.NewValidator(),
 		exampleUsecase,
 		repoUsecase,
+		prfetcherucmocks.NewMockIPRFetcherUsecase(t),
 	)
 
 	app := fiber.New()

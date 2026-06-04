@@ -11,4 +11,6 @@ var (
 	ErrUnsupportedProvider     = errors.New("unsupported provider type")
 	ErrSignOAuthState          = errors.New("failed to sign oauth state")
 	ErrProviderMetadataIsEmpty = errors.New("provider metadata is empty")
+	ErrConnectedRepoNotFound   = errors.New("connected repo not found")
+	ErrPullRequestNotFound     = errors.New("pull request not found")
 )
