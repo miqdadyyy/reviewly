@@ -22,6 +22,7 @@ import (
 	vcssi "github.com/miqdadyyy/reviewly/internal/services/vcs/implementation"
 	aiconnectoruci "github.com/miqdadyyy/reviewly/internal/usecase/aiconnector/implementation"
 	exampleuci "github.com/miqdadyyy/reviewly/internal/usecase/example/implementation"
+	prfetcheruci "github.com/miqdadyyy/reviewly/internal/usecase/prfetcher/implementation"
 	repouci "github.com/miqdadyyy/reviewly/internal/usecase/repo/implementation"
 	reviewuci "github.com/miqdadyyy/reviewly/internal/usecase/review/implementation"
 )
@@ -36,6 +37,7 @@ var (
 		provider.ProvideEncryptionProvider,
 		provider.ProvideJWTClient,
 		provider.ProvideFlaggo,
+		provider.ProvideCache,
 		repository.NewBaseRepository,
 	)
 
@@ -56,6 +58,7 @@ var (
 		repouci.NewRepoUsecase,
 		aiconnectoruci.NewAIConnectorUsecase,
 		reviewuci.NewReviewUsecase,
+		prfetcheruci.NewPRFetcherUsecase,
 	)
 
 	AllSet = wire.NewSet(

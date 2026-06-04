@@ -10,6 +10,7 @@ import (
 	"github.com/miqdadyyy/reviewly/internal/pkg/validator"
 	aiconnectorucmocks "github.com/miqdadyyy/reviewly/internal/usecase/aiconnector/mocks"
 	exampleucmocks "github.com/miqdadyyy/reviewly/internal/usecase/example/mocks"
+	prfetcherucmocks "github.com/miqdadyyy/reviewly/internal/usecase/prfetcher/mocks"
 	repoucmocks "github.com/miqdadyyy/reviewly/internal/usecase/repo/mocks"
 	reviewucmocks "github.com/miqdadyyy/reviewly/internal/usecase/review/mocks"
 	"github.com/stretchr/testify/assert"
@@ -23,7 +24,8 @@ func TestNewHandler(t *testing.T) {
 	reviewUsecase := reviewucmocks.NewMockIReviewUsecase(t)
 	cfg := config.Config{HttpApp: config.HttpAppConfig{Debug: true}}
 
-	handler := NewHandler(cfg, &log.Logger{}, nil, validator.NewValidator(), exampleUsecase, repoUsecase, aiConnectorUsecase, reviewUsecase)
+	handler := NewHandler(cfg, &log.Logger{}, nil, validator.NewValidator(), exampleUsecase, repoUsecase,
+		prfetcherucmocks.NewMockIPRFetcherUsecase(t), aiConnectorUsecase, reviewUsecase)
 
 	require.NotNil(t, handler)
 	assert.Equal(t, cfg.HttpApp, handler.httpConfig)
@@ -45,7 +47,8 @@ func TestConfigureHttpUtility(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			handler := NewHandler(config.Config{HttpApp: tt.cfg}, &log.Logger{}, nil, validator.NewValidator(),
 				exampleucmocks.NewMockIExampleUsecase(t), repoucmocks.NewMockIRepoUsecase(t),
-				aiconnectorucmocks.NewMockIAIConnectorUsecase(t), reviewucmocks.NewMockIReviewUsecase(t))
+				prfetcherucmocks.NewMockIPRFetcherUsecase(t), aiconnectorucmocks.NewMockIAIConnectorUsecase(t),
+				reviewucmocks.NewMockIReviewUsecase(t))
 
 			app := fiber.New()
 			handler.ConfigureHttpUtility(app.Group("/utility"))

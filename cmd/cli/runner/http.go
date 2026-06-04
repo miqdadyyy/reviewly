@@ -69,6 +69,7 @@ func RunHTTP(ctx context.Context, app *App) error {
 	apiV1 := fiberApp.Group("/api/v1")
 	reposRouter := apiV1.Group("/repos")
 	routes.InitRepoRouter(reposRouter, app.HTTPHandler)
+	routes.InitPRFetcherRouter(reposRouter, app.HTTPHandler)
 
 	connectorsRouter := apiV1.Group("/connectors")
 	routes.InitAIConnectorRouter(connectorsRouter, app.HTTPHandler)

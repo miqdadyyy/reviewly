@@ -13,6 +13,7 @@ import (
 	"github.com/miqdadyyy/reviewly/internal/pkg/validator"
 	"github.com/miqdadyyy/reviewly/internal/usecase/aiconnector"
 	"github.com/miqdadyyy/reviewly/internal/usecase/example"
+	"github.com/miqdadyyy/reviewly/internal/usecase/prfetcher"
 	"github.com/miqdadyyy/reviewly/internal/usecase/repo"
 	"github.com/miqdadyyy/reviewly/internal/usecase/review"
 )
@@ -25,6 +26,7 @@ type Handler struct {
 	exampleUsecase     example.IExampleUsecase
 	repoUsecase        repo.IRepoUsecase
 	aiConnectorUsecase aiconnector.IAIConnectorUsecase
+	prFetcherUsecase prfetcher.IPRFetcherUsecase
 	reviewUsecase      review.IReviewUsecase
 }
 
@@ -49,6 +51,7 @@ func NewHandler(
 	validator *validator.Validator,
 	exampleUsecase example.IExampleUsecase,
 	repoUsecase repo.IRepoUsecase,
+	prFetcherUsecase prfetcher.IPRFetcherUsecase,
 	aiConnectorUsecase aiconnector.IAIConnectorUsecase,
 	reviewUsecase review.IReviewUsecase,
 ) *Handler {
@@ -61,5 +64,6 @@ func NewHandler(
 		repoUsecase:        repoUsecase,
 		aiConnectorUsecase: aiConnectorUsecase,
 		reviewUsecase:      reviewUsecase,
+		prFetcherUsecase: prFetcherUsecase,
 	}
 }

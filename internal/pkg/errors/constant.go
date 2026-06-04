@@ -17,4 +17,6 @@ var (
 	ErrLLMRequestFailed       = errors.New("llm request failed")
 	ErrLLMEmptyResponse       = errors.New("llm returned an empty response")
 	ErrReviewParseFailed      = errors.New("failed to parse llm review response")
+	ErrConnectedRepoNotFound   = errors.New("connected repo not found")
+	ErrPullRequestNotFound     = errors.New("pull request not found")
 )

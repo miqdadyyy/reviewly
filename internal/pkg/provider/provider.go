@@ -9,9 +9,11 @@ import (
 	"github.com/miqdadyyy/flaggo/providers/redisprovider"
 
 	"github.com/miqdadyyy/reviewly/internal/constant"
+	"github.com/miqdadyyy/reviewly/internal/pkg/cache"
 	"github.com/miqdadyyy/reviewly/internal/pkg/config"
 	"github.com/miqdadyyy/reviewly/internal/pkg/encryption"
 	internaljwt "github.com/miqdadyyy/reviewly/internal/pkg/jwt"
+	"github.com/miqdadyyy/reviewly/internal/pkg/log"
 	"github.com/miqdadyyy/reviewly/internal/pkg/pubsub"
 	"github.com/miqdadyyy/reviewly/internal/pkg/pubsub/nats_jetstream"
 	"github.com/miqdadyyy/reviewly/internal/pkg/validator"
@@ -84,4 +86,19 @@ func ProvideEncryptionProvider(cfg config.Config) encryption.IEncryptionProvider
 
 func ProvideJWTClient(cfg config.Config) internaljwt.IJWTClient {
 	return internaljwt.NewJWTClient(cfg.JWT)
+}
+
+// ProvideCache returns a Redis-backed cache, or nil when Redis is not
+// configured or unreachable. Consumers must treat a nil cache as "caching
+// disabled" rather than failing, so an absent Redis never blocks startup.
+func ProvideCache(cfg config.Config) cache.ICache {
+	if cfg.Redis.Connection == "" {
+		return nil
+	}
+	client, err := cache.ConnectRedisCache(cfg.Redis)
+	if err != nil {
+		log.Errorf("cache disabled: failed to connect to redis: %s", err.Error())
+		return nil
+	}
+	return client
 }

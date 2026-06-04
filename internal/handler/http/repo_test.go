@@ -19,6 +19,7 @@ import (
 	"github.com/miqdadyyy/reviewly/internal/pkg/validator"
 	aiconnectorucmocks "github.com/miqdadyyy/reviewly/internal/usecase/aiconnector/mocks"
 	exampleucmocks "github.com/miqdadyyy/reviewly/internal/usecase/example/mocks"
+	prfetcherucmocks "github.com/miqdadyyy/reviewly/internal/usecase/prfetcher/mocks"
 	repoucmocks "github.com/miqdadyyy/reviewly/internal/usecase/repo/mocks"
 	repoucm "github.com/miqdadyyy/reviewly/internal/usecase/repo/models"
 	reviewucmocks "github.com/miqdadyyy/reviewly/internal/usecase/review/mocks"
@@ -39,6 +40,7 @@ func newTestApp(t *testing.T) (*fiber.App, *Handler, *exampleucmocks.MockIExampl
 		validator.NewValidator(),
 		exampleUsecase,
 		repoUsecase,
+		prfetcherucmocks.NewMockIPRFetcherUsecase(t),
 		aiconnectorucmocks.NewMockIAIConnectorUsecase(t),
 		reviewucmocks.NewMockIReviewUsecase(t),
 	)
