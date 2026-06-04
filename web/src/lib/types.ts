@@ -23,6 +23,21 @@ export interface ConnectResponse {
   state: string
 }
 
+export interface GithubAppManifestRequest {
+  organization: boolean
+  organization_name?: string
+}
+
+export interface GithubAppManifestResponse {
+  action_url: string
+  manifest: string
+  state: string
+}
+
+export interface GithubAppInstallURLResponse {
+  install_url: string
+}
+
 export interface Repo {
   id: number
   provider_id: number

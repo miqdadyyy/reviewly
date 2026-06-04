@@ -6,6 +6,9 @@ import {
 import { apiDelete, apiGet, apiPost } from "@/lib/api"
 import type {
   ConnectResponse,
+  GithubAppInstallURLResponse,
+  GithubAppManifestRequest,
+  GithubAppManifestResponse,
   RegisterProviderRequest,
   RegisterProviderResponse,
   Repo,
@@ -43,5 +46,21 @@ export function useDisconnectRepo() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["repos"] })
     },
+  })
+}
+
+export function useGithubAppManifest() {
+  return useMutation({
+    mutationFn: (body: GithubAppManifestRequest) =>
+      apiPost<GithubAppManifestResponse>("/repos/github-app/manifest", body),
+  })
+}
+
+export function useGithubAppInstallURL() {
+  return useMutation({
+    mutationFn: (providerId: number) =>
+      apiGet<GithubAppInstallURLResponse>(
+        `/repos/github-app/install-url/${providerId}`,
+      ),
   })
 }

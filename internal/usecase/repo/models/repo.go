@@ -29,6 +29,21 @@ type (
 		State        string `json:"state"`
 	}
 
+	GithubAppManifestRequest struct {
+		Organization     bool        `json:"organization"`
+		OrganizationName null.String `json:"organization_name"`
+	}
+
+	GithubAppManifestResponse struct {
+		ActionURL string `json:"action_url"`
+		Manifest  string `json:"manifest"`
+		State     string `json:"state"`
+	}
+
+	GithubAppInstallURLResponse struct {
+		InstallURL string `json:"install_url"`
+	}
+
 	CallbackRequest struct {
 		Code  string      `json:"code" validate:"required"`
 		State string      `json:"state" validate:"required"`

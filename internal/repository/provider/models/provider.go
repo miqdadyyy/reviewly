@@ -42,6 +42,8 @@ type (
 		AuthMode constant.ProviderAuthMode `json:"auth_mode,omitempty"`
 
 		AppID          string `json:"app_id,omitempty"`
+		AppSlug        string `json:"app_slug,omitempty"`
+		AppHTMLURL     string `json:"app_html_url,omitempty"`
 		PrivateKey     string `json:"private_key,omitempty"`
 		InstallationID string `json:"installation_id,omitempty"`
 		WebhookSecret  string `json:"webhook_secret,omitempty"`

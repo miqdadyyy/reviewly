@@ -67,6 +67,59 @@ func (h *Handler) HandleRepoCallback(ctx fiber.Ctx) error {
 	return response.New(fiber.StatusOK, "OK", resp).Render(ctx)
 }
 
+func (h *Handler) HandleGithubAppManifest(ctx fiber.Ctx) error {
+	var req repoucm.GithubAppManifestRequest
+	if err := ctx.Bind().Body(&req); err != nil {
+		return response.New(fiber.StatusBadRequest, err.Error(), nil).Render(ctx)
+	}
+
+	resp, err := h.repoUsecase.GenerateGithubAppManifest(ctx.Context(), req)
+	if err != nil {
+		return response.New(err.GetHttpCode(), err.GetMessage(), nil).Render(ctx)
+	}
+
+	return response.New(fiber.StatusOK, "OK", resp).Render(ctx)
+}
+
+func (h *Handler) HandleGithubAppSetup(ctx fiber.Ctx) error {
+	redirectURL, err := h.repoUsecase.HandleGithubAppSetup(
+		ctx.Context(),
+		ctx.Query("code"),
+		ctx.Query("state"),
+	)
+	if err != nil {
+		return response.New(err.GetHttpCode(), err.GetMessage(), nil).Render(ctx)
+	}
+	return ctx.Redirect().To(redirectURL)
+}
+
+func (h *Handler) HandleGithubAppInstallURL(ctx fiber.Ctx) error {
+	providerID, parseErr := strconv.ParseInt(ctx.Params("provider_id"), 10, 64)
+	if parseErr != nil {
+		return response.New(fiber.StatusBadRequest, "invalid provider id", nil).Render(ctx)
+	}
+
+	resp, err := h.repoUsecase.GetGithubAppInstallURL(ctx.Context(), providerID)
+	if err != nil {
+		return response.New(err.GetHttpCode(), err.GetMessage(), nil).Render(ctx)
+	}
+
+	return response.New(fiber.StatusOK, "OK", resp).Render(ctx)
+}
+
+func (h *Handler) HandleGithubAppInstall(ctx fiber.Ctx) error {
+	redirectURL, err := h.repoUsecase.HandleGithubAppInstall(
+		ctx.Context(),
+		ctx.Query("installation_id"),
+		ctx.Query("setup_action"),
+		ctx.Query("state"),
+	)
+	if err != nil {
+		return response.New(err.GetHttpCode(), err.GetMessage(), nil).Render(ctx)
+	}
+	return ctx.Redirect().To(redirectURL)
+}
+
 func (h *Handler) HandleListRepos(ctx fiber.Ctx) error {
 	repos, err := h.repoUsecase.List(ctx.Context())
 	if err != nil {

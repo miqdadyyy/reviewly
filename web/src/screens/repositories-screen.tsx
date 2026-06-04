@@ -20,10 +20,13 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Switch } from "@/components/ui/switch"
 import type { ApiError } from "@/lib/api"
 import {
   useConnectProvider,
   useDisconnectRepo,
+  useGithubAppInstallURL,
+  useGithubAppManifest,
   useRegisterProvider,
   useRepos,
 } from "@/lib/queries/repos"
@@ -52,22 +55,47 @@ function formatLastSynced(value: string | null): string {
   return date.toLocaleString()
 }
 
+function submitGithubManifestForm(actionURL: string, manifest: string) {
+  const form = document.createElement("form")
+  form.method = "post"
+  form.action = actionURL
+  form.target = "_self"
+  form.style.display = "none"
+
+  const input = document.createElement("input")
+  input.type = "hidden"
+  input.name = "manifest"
+  input.value = manifest
+  form.appendChild(input)
+
+  document.body.appendChild(form)
+  form.submit()
+  form.remove()
+}
+
 export function RepositoriesScreen() {
   const reposQuery = useRepos()
   const repos = reposQuery.data ?? []
   const connectedTypes = new Set(repos.map((repo) => repo.provider_type))
 
-  const [setupOpen, setSetupOpen] = useState(false)
+  const [oauthSetupOpen, setOauthSetupOpen] = useState(false)
+  const [githubSetupOpen, setGithubSetupOpen] = useState(false)
   const [setupProviderType, setSetupProviderType] =
     useState<VcsProviderType>("github")
 
   const [pendingDisconnect, setPendingDisconnect] = useState<Repo | null>(null)
   const disconnectMutation = useDisconnectRepo()
+  const installURLMutation = useGithubAppInstallURL()
 
   const [searchParams, setSearchParams] = useSearchParams()
   const justConnected = searchParams.get("connected") === "1"
+  const githubAppCreated = searchParams.get("github_app_created") === "1"
+  const githubProviderID = Number(searchParams.get("provider_id") ?? "")
   const [bannerDismissed, setBannerDismissed] = useState(false)
+  const [installBannerDismissed, setInstallBannerDismissed] = useState(false)
   const showBanner = justConnected && !bannerDismissed
+  const showInstallBanner =
+    githubAppCreated && githubProviderID > 0 && !installBannerDismissed
 
   const dismissBanner = () => {
     setBannerDismissed(true)
@@ -76,13 +104,25 @@ export function RepositoriesScreen() {
     setSearchParams(next, { replace: true })
   }
 
+  const dismissInstallBanner = () => {
+    setInstallBannerDismissed(true)
+    const next = new URLSearchParams(searchParams)
+    next.delete("github_app_created")
+    next.delete("provider_id")
+    setSearchParams(next, { replace: true })
+  }
+
   const openSetup = (providerType: VcsProviderType) => {
     setSetupProviderType(providerType)
-    setSetupOpen(true)
+    if (providerType === "github") {
+      setGithubSetupOpen(true)
+      return
+    }
+    setOauthSetupOpen(true)
   }
 
   const closeSetup = () => {
-    setSetupOpen(false)
+    setOauthSetupOpen(false)
   }
 
   const confirmDisconnect = () => {
@@ -90,6 +130,12 @@ export function RepositoriesScreen() {
     disconnectMutation.mutate(pendingDisconnect.id, {
       onSuccess: () => setPendingDisconnect(null),
     })
+  }
+
+  const installGithubApp = async () => {
+    if (githubProviderID <= 0) return
+    const resp = await installURLMutation.mutateAsync(githubProviderID)
+    window.location.href = resp.install_url
   }
 
   return (
@@ -105,6 +151,34 @@ export function RepositoriesScreen() {
           <Button size="sm" variant="ghost" onClick={dismissBanner}>
             Dismiss
           </Button>
+        </div>
+      )}
+
+      {showInstallBanner && (
+        <div className="flex flex-col gap-4 rounded-lg border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-800 md:flex-row md:items-start md:justify-between dark:text-amber-200">
+          <div>
+            <p className="font-medium">GitHub App created.</p>
+            <p className="mt-1 text-amber-800/80 dark:text-amber-200/80">
+              Install it on your account or organization to sync repositories.
+            </p>
+            {installURLMutation.isError && (
+              <p className="mt-2 text-destructive">
+                {getApiErrorMessage(installURLMutation.error)}
+              </p>
+            )}
+          </div>
+          <div className="flex gap-2 md:shrink-0">
+            <Button
+              size="sm"
+              onClick={installGithubApp}
+              disabled={installURLMutation.isPending}
+            >
+              {installURLMutation.isPending ? "Preparing…" : "Install GitHub App"}
+            </Button>
+            <Button size="sm" variant="ghost" onClick={dismissInstallBanner}>
+              Dismiss
+            </Button>
+          </div>
         </div>
       )}
 
@@ -137,7 +211,7 @@ export function RepositoriesScreen() {
         <CardHeader>
           <CardTitle>Connected repositories</CardTitle>
           <CardDescription>
-            Repositories synced from your providers via OAuth
+            Repositories synced from your providers
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -168,7 +242,7 @@ export function RepositoriesScreen() {
             <div className="rounded-lg border border-dashed border-border/80 bg-muted/10 p-8 text-center">
               <p className="font-medium">No repositories connected yet.</p>
               <p className="mt-1 text-sm text-muted-foreground">
-                Set up a provider above to sync your repositories via OAuth.
+                Set up a provider above to sync your repositories.
               </p>
             </div>
           ) : (
@@ -222,8 +296,13 @@ export function RepositoriesScreen() {
         </CardContent>
       </Card>
 
+      <GithubAppSetupDialog
+        open={githubSetupOpen}
+        onClose={() => setGithubSetupOpen(false)}
+      />
+
       <ProviderSetupDialog
-        open={setupOpen}
+        open={oauthSetupOpen}
         providerType={setupProviderType}
         onClose={closeSetup}
       />
@@ -268,6 +347,110 @@ export function RepositoriesScreen() {
         </DialogContent>
       </Dialog>
     </div>
+  )
+}
+
+type GithubAppSetupDialogProps = {
+  open: boolean
+  onClose: () => void
+}
+
+function GithubAppSetupDialog({ open, onClose }: GithubAppSetupDialogProps) {
+  const [isOrganization, setIsOrganization] = useState(false)
+  const [organizationName, setOrganizationName] = useState("")
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const manifestMutation = useGithubAppManifest()
+
+  const canSubmit =
+    !manifestMutation.isPending &&
+    (!isOrganization || organizationName.trim().length > 0)
+
+  const reset = () => {
+    setIsOrganization(false)
+    setOrganizationName("")
+    setErrorMessage(null)
+  }
+
+  const handleOpenChange = (next: boolean) => {
+    if (!next) {
+      onClose()
+      reset()
+    }
+  }
+
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!canSubmit) return
+    setErrorMessage(null)
+
+    try {
+      const resp = await manifestMutation.mutateAsync({
+        organization: isOrganization,
+        organization_name: isOrganization
+          ? organizationName.trim()
+          : undefined,
+      })
+      submitGithubManifestForm(resp.action_url, resp.manifest)
+    } catch (err) {
+      const apiErr = err as ApiError | null
+      setErrorMessage(getApiErrorMessage(apiErr))
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogContent className="sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            Github Provider <span aria-hidden="true">●</span>
+          </DialogTitle>
+          <DialogDescription>
+            To integrate your GitHub account with our services, you'll need to
+            create and install a GitHub app. This process is straightforward and
+            only takes a few minutes. Click the button below to get started.
+          </DialogDescription>
+        </DialogHeader>
+
+        <form className="space-y-6" onSubmit={handleSubmit}>
+          <div className="flex items-center gap-3">
+            <Label htmlFor="github-organization" className="text-base text-foreground">
+              Organization?
+            </Label>
+            <Switch
+              id="github-organization"
+              checked={isOrganization}
+              onCheckedChange={setIsOrganization}
+            />
+          </div>
+
+          {isOrganization && (
+            <div className="space-y-1.5">
+              <Label htmlFor="github-organization-name">Organization name</Label>
+              <Input
+                id="github-organization-name"
+                value={organizationName}
+                onChange={(e) => setOrganizationName(e.target.value)}
+                placeholder="my-github-org"
+                required
+              />
+            </div>
+          )}
+
+          {errorMessage && (
+            <p className="text-sm text-destructive">{errorMessage}</p>
+          )}
+
+          <DialogFooter className="items-center justify-between gap-3 sm:justify-between">
+            <p className="text-sm text-muted-foreground">
+              Unsure if you already have an app?
+            </p>
+            <Button type="submit" disabled={!canSubmit}>
+              {manifestMutation.isPending ? "Preparing…" : "Create GitHub App"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   )
 }
 

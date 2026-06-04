@@ -100,7 +100,13 @@ func (s *GithubVCSService) ListRepos(ctx context.Context) ([]*vcssm.Repository, 
 	if ierr != nil {
 		return nil, ierr
 	}
+	if s.meta.AuthMode == constant.ProviderAuthModeGithubApp {
+		return s.listInstallationRepos(ctx, token)
+	}
+	return s.listOAuthRepos(ctx, token)
+}
 
+func (s *GithubVCSService) listOAuthRepos(ctx context.Context, token vcssm.AccessToken) ([]*vcssm.Repository, errors.IError) {
 	repos := make([]*vcssm.Repository, 0)
 	for page := 1; page <= constant.VCSListReposPageCap; page++ {
 		var out []githubRepository
@@ -115,6 +121,29 @@ func (s *GithubVCSService) ListRepos(ctx context.Context) ([]*vcssm.Repository, 
 			repos = append(repos, out[i].toRepoModel())
 		}
 		if len(out) < constant.VCSListReposPageSize {
+			break
+		}
+	}
+	return repos, nil
+}
+
+func (s *GithubVCSService) listInstallationRepos(ctx context.Context, token vcssm.AccessToken) ([]*vcssm.Repository, errors.IError) {
+	repos := make([]*vcssm.Repository, 0)
+	for page := 1; page <= constant.VCSListReposPageCap; page++ {
+		var out struct {
+			Repositories []githubRepository `json:"repositories"`
+		}
+		url := fmt.Sprintf(
+			"/installation/repositories?per_page=%d&page=%d",
+			constant.VCSListReposPageSize, page,
+		)
+		if ierr := doJSON(ctx, s.authedReq(token), http.MethodGet, url, &out); ierr != nil {
+			return nil, ierr
+		}
+		for i := range out.Repositories {
+			repos = append(repos, out.Repositories[i].toRepoModel())
+		}
+		if len(out.Repositories) < constant.VCSListReposPageSize {
 			break
 		}
 	}
