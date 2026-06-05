@@ -64,8 +64,10 @@ func (u *ReviewUsecase) GetReviewDetail(
 
 func NewReviewUsecase(
 	pubSubClient pubsub.IPubSub,
+	reviewMethodServiceFactory review_methodsv.IReviewMethodServiceFactory,
 ) reviewuc.IReviewUsecase {
 	return &ReviewUsecase{
-		pubSubClient: pubSubClient,
+		pubSubClient:               pubSubClient,
+		reviewMethodServiceFactory: reviewMethodServiceFactory,
 	}
 }

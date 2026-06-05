@@ -10,7 +10,6 @@ type (
 		Port      int
 		PublicURL string `mapstructure:"public_url"`
 		Debug     bool
-		Docs      bool
 		Flaggo    bool
 	}
 

@@ -3,6 +3,7 @@ package provider
 import (
 	"fmt"
 
+	settingrpm "github.com/miqdadyyy/reviewly/internal/repository/setting/models"
 	"gorm.io/driver/postgres"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
@@ -23,6 +24,7 @@ func autoMigrate(db *gorm.DB) {
 		&prreviewrpm.PRReview{},
 		&prreviewrpm.PRReviewComment{},
 		&aiprompttemplaterpm.PromptTemplate{},
+		&settingrpm.Setting{},
 	); err != nil {
 		panic(fmt.Sprintf("failed to auto migrate database: %v", err))
 	}

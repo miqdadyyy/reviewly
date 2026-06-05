@@ -71,6 +71,12 @@ func (s *GithubGitService) GetAccessToken(ctx context.Context) (gitsm.AccessToke
 	if s.cachedToken.Token != "" && !s.cachedToken.IsExpired() {
 		return s.cachedToken, nil
 	}
+	if s.meta.InstallationID == "" {
+		return gitsm.AccessToken{}, errors.New(
+			fiber.StatusBadRequest,
+			fmt.Errorf("github app installation id is required"),
+		)
+	}
 
 	appJWT, err := s.signJWT(s.meta, time.Now())
 	if err != nil {

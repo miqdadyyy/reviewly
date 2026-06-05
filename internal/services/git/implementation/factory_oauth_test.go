@@ -70,7 +70,7 @@ func TestGitFactory_ForProvider(t *testing.T) {
 }
 
 func TestNewGitFactory(t *testing.T) {
-	assert.IsType(t, &GitFactory{}, NewGitFactory())
+	assert.IsType(t, &GitFactory{}, NewGitFactory(nil))
 }
 
 func TestOAuthClientAuthorizeURL(t *testing.T) {

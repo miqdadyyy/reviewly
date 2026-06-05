@@ -41,11 +41,12 @@ type githubAppManifestConversionResponse struct {
 	PEM           string `json:"pem"`
 }
 
-func (u *RepoUsecase) buildGithubAppManifest(ctx context.Context) (string, errors.IError) {
+func (u *GitUsecase) buildGithubAppManifest(ctx context.Context) (string, errors.IError) {
 	logger := log.WithContext(ctx)
 	origin := u.cfg.HttpApp.PublicURL
-	setupURL := origin + "/api/v1/repos/github-app/setup"
-	installURL := origin + "/api/v1/repos/github-app/install"
+	setupURL := origin + "/api/v1/git/github-app/setup"
+	installURL := origin + "/api/v1/git/github-app/install"
+	callbackURL := origin + "/api/v1/git/callback"
 	manifest := map[string]any{
 		"redirect_url": setupURL,
 		"setup_url":    installURL,
@@ -56,9 +57,9 @@ func (u *RepoUsecase) buildGithubAppManifest(ctx context.Context) (string, error
 		),
 		"url": origin,
 		"hook_attributes": map[string]string{
-			"url": origin + "/api/v1/repos/github-app/webhook",
+			"url": origin + "/api/v1/git/webhook/github",
 		},
-		"callback_urls":            []string{setupURL},
+		"callback_urls":            []string{callbackURL},
 		"public":                   false,
 		"request_oauth_on_install": false,
 		"setup_on_update":          true,
@@ -79,7 +80,7 @@ func (u *RepoUsecase) buildGithubAppManifest(ctx context.Context) (string, error
 	return string(raw), nil
 }
 
-func (u *RepoUsecase) convertGithubAppManifest(
+func (u *GitUsecase) convertGithubAppManifest(
 	ctx context.Context,
 	code string,
 ) (*githubAppManifestConversionResponse, errors.IError) {

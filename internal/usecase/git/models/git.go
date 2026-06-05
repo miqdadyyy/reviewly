@@ -74,8 +74,8 @@ type (
 
 	ProcessGithubAppInstallRequest struct {
 		InstallationID string `json:"installation_id" validate:"required"`
-		SetupAction    string `json:"setup_action"    validate:"required"`
-		State          string `json:"state"           validate:"required,oneof=install update"`
+		SetupAction    string `json:"setup_action"    validate:"required,oneof=install update"`
+		State          string `json:"state"           validate:"required"`
 	}
 
 	ProcessGithubAppInstallResponse struct {
@@ -111,4 +111,12 @@ type (
 		HTMLURL       string     `json:"html_url"`
 		LastSyncedAt  *time.Time `json:"last_synced_at"`
 	}
+
+	ProcessIncomingWebhookRequest struct {
+		Provider string            `json:"provider" validate:"required,oneof=github gitlab bitbucket"`
+		Content  []byte            `json:"content"`
+		Headers  map[string]string `json:"headers"`
+	}
+
+	ProcessIncomingWebhookResponse struct{}
 )

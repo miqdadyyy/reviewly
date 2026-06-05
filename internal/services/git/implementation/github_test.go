@@ -35,6 +35,23 @@ func TestGithubGitService_GetAccessTokenOAuth(t *testing.T) {
 func TestGithubGitService_GetAccessTokenGithubAppSignFailure(t *testing.T) {
 	service := NewGithubGitService(
 		providerrpm.ProviderGithubMetadata{
+			AuthMode:       constant.ProviderAuthModeGithubApp,
+			InstallationID: "12345",
+			PrivateKey:     "bad-key",
+		},
+		nil,
+	)
+
+	token, err := service.GetAccessToken(mockCtx)
+
+	require.NotNil(t, err)
+	assert.Equal(t, 500, err.GetHttpCode())
+	assert.Empty(t, token.Token)
+}
+
+func TestGithubGitService_GetAccessTokenGithubAppMissingInstallationID(t *testing.T) {
+	service := NewGithubGitService(
+		providerrpm.ProviderGithubMetadata{
 			AuthMode:   constant.ProviderAuthModeGithubApp,
 			PrivateKey: "bad-key",
 		},
@@ -44,7 +61,8 @@ func TestGithubGitService_GetAccessTokenGithubAppSignFailure(t *testing.T) {
 	token, err := service.GetAccessToken(mockCtx)
 
 	require.NotNil(t, err)
-	assert.Equal(t, 500, err.GetHttpCode())
+	assert.Equal(t, 400, err.GetHttpCode())
+	assert.EqualError(t, err, "github app installation id is required")
 	assert.Empty(t, token.Token)
 }
 

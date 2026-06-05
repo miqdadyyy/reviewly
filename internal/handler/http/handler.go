@@ -5,8 +5,6 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/miqdadyyy/flaggo"
 	"github.com/miqdadyyy/flaggo/web"
-	"github.com/yokeTH/gofiber-scalar/scalar/v3"
-
 	"github.com/miqdadyyy/reviewly/internal/pkg/config"
 	"github.com/miqdadyyy/reviewly/internal/pkg/log"
 	"github.com/miqdadyyy/reviewly/internal/pkg/validator"
@@ -15,6 +13,7 @@ import (
 	gituc "github.com/miqdadyyy/reviewly/internal/usecase/git"
 	llm_provideruc "github.com/miqdadyyy/reviewly/internal/usecase/llm_provider"
 	reviewuc "github.com/miqdadyyy/reviewly/internal/usecase/review"
+	settinguc "github.com/miqdadyyy/reviewly/internal/usecase/setting"
 )
 
 type Handler struct {
@@ -26,6 +25,7 @@ type Handler struct {
 	gitUsecase          gituc.IGitUsecase
 	llmConnectorUsecase llm_provideruc.ILLMProviderUsecase
 	reviewUsecase       reviewuc.IReviewUsecase
+	settingUsecase      settinguc.ISettingUsecase
 }
 
 func (h *Handler) ConfigureHttpUtility(app fiber.Router) {
@@ -35,10 +35,6 @@ func (h *Handler) ConfigureHttpUtility(app fiber.Router) {
 
 	if h.httpConfig.Flaggo {
 		app.Use("/flaggo", web.Handler(h.flaggo))
-	}
-
-	if h.httpConfig.Docs {
-		app.Get("/docs/*", scalar.New(scalar.Config{Path: "/utility/docs"}))
 	}
 }
 
@@ -51,6 +47,7 @@ func NewHandler(
 	gitUsecase gituc.IGitUsecase,
 	llmConnectorUsecase llm_provideruc.ILLMProviderUsecase,
 	reviewUsecase reviewuc.IReviewUsecase,
+	settingUsecase settinguc.ISettingUsecase,
 	gitFactory gitsvc.IGitFactory,
 ) *Handler {
 	return &Handler{
@@ -62,5 +59,6 @@ func NewHandler(
 		gitUsecase:          gitUsecase,
 		llmConnectorUsecase: llmConnectorUsecase,
 		reviewUsecase:       reviewUsecase,
+		settingUsecase:      settingUsecase,
 	}
 }

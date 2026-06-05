@@ -13,7 +13,7 @@ func main() {
 	//}
 	app := InitApp()
 
-	go runner.RunWorker(context.Background(), app)
+	//go runner.RunWorker(context.Background(), app)
 
 	if err := runner.RunHTTP(context.Background(), app); err != nil {
 		panic(err)

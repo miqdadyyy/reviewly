@@ -33,6 +33,11 @@ type ISettingRepository interface {
 		setting *settingrpm.Setting,
 		opts ...pkgrepository.Options,
 	) (err error)
+	Upsert(
+		ctx context.Context,
+		setting *settingrpm.Setting,
+		opts ...pkgrepository.Options,
+	) (err error)
 	Delete(
 		ctx context.Context,
 		id int64,

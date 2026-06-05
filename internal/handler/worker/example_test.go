@@ -35,7 +35,11 @@ func TestHandleExample(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			handler := NewHandler(&log.Logger{}, exampleucmocks.NewMockIExampleUsecase(t), reviewucmocks.NewMockIReviewUsecase(t))
+			handler := NewHandler(
+				&log.Logger{},
+				exampleucmocks.NewMockIExampleUsecase(t),
+				reviewucmocks.NewMockIReviewUsecase(t),
+			)
 
 			err := handler.HandleExample(context.Background(), tt.message)
 

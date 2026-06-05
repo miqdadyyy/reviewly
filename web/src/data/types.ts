@@ -1,6 +1,14 @@
 import type { LucideIcon } from "lucide-react"
 
-export type Screen = "overview" | "queue" | "detail" | "repos" | "ai" | "pm" | "rules"
+export type Screen =
+  | "overview"
+  | "queue"
+  | "detail"
+  | "repos"
+  | "ai"
+  | "pm"
+  | "rules"
+  | "methods"
 
 export type NavItem = {
   screen: Screen

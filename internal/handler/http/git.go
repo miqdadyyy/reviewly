@@ -153,8 +153,8 @@ func (h *Handler) HandleListGitRepositories(ctx fiber.Ctx) error {
 }
 
 func (h *Handler) HandleDisconnectGitRepository(ctx fiber.Ctx) error {
-	id, parseErr := strconv.ParseInt(ctx.Params("id"), 10, 64)
-	if parseErr != nil {
+	id, err := strconv.ParseInt(ctx.Params("id"), 10, 64)
+	if err != nil {
 		return response.New(fiber.StatusBadRequest, "invalid git id", nil).Render(ctx)
 	}
 
@@ -169,8 +169,8 @@ func (h *Handler) HandleDisconnectGitRepository(ctx fiber.Ctx) error {
 }
 
 func (h *Handler) HandleUpdateGitRepositoryStatus(ctx fiber.Ctx) error {
-	id, parseErr := strconv.ParseInt(ctx.Params("id"), 10, 64)
-	if parseErr != nil {
+	id, err := strconv.ParseInt(ctx.Params("id"), 10, 64)
+	if err != nil {
 		return response.New(fiber.StatusBadRequest, "invalid git id", nil).Render(ctx)
 	}
 
@@ -190,4 +190,26 @@ func (h *Handler) HandleUpdateGitRepositoryStatus(ctx fiber.Ctx) error {
 	}
 
 	return response.New(fiber.StatusOK, "OK", nil).Render(ctx)
+}
+
+func (h *Handler) HandleProcessWebhook(ctx fiber.Ctx) error {
+	var req gitucm.ProcessIncomingWebhookRequest
+	req.Provider = ctx.Params("provider")
+	req.Content = ctx.Body()
+	req.Headers = make(map[string]string)
+	ctx.Request().Header.VisitAll(func(k, v []byte) {
+		req.Headers[string(k)] = string(v)
+	})
+
+	if err := h.validator.ValidateStruct(req); err != nil {
+		return response.New(fiber.StatusUnprocessableEntity, fiber.ErrUnprocessableEntity.Error(), err).
+			Render(ctx)
+	}
+
+	resp, errs := h.gitUsecase.ProcessIncomingWebhook(ctx.Context(), req)
+	if errs != nil {
+		return response.New(errs.GetHttpCode(), errs.GetMessage(), nil).Render(ctx)
+	}
+
+	return response.New(fiber.StatusOK, "OK", resp).Render(ctx)
 }

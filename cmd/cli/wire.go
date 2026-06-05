@@ -27,6 +27,7 @@ import (
 	exampleuci "github.com/miqdadyyy/reviewly/internal/usecase/example/implementation"
 	llm_provideruci "github.com/miqdadyyy/reviewly/internal/usecase/llm_provider/implementation"
 	reviewuci "github.com/miqdadyyy/reviewly/internal/usecase/review/implementation"
+	settinguci "github.com/miqdadyyy/reviewly/internal/usecase/setting/implementation"
 )
 
 var (
@@ -63,6 +64,7 @@ var (
 		gituci.NewGitUsecase,
 		llm_provideruci.NewLLMProviderUsecase,
 		reviewuci.NewReviewUsecase,
+		settinguci.NewSettingUsecase,
 	)
 
 	AllSet = wire.NewSet(

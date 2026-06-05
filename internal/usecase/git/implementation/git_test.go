@@ -34,14 +34,14 @@ var mockCtx = context.Background()
 
 func newRepoUsecase(
 	t *testing.T,
-) (*RepoUsecase, *gitsmocks.MockIGitFactory, *providerrpmocks.MockIProviderRepository, *repositoryrpmocks.MockIRepository) {
+) (*GitUsecase, *gitsmocks.MockIGitFactory, *providerrpmocks.MockIProviderRepository, *repositoryrpmocks.MockIRepository) {
 	t.Helper()
 
 	gitFactory := gitsmocks.NewMockIGitFactory(t)
 	providerRepository := providerrpmocks.NewMockIProviderRepository(t)
 	repositoryRepository := repositoryrpmocks.NewMockIRepository(t)
 
-	return &RepoUsecase{
+	return &GitUsecase{
 		cfg: config.Config{
 			JWT:   config.JWTConfig{SecretKey: mockSecretKey},
 			OAuth: config.OAuthConfig{DashboardURL: mockDashboard},
@@ -288,14 +288,14 @@ func TestRepoUsecase_HandleCallback(t *testing.T) {
 
 	tests := []struct {
 		name         string
-		makeRequest  func(*RepoUsecase) repoucm.CallbackRequest
+		makeRequest  func(*GitUsecase) repoucm.CallbackRequest
 		mock         func(*gitsmocks.MockIGitFactory, *providerrpmocks.MockIProviderRepository, *repositoryrpmocks.MockIRepository)
 		wantResponse *repoucm.CallbackResponse
 		wantErr      apperrors.IError
 	}{
 		{
 			name: "provider returned oauth error",
-			makeRequest: func(*RepoUsecase) repoucm.CallbackRequest {
+			makeRequest: func(*GitUsecase) repoucm.CallbackRequest {
 				return repoucm.CallbackRequest{Error: null.StringFrom("access_denied")}
 			},
 			mock: func(*gitsmocks.MockIGitFactory, *providerrpmocks.MockIProviderRepository, *repositoryrpmocks.MockIRepository) {
@@ -304,7 +304,7 @@ func TestRepoUsecase_HandleCallback(t *testing.T) {
 		},
 		{
 			name: "invalid state fails",
-			makeRequest: func(*RepoUsecase) repoucm.CallbackRequest {
+			makeRequest: func(*GitUsecase) repoucm.CallbackRequest {
 				return repoucm.CallbackRequest{Code: "code", State: "not-a-jwt"}
 			},
 			mock: func(*gitsmocks.MockIGitFactory, *providerrpmocks.MockIProviderRepository, *repositoryrpmocks.MockIRepository) {
@@ -313,7 +313,7 @@ func TestRepoUsecase_HandleCallback(t *testing.T) {
 		},
 		{
 			name: "load provider fails",
-			makeRequest: func(u *RepoUsecase) repoucm.CallbackRequest {
+			makeRequest: func(u *GitUsecase) repoucm.CallbackRequest {
 				state, errs := u.signState(mockCtx, mockProviderID)
 				require.Nil(t, errs)
 				return repoucm.CallbackRequest{Code: "code", State: state}
@@ -326,7 +326,7 @@ func TestRepoUsecase_HandleCallback(t *testing.T) {
 		},
 		{
 			name: "callback vcs service factory fails",
-			makeRequest: func(u *RepoUsecase) repoucm.CallbackRequest {
+			makeRequest: func(u *GitUsecase) repoucm.CallbackRequest {
 				state, errs := u.signState(mockCtx, mockProviderID)
 				require.Nil(t, errs)
 				return repoucm.CallbackRequest{Code: "code", State: state}
@@ -345,7 +345,7 @@ func TestRepoUsecase_HandleCallback(t *testing.T) {
 		},
 		{
 			name: "exchange code fails",
-			makeRequest: func(u *RepoUsecase) repoucm.CallbackRequest {
+			makeRequest: func(u *GitUsecase) repoucm.CallbackRequest {
 				state, errs := u.signState(mockCtx, mockProviderID)
 				require.Nil(t, errs)
 				return repoucm.CallbackRequest{Code: "bad-code", State: state}
@@ -363,7 +363,7 @@ func TestRepoUsecase_HandleCallback(t *testing.T) {
 		},
 		{
 			name: "update tokens fails",
-			makeRequest: func(u *RepoUsecase) repoucm.CallbackRequest {
+			makeRequest: func(u *GitUsecase) repoucm.CallbackRequest {
 				state, errs := u.signState(mockCtx, mockProviderID)
 				require.Nil(t, errs)
 				return repoucm.CallbackRequest{Code: "code", State: state}
@@ -382,7 +382,7 @@ func TestRepoUsecase_HandleCallback(t *testing.T) {
 		},
 		{
 			name: "reload provider fails after token update",
-			makeRequest: func(u *RepoUsecase) repoucm.CallbackRequest {
+			makeRequest: func(u *GitUsecase) repoucm.CallbackRequest {
 				state, errs := u.signState(mockCtx, mockProviderID)
 				require.Nil(t, errs)
 				return repoucm.CallbackRequest{Code: "code", State: state}
@@ -405,7 +405,7 @@ func TestRepoUsecase_HandleCallback(t *testing.T) {
 		},
 		{
 			name: "sync factory fails",
-			makeRequest: func(u *RepoUsecase) repoucm.CallbackRequest {
+			makeRequest: func(u *GitUsecase) repoucm.CallbackRequest {
 				state, errs := u.signState(mockCtx, mockProviderID)
 				require.Nil(t, errs)
 				return repoucm.CallbackRequest{Code: "code", State: state}
@@ -435,7 +435,7 @@ func TestRepoUsecase_HandleCallback(t *testing.T) {
 		},
 		{
 			name: "list repos fails",
-			makeRequest: func(u *RepoUsecase) repoucm.CallbackRequest {
+			makeRequest: func(u *GitUsecase) repoucm.CallbackRequest {
 				state, errs := u.signState(mockCtx, mockProviderID)
 				require.Nil(t, errs)
 				return repoucm.CallbackRequest{Code: "code", State: state}
@@ -464,7 +464,7 @@ func TestRepoUsecase_HandleCallback(t *testing.T) {
 		},
 		{
 			name: "bulk upsert fails",
-			makeRequest: func(u *RepoUsecase) repoucm.CallbackRequest {
+			makeRequest: func(u *GitUsecase) repoucm.CallbackRequest {
 				state, errs := u.signState(mockCtx, mockProviderID)
 				require.Nil(t, errs)
 				return repoucm.CallbackRequest{Code: "code", State: state}
@@ -494,7 +494,7 @@ func TestRepoUsecase_HandleCallback(t *testing.T) {
 		},
 		{
 			name: "success exchanges code updates tokens and syncs repos",
-			makeRequest: func(u *RepoUsecase) repoucm.CallbackRequest {
+			makeRequest: func(u *GitUsecase) repoucm.CallbackRequest {
 				state, errs := u.signState(mockCtx, mockProviderID)
 				require.Nil(t, errs)
 				return repoucm.CallbackRequest{Code: "code", State: state}
@@ -856,7 +856,7 @@ func TestRepoUsecase_SignAndVerifyState(t *testing.T) {
 
 	t.Run("invalid signature fails", func(t *testing.T) {
 		u, _, _, _ := newRepoUsecase(t)
-		other := &RepoUsecase{cfg: config.Config{JWT: config.JWTConfig{SecretKey: "other-secret"}}}
+		other := &GitUsecase{cfg: config.Config{JWT: config.JWTConfig{SecretKey: "other-secret"}}}
 		state, errs := other.signState(mockCtx, mockProviderID)
 		require.Nil(t, errs)
 

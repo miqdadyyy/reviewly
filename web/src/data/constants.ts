@@ -5,6 +5,7 @@ import {
   GitPullRequest,
   Link2,
   ShieldCheck,
+  SlidersHorizontal,
   TableProperties,
 } from "lucide-react"
 
@@ -22,14 +23,22 @@ export const navGroups: Array<{ title: string; items: NavItem[] }> = [
   {
     title: "Connections",
     items: [
-      { screen: "repos", path: "/repos", label: "Repositories", icon: FolderGit2 },
+      { screen: "repos", path: "/git", label: "Repositories", icon: FolderGit2 },
       { screen: "ai", path: "/ai", label: "AI Connectors", icon: Bot },
       { screen: "pm", path: "/pm", label: "Project Mgmt", icon: Link2 },
     ],
   },
   {
     title: "Config",
-    items: [{ screen: "rules", path: "/rules", label: "Review Rules", icon: ShieldCheck }],
+    items: [
+      { screen: "rules", path: "/rules", label: "Review Rules", icon: ShieldCheck },
+      {
+        screen: "methods",
+        path: "/methods",
+        label: "Review Methods",
+        icon: SlidersHorizontal,
+      },
+    ],
   },
 ]
 

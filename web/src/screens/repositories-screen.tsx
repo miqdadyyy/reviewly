@@ -45,7 +45,7 @@ const PROVIDERS: Array<{ type: VcsProviderType; label: string }> = [
   { type: "bitbucket", label: "Bitbucket" },
 ]
 
-const DEFAULT_REDIRECT_URL = "http://localhost:8080/api/v1/repos/callback"
+const DEFAULT_REDIRECT_URL = "http://localhost:8080/api/v1/git/callback"
 const REPO_STATUS_ACTIVE = 200
 const REPO_STATUS_INACTIVE = 0
 
@@ -184,7 +184,7 @@ export function RepositoriesScreen() {
   const installGithubApp = async () => {
     if (githubProviderID <= 0) return
     const resp = await installURLMutation.mutateAsync(githubProviderID)
-    window.location.href = resp.install_url
+    window.location.href = resp.installation_url
   }
 
   return (
@@ -562,7 +562,7 @@ function GithubAppSetupDialog({ open, onClose }: GithubAppSetupDialogProps) {
         </DialogHeader>
 
         <form className="space-y-6" onSubmit={handleSubmit}>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3 sm:gap-4">
             <Label
               htmlFor="github-organization"
               className="text-base text-foreground"
@@ -575,30 +575,29 @@ function GithubAppSetupDialog({ open, onClose }: GithubAppSetupDialogProps) {
               id="github-organization"
               aria-checked={isOrganization}
               onClick={() => setIsOrganization((current) => !current)}
-              className="relative inline-flex h-8 w-32 shrink-0 items-center rounded-full border border-border bg-muted px-1 text-[11px] font-medium transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-checked:border-emerald-500/50 aria-checked:bg-emerald-500/15"
+              className="relative grid h-9 w-[184px] shrink-0 grid-cols-2 items-center overflow-hidden rounded-full border border-border bg-muted/70 p-1 text-xs font-medium shadow-inner transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
             >
               <span
                 aria-hidden="true"
-                aria-checked={isOrganization}
-                className="absolute left-1 size-6 rounded-full bg-background shadow-sm transition-transform aria-checked:translate-x-24"
+                className={`absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-full bg-background shadow-sm transition-transform duration-200 ease-out ${
+                  isOrganization ? "translate-x-full" : "translate-x-0"
+                }`}
               />
-              <span className="z-10 flex w-full justify-between px-2 text-muted-foreground transition-colors">
-                <span
-                  className={
-                    isOrganization ? "text-transparent" : "text-foreground"
-                  }
-                >
-                  User
-                </span>
-                <span
-                  className={
-                    isOrganization
-                      ? "text-emerald-700 dark:text-emerald-300"
-                      : "text-transparent"
-                  }
-                >
-                  Organization
-                </span>
+              <span
+                className={`relative z-10 text-center transition-colors ${
+                  isOrganization ? "text-muted-foreground" : "text-foreground"
+                }`}
+              >
+                User
+              </span>
+              <span
+                className={`relative z-10 text-center transition-colors ${
+                  isOrganization
+                    ? "text-emerald-700 dark:text-emerald-300"
+                    : "text-muted-foreground"
+                }`}
+              >
+                Org
               </span>
             </button>
           </div>

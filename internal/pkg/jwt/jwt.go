@@ -11,6 +11,7 @@ import (
 	"github.com/miqdadyyy/reviewly/internal/pkg/errors"
 	jwtpkgm "github.com/miqdadyyy/reviewly/internal/pkg/jwt/models"
 	"github.com/miqdadyyy/reviewly/internal/pkg/str"
+	"github.com/miqdadyyy/reviewly/internal/util"
 )
 
 type JWTClient struct {
@@ -86,11 +87,7 @@ func (c *JWTClient) VerifyGithubAppState(
 		return claims, errors.ErrInvalidOAuthState
 	}
 
-	claims, ok := token.Claims.(jwtpkgm.GithubAppStateClaims)
-	if !ok {
-		return claims, errors.ErrInvalidOAuthClaims
-	}
-
+	claims = util.CastStruct[jwtpkgm.GithubAppStateClaims](token.Claims)
 	if claims.Purpose != payload.Purpose {
 		return claims, errors.ErrInvalidOAuthState
 	}

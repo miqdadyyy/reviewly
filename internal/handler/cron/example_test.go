@@ -32,7 +32,10 @@ func TestHandleExample(t *testing.T) {
 		ctx  context.Context
 	}{
 		{name: "background context", ctx: context.Background()},
-		{name: "value context", ctx: context.WithValue(context.Background(), constant.ContextCronName, "value")},
+		{
+			name: "value context",
+			ctx:  context.WithValue(context.Background(), constant.ContextCronName, "value"),
+		},
 	}
 
 	for _, tt := range tests {

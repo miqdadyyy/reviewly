@@ -6,8 +6,10 @@ import {
 import { apiDelete, apiGet, apiPost, apiPut } from "@/lib/api"
 import type {
   Connector,
+  ConnectorDetailResponse,
   CreateConnectorRequest,
   CreateConnectorResponse,
+  ListConnectorsResponse,
   TestConnectorRequest,
   TestConnectorResponse,
   UpdateConnectorRequest,
@@ -16,14 +18,20 @@ import type {
 export function useConnectors() {
   return useQuery({
     queryKey: ["connectors"],
-    queryFn: () => apiGet<Connector[]>("/connectors/"),
+    queryFn: async (): Promise<Connector[]> => {
+      const resp = await apiGet<ListConnectorsResponse>("/llm-provider/")
+      return resp.items ?? []
+    },
   })
 }
 
 export function useConnector(id: number) {
   return useQuery({
     queryKey: ["connectors", id],
-    queryFn: () => apiGet<Connector>(`/connectors/${id}`),
+    queryFn: async (): Promise<Connector> => {
+      const resp = await apiGet<ConnectorDetailResponse>(`/llm-provider/${id}`)
+      return resp.provider
+    },
     enabled: id > 0,
   })
 }
@@ -32,7 +40,7 @@ export function useCreateConnector() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (body: CreateConnectorRequest) =>
-      apiPost<CreateConnectorResponse>("/connectors/", body),
+      apiPost<CreateConnectorResponse>("/llm-provider/", body),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["connectors"] })
     },
@@ -42,8 +50,16 @@ export function useCreateConnector() {
 export function useUpdateConnector() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (vars: { id: number; body: UpdateConnectorRequest }) =>
-      apiPut<Connector>(`/connectors/${vars.id}`, vars.body),
+    mutationFn: async (vars: {
+      id: number
+      body: UpdateConnectorRequest
+    }): Promise<Connector> => {
+      const resp = await apiPut<ConnectorDetailResponse>(
+        `/llm-provider/${vars.id}`,
+        vars.body
+      )
+      return resp.provider
+    },
     onSuccess: (_data, vars) => {
       void queryClient.invalidateQueries({ queryKey: ["connectors"] })
       void queryClient.invalidateQueries({
@@ -56,7 +72,7 @@ export function useUpdateConnector() {
 export function useDeleteConnector() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (id: number) => apiDelete(`/connectors/${id}`),
+    mutationFn: (id: number) => apiDelete(`/llm-provider/${id}`),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["connectors"] })
     },
@@ -66,6 +82,6 @@ export function useDeleteConnector() {
 export function useTestConnector() {
   return useMutation({
     mutationFn: (body: TestConnectorRequest) =>
-      apiPost<TestConnectorResponse>("/connectors/test", body),
+      apiPost<TestConnectorResponse>("/llm-provider/test", body),
   })
 }

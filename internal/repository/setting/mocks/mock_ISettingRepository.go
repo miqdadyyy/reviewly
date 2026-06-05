@@ -88,6 +88,13 @@ func (_mock *MockISettingRepository) Update(ctx context.Context, setting *models
 	return _mock.Called(ctx, setting).Error(0)
 }
 
+func (_mock *MockISettingRepository) Upsert(ctx context.Context, setting *models.Setting, opts ...pkgrepository.Options) error {
+	if len(opts) > 0 {
+		return _mock.Called(ctx, setting, opts).Error(0)
+	}
+	return _mock.Called(ctx, setting).Error(0)
+}
+
 func (_mock *MockISettingRepository) Delete(ctx context.Context, id int64, opts ...pkgrepository.Options) error {
 	if len(opts) > 0 {
 		return _mock.Called(ctx, id, opts).Error(0)

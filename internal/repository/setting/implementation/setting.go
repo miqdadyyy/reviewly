@@ -8,6 +8,7 @@ import (
 	settingrp "github.com/miqdadyyy/reviewly/internal/repository/setting"
 	settingrpm "github.com/miqdadyyy/reviewly/internal/repository/setting/models"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type SettingRepository struct {
@@ -94,6 +95,20 @@ func (r *SettingRepository) Update(
 ) (err error) {
 	db := r.GetDatabaseInstance(opts...)
 	return db.WithContext(ctx).Save(setting).Error
+}
+
+func (r *SettingRepository) Upsert(
+	ctx context.Context,
+	setting *settingrpm.Setting,
+	opts ...pkgrepository.Options,
+) (err error) {
+	db := r.GetDatabaseInstance(opts...)
+	return db.WithContext(ctx).
+		Clauses(clause.OnConflict{
+			Columns:   []clause.Column{{Name: "type"}, {Name: "key"}},
+			DoUpdates: clause.AssignmentColumns([]string{"value", "metadata", "updated_at"}),
+		}).
+		Create(setting).Error
 }
 
 func (r *SettingRepository) Delete(

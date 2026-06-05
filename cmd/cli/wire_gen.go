@@ -16,19 +16,20 @@ import (
 	http2 "github.com/miqdadyyy/reviewly/internal/middleware/http"
 	"github.com/miqdadyyy/reviewly/internal/pkg/provider"
 	"github.com/miqdadyyy/reviewly/internal/pkg/repository"
-	implementation11 "github.com/miqdadyyy/reviewly/internal/repository/aiprompttemplate/implementation"
+	implementation13 "github.com/miqdadyyy/reviewly/internal/repository/aiprompttemplate/implementation"
 	"github.com/miqdadyyy/reviewly/internal/repository/example/implementation"
 	implementation3 "github.com/miqdadyyy/reviewly/internal/repository/provider/implementation"
-	implementation12 "github.com/miqdadyyy/reviewly/internal/repository/prreview/implementation"
+	implementation14 "github.com/miqdadyyy/reviewly/internal/repository/prreview/implementation"
 	implementation5 "github.com/miqdadyyy/reviewly/internal/repository/repository/implementation"
-	implementation13 "github.com/miqdadyyy/reviewly/internal/repository/setting/implementation"
+	implementation9 "github.com/miqdadyyy/reviewly/internal/repository/setting/implementation"
 	implementation4 "github.com/miqdadyyy/reviewly/internal/services/git/implementation"
 	implementation7 "github.com/miqdadyyy/reviewly/internal/services/llm/implementation"
 	implementation10 "github.com/miqdadyyy/reviewly/internal/services/review/implementation"
 	implementation2 "github.com/miqdadyyy/reviewly/internal/usecase/example/implementation"
 	implementation6 "github.com/miqdadyyy/reviewly/internal/usecase/git/implementation"
 	implementation8 "github.com/miqdadyyy/reviewly/internal/usecase/llm_provider/implementation"
-	implementation9 "github.com/miqdadyyy/reviewly/internal/usecase/review/implementation"
+	implementation11 "github.com/miqdadyyy/reviewly/internal/usecase/review/implementation"
+	implementation12 "github.com/miqdadyyy/reviewly/internal/usecase/setting/implementation"
 )
 
 // Injectors from wire.go:
@@ -51,8 +52,11 @@ func InitApp() *runner.App {
 	iGitUsecase := implementation6.NewGitUsecase(config, ijwtClient, iGitFactory, iProviderRepository, iRepository)
 	illmFactory := implementation7.NewLLMFactory()
 	illmProviderUsecase := implementation8.NewLLMProviderUsecase(iProviderRepository, illmFactory)
-	iReviewUsecase := implementation9.NewReviewUsecase(iPubSub)
-	handler := http.NewHandler(config, logger, flaggo, validator, iExampleUsecase, iGitUsecase, illmProviderUsecase, iReviewUsecase, iGitFactory)
+	iSettingRepository := implementation9.NewSettingRepository(baseRepository)
+	iReviewMethodServiceFactory := implementation10.NewReviewMethodFactory(iPubSub, iSettingRepository)
+	iReviewUsecase := implementation11.NewReviewUsecase(iPubSub, iReviewMethodServiceFactory)
+	iSettingUsecase := implementation12.NewSettingUsecase(db, iSettingRepository)
+	handler := http.NewHandler(config, logger, flaggo, validator, iExampleUsecase, iGitUsecase, illmProviderUsecase, iReviewUsecase, iSettingUsecase, iGitFactory)
 	workerHandler := worker.NewHandler(logger, iExampleUsecase, iReviewUsecase)
 	cronHandler := cron.NewHandler(logger, iExampleUsecase, iReviewUsecase)
 	cliHandler := cli.NewHandler(logger, iExampleUsecase)
@@ -77,9 +81,9 @@ var (
 
 	ServiceSet = wire.NewSet(implementation4.NewGitFactory, implementation7.NewLLMFactory, implementation10.NewReviewMethodFactory)
 
-	RepoSet = wire.NewSet(implementation.NewExampleRepository, implementation3.NewProviderRepository, implementation5.NewRepository, implementation11.NewPromptTemplateRepository, implementation12.NewPRReviewRepository, implementation13.NewSettingRepository)
+	RepoSet = wire.NewSet(implementation.NewExampleRepository, implementation3.NewProviderRepository, implementation5.NewRepository, implementation13.NewPromptTemplateRepository, implementation14.NewPRReviewRepository, implementation9.NewSettingRepository)
 
-	UsecaseSet = wire.NewSet(implementation2.NewExampleUsecase, implementation6.NewGitUsecase, implementation8.NewLLMProviderUsecase, implementation9.NewReviewUsecase)
+	UsecaseSet = wire.NewSet(implementation2.NewExampleUsecase, implementation6.NewGitUsecase, implementation8.NewLLMProviderUsecase, implementation11.NewReviewUsecase, implementation12.NewSettingUsecase)
 
 	AllSet = wire.NewSet(
 		PkgSet,

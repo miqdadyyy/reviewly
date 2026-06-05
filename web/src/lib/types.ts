@@ -35,7 +35,11 @@ export interface GithubAppManifestResponse {
 }
 
 export interface GithubAppInstallURLResponse {
-  install_url: string
+  installation_url: string
+}
+
+export interface ListGitRepositoriesResponse {
+  repositories: Repo[]
 }
 
 export interface Repo {
@@ -88,6 +92,15 @@ export interface CreateConnectorResponse {
   model: string
 }
 
+export interface ListConnectorsResponse {
+  items: Connector[]
+  total: number
+}
+
+export interface ConnectorDetailResponse {
+  provider: Connector
+}
+
 export interface TestConnectorRequest {
   provider_type: AiProviderType
   api_key: string
@@ -96,4 +109,31 @@ export interface TestConnectorRequest {
 
 export interface TestConnectorResponse {
   models: string[]
+}
+
+export type ReviewMethod =
+  | "file_by_file"
+  | "diff_only"
+  | "dependency_aware"
+  | "two_pass"
+  | "semantic_chunk"
+
+export type ReviewMethodSettings = Record<string, string | number | boolean>
+
+export interface ReviewMethodConfigItem {
+  method: ReviewMethod
+  label: string
+  description: string
+  implemented: boolean
+  settings: ReviewMethodSettings
+}
+
+export interface ReviewMethodConfigResponse {
+  selected_method: ReviewMethod
+  methods: ReviewMethodConfigItem[]
+}
+
+export interface UpdateReviewMethodConfigRequest {
+  selected_method: ReviewMethod
+  settings: Partial<Record<ReviewMethod, ReviewMethodSettings>>
 }

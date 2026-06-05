@@ -59,7 +59,6 @@ func newProvider(
 				ClientID:     "github-client",
 				ClientSecret: "github-secret",
 				RedirectURL:  "https://reviewly.test/github/callback",
-				Scopes:       []string{"git"},
 			},
 		}
 	case constant.ProviderTypeGitLab:

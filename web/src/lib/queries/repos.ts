@@ -5,6 +5,7 @@ import type {
   GithubAppInstallURLResponse,
   GithubAppManifestRequest,
   GithubAppManifestResponse,
+  ListGitRepositoriesResponse,
   RegisterProviderRequest,
   RegisterProviderResponse,
   Repo,
@@ -13,7 +14,10 @@ import type {
 export function useRepos() {
   return useQuery({
     queryKey: ["repos"],
-    queryFn: () => apiGet<Repo[]>("/repos"),
+    queryFn: async (): Promise<Repo[]> => {
+      const resp = await apiGet<ListGitRepositoriesResponse>("/git/")
+      return resp.repositories ?? []
+    },
   })
 }
 
@@ -21,7 +25,7 @@ export function useRegisterProvider() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (body: RegisterProviderRequest) =>
-      apiPost<RegisterProviderResponse>("/repos/providers", body),
+      apiPost<RegisterProviderResponse>("/git/providers", body),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["repos"] })
     },
@@ -31,14 +35,14 @@ export function useRegisterProvider() {
 export function useConnectProvider() {
   return useMutation({
     mutationFn: (providerId: number) =>
-      apiPost<ConnectResponse>(`/repos/connect/${providerId}`),
+      apiPost<ConnectResponse>(`/git/connect/${providerId}`),
   })
 }
 
 export function useDisconnectRepo() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (id: number) => apiDelete(`/repos/${id}`),
+    mutationFn: (id: number) => apiDelete(`/git/${id}`),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["repos"] })
     },
@@ -49,7 +53,7 @@ export function useUpdateRepoStatus() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ id, status }: { id: number; status: number }) =>
-      apiPut(`/repos/${id}/status`, { status }),
+      apiPut(`/git/${id}/status`, { status }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["repos"] })
     },
@@ -59,7 +63,7 @@ export function useUpdateRepoStatus() {
 export function useGithubAppManifest() {
   return useMutation({
     mutationFn: (body: GithubAppManifestRequest) =>
-      apiPost<GithubAppManifestResponse>("/repos/github-app/manifest", body),
+      apiPost<GithubAppManifestResponse>("/git/github-app/manifest", body),
   })
 }
 
@@ -67,7 +71,7 @@ export function useGithubAppInstallURL() {
   return useMutation({
     mutationFn: (providerId: number) =>
       apiGet<GithubAppInstallURLResponse>(
-        `/repos/github-app/install-url/${providerId}`
+        `/git/github-app/install-url/${providerId}`
       ),
   })
 }

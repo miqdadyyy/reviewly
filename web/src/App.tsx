@@ -18,6 +18,7 @@ import { OverviewScreen } from "@/screens/overview-screen"
 import { ProjectManagementScreen } from "@/screens/project-management-screen"
 import { QueueScreen } from "@/screens/queue-screen"
 import { RepositoriesScreen } from "@/screens/repositories-screen"
+import { ReviewMethodsScreen } from "@/screens/review-methods-screen"
 import { RulesScreen } from "@/screens/rules-screen"
 
 function pathToScreen(pathname: string): Screen {
@@ -43,7 +44,7 @@ function App() {
           title: "Overview",
           subtitle: "Review activity across all connected repos",
           actions: [
-            { label: "+ Connect git", onClick: () => navigate("/repos") },
+            { label: "+ Connect git", onClick: () => navigate("/git") },
           ],
         }
       case "queue":
@@ -84,6 +85,12 @@ function App() {
           title: "Review Rules",
           subtitle: "What the AI reviewer checks",
         }
+      case "methods":
+        return {
+          crumb: ["Config", "Review Methods"],
+          title: "Review Methods",
+          subtitle: "Choose the AI review strategy and tune its runtime settings",
+        }
     }
   }, [screen, navigate])
 
@@ -112,7 +119,7 @@ function App() {
               />
               <Route path="/detail" element={<DetailScreen />} />
               <Route
-                path="/repos"
+                path="/git"
                 element={<RepositoriesScreen />}
               />
               <Route path="/ai" element={<AiConnectorsScreen />} />
@@ -124,6 +131,7 @@ function App() {
                 path="/rules"
                 element={<RulesScreen onOpenFlow={setRuleModal} />}
               />
+              <Route path="/methods" element={<ReviewMethodsScreen />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </div>

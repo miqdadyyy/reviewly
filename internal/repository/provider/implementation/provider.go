@@ -23,21 +23,21 @@ func (r *ProviderRepository) First(
 	db := r.GetDatabaseInstance(opts...)
 	db = applyFindByPayload(db, payload)
 
-	var result providerrpm.Provider
+	result := &providerrpm.Provider{}
 	if err = db.WithContext(ctx).
 		Order("updated_at DESC").
-		First(&provider).Error; err != nil {
+		First(result).Error; err != nil {
 		return nil, err
 	}
 
-	if err = provider.Metadata.Decrypt(
+	if err = result.Metadata.Decrypt(
 		r.GetEncryptionProvider(),
-		provider.EncryptionKey,
+		result.EncryptionKey,
 	); err != nil {
 		return nil, err
 	}
 
-	return &result, nil
+	return result, nil
 }
 
 func (r *ProviderRepository) FindByPayload(

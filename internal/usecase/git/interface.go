@@ -47,4 +47,8 @@ type IGitUsecase interface {
 		ctx context.Context,
 		request gitucm.DisconnectGitRepositoryRequest,
 	) (errs errors.IError)
+	ProcessIncomingWebhook(
+		ctx context.Context,
+		request gitucm.ProcessIncomingWebhookRequest,
+	) (response gitucm.ProcessIncomingWebhookResponse, errs errors.IError)
 }

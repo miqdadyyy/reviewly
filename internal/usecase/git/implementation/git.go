@@ -9,6 +9,9 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/miqdadyyy/reviewly/internal/pkg/jwt"
 	jwtpkgm "github.com/miqdadyyy/reviewly/internal/pkg/jwt/models"
+	"github.com/miqdadyyy/reviewly/internal/pkg/pubsub"
+	gitsvm "github.com/miqdadyyy/reviewly/internal/services/git/models"
+	reviewucm "github.com/miqdadyyy/reviewly/internal/usecase/review/models"
 	"github.com/miqdadyyy/reviewly/internal/util"
 	"gopkg.in/guregu/null.v4"
 
@@ -25,15 +28,16 @@ import (
 	gitucm "github.com/miqdadyyy/reviewly/internal/usecase/git/models"
 )
 
-type RepoUsecase struct {
+type GitUsecase struct {
 	cfg                config.Config
 	jwtClient          jwt.IJWTClient
+	pubSubClient       pubsub.IPubSub
 	gitHostFactory     gitsvc.IGitFactory
 	providerRepository providerrp.IProviderRepository
 	gitRepository      repositoryrp.IRepository
 }
 
-func (u *RepoUsecase) RegisterGitProvider(
+func (u *GitUsecase) RegisterGitProvider(
 	ctx context.Context,
 	request gitucm.RegisterGitProviderRequest,
 ) (response gitucm.RegisterGitProviderResponse, errs errors.IError) {
@@ -95,7 +99,7 @@ func (u *RepoUsecase) RegisterGitProvider(
 	}, nil
 }
 
-func (u *RepoUsecase) ConnectGitProvider(
+func (u *GitUsecase) ConnectGitProvider(
 	ctx context.Context,
 	request gitucm.ConnectGitProviderRequest,
 ) (response gitucm.ConnectGitProviderResponse, errs errors.IError) {
@@ -140,7 +144,7 @@ func (u *RepoUsecase) ConnectGitProvider(
 	}, nil
 }
 
-func (u *RepoUsecase) ProcessGitCallback(
+func (u *GitUsecase) ProcessGitCallback(
 	ctx context.Context,
 	request gitucm.ProcessGitCallbackRequest,
 ) (response gitucm.ProcessGitCallbackResponse, errs errors.IError) {
@@ -219,7 +223,7 @@ func (u *RepoUsecase) ProcessGitCallback(
 	}, nil
 }
 
-func (u *RepoUsecase) GenerateGithubAppManifest(
+func (u *GitUsecase) GenerateGithubAppManifest(
 	ctx context.Context,
 	request gitucm.GithubAppManifestRequest,
 ) (response gitucm.GithubAppManifestResponse, errs errors.IError) {
@@ -265,7 +269,7 @@ func (u *RepoUsecase) GenerateGithubAppManifest(
 
 }
 
-func (u *RepoUsecase) ProcessGithubAppSetup(
+func (u *GitUsecase) ProcessGithubAppSetup(
 	ctx context.Context,
 	request gitucm.ProcessGithubAppSetupRequest,
 ) (response gitucm.ProcessGithubAppSetupResponse, errs errors.IError) {
@@ -305,7 +309,7 @@ func (u *RepoUsecase) ProcessGithubAppSetup(
 		meta.OAuthApp = &providerrpm.OAuthApp{
 			ClientID:     conversion.ClientID,
 			ClientSecret: conversion.ClientSecret,
-			RedirectURL:  u.cfg.HttpApp.PublicURL + "/api/v1/repos/github-app/setup",
+			RedirectURL:  u.cfg.HttpApp.PublicURL + "/api/v1/git/callback",
 		}
 	}
 	if err := provider.SetMetadata(meta); err != nil {
@@ -318,14 +322,14 @@ func (u *RepoUsecase) ProcessGithubAppSetup(
 	}
 
 	response.RedirectURL = fmt.Sprintf(
-		"%s/web/repo?github_app-created=1&provider_id=%s",
+		"%s/web/git?github_app_created=1&provider_id=%d",
 		u.cfg.HttpApp.PublicURL,
 		provider.ID,
 	)
 	return response, nil
 }
 
-func (u *RepoUsecase) GetGithubAppInstallURL(
+func (u *GitUsecase) GetGithubAppInstallURL(
 	ctx context.Context,
 	request gitucm.GetGithubAppInstallURLRequest,
 ) (response gitucm.GetGithubAppInstallURLResponse, errs errors.IError) {
@@ -376,7 +380,7 @@ func (u *RepoUsecase) GetGithubAppInstallURL(
 	return response, nil
 }
 
-func (u *RepoUsecase) ProcessGithubAppInstall(
+func (u *GitUsecase) ProcessGithubAppInstall(
 	ctx context.Context,
 	request gitucm.ProcessGithubAppInstallRequest,
 ) (response gitucm.ProcessGithubAppInstallResponse, errs errors.IError) {
@@ -450,14 +454,14 @@ func (u *RepoUsecase) ProcessGithubAppInstall(
 		return response, errs
 	}
 	response.RedirectURL = fmt.Sprintf(
-		"%s/web/repo?connected=1",
+		"%s/web/git?connected=1",
 		u.cfg.HttpApp.PublicURL,
 	)
 
 	return response, nil
 }
 
-func (u *RepoUsecase) ListGitRepositories(
+func (u *GitUsecase) ListGitRepositories(
 	ctx context.Context,
 ) (response gitucm.ListGitRepositoriesResponse, errs errors.IError) {
 	logger := log.WithContext(ctx)
@@ -493,7 +497,7 @@ func (u *RepoUsecase) ListGitRepositories(
 	return response, nil
 }
 
-func (u *RepoUsecase) UpdateGitRepositoryStatus(
+func (u *GitUsecase) UpdateGitRepositoryStatus(
 	ctx context.Context,
 	request gitucm.UpdateGitRepositoryStatusRequest,
 ) (errs errors.IError) {
@@ -519,7 +523,7 @@ func (u *RepoUsecase) UpdateGitRepositoryStatus(
 	return nil
 }
 
-func (u *RepoUsecase) DisconnectGitRepository(
+func (u *GitUsecase) DisconnectGitRepository(
 	ctx context.Context,
 	request gitucm.DisconnectGitRepositoryRequest,
 ) (errs errors.IError) {
@@ -531,6 +535,65 @@ func (u *RepoUsecase) DisconnectGitRepository(
 	return nil
 }
 
+func (u *GitUsecase) ProcessIncomingWebhook(
+	ctx context.Context,
+	request gitucm.ProcessIncomingWebhookRequest,
+) (response gitucm.ProcessIncomingWebhookResponse, errs errors.IError) {
+	logger := log.WithContext(ctx)
+	provider, err := u.providerRepository.First(ctx, providerrpm.FindByPayload{
+		Category: null.StringFrom(string(constant.ProviderCategoryVCS)),
+		Type:     null.StringFrom(request.Provider),
+	})
+	if err != nil {
+		logger.Errorf("failed to find provider: %s", err.Error())
+		return response, errors.New(fiber.StatusBadRequest, err)
+	}
+
+	gitHostService, err := u.gitHostFactory.ForProvider(
+		provider,
+		nil,
+	)
+	if err != nil {
+		logger.Errorf("failed to find git host service: %s", err.Error())
+		return response, errors.New(fiber.StatusBadRequest, err)
+	}
+
+	if errs = gitHostService.VerifyWebhook(ctx, gitsvm.WebhookRequest{
+		Headers: request.Headers,
+		Body:    request.Content,
+	}); errs != nil {
+		logger.Errorf("failed to verify webhook: %s", errs.Error())
+		return response, errs
+	}
+
+	event, errs := gitHostService.ParseWebhook(ctx, gitsvm.WebhookRequest{
+		Headers: request.Headers,
+		Body:    request.Content,
+	})
+	if errs != nil {
+		logger.Errorf("failed to parse webhook: %s", errs.Error())
+		return response, errs
+	}
+
+	if event == nil || event.Type == constant.GitWebhookEventUnsupported {
+		return response, errors.New(fiber.StatusOK, errors.ErrEventNotHandled)
+	}
+
+	if err = u.pubSubClient.Publish(
+		ctx,
+		constant.PubSubChannelPRReview,
+		reviewucm.ProcessReviewRequest{
+			ProviderID:    provider.ID,
+			PullRequestID: "",
+		},
+	); err != nil {
+		logger.Errorf("failed to publish PR review: %s", err.Error())
+		return response, errors.New(fiber.StatusInternalServerError, err)
+	}
+
+	return response, nil
+}
+
 func NewGitUsecase(
 	cfg config.Config,
 	jwtClient jwt.IJWTClient,
@@ -538,7 +601,7 @@ func NewGitUsecase(
 	providerRepository providerrp.IProviderRepository,
 	gitRepository repositoryrp.IRepository,
 ) gituc.IGitUsecase {
-	return &RepoUsecase{
+	return &GitUsecase{
 		cfg:                cfg,
 		jwtClient:          jwtClient,
 		gitHostFactory:     gitHostFactory,
@@ -547,7 +610,7 @@ func NewGitUsecase(
 	}
 }
 
-func (u *RepoUsecase) loadProvider(
+func (u *GitUsecase) loadProvider(
 	ctx context.Context,
 	providerID int64,
 ) (*providerrpm.Provider, errors.IError) {
@@ -563,7 +626,7 @@ func (u *RepoUsecase) loadProvider(
 	return provider, nil
 }
 
-func (u *RepoUsecase) syncGitRepositories(
+func (u *GitUsecase) syncGitRepositories(
 	ctx context.Context,
 	provider *providerrpm.Provider,
 ) (int, errors.IError) {
