@@ -22,10 +22,10 @@ var mockCtx = context.Background()
 
 func newAIConnectorUsecase(
 	t *testing.T,
-) (*LLMConnectorUsecase, *providerrpmocks.MockIProviderRepository) {
+) (*LLMProviderUsecase, *providerrpmocks.MockIProviderRepository) {
 	t.Helper()
 	providerRepository := providerrpmocks.NewMockIProviderRepository(t)
-	return &LLMConnectorUsecase{providerRepository: providerRepository}, providerRepository
+	return &LLMProviderUsecase{providerRepository: providerRepository}, providerRepository
 }
 
 func assertIError(t *testing.T, got apperrors.IError, want apperrors.IError) {

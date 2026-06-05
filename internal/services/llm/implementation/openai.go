@@ -35,7 +35,7 @@ func NewOpenAIService(baseURL, apiKey, defaultModel string) llm.ILLMService {
 func (s *OpenAIService) Complete(
 	ctx context.Context,
 	req llmsm.CompletionRequest,
-) (*llmsm.CompletionResult, errors.IError) {
+) (result *llmsm.CompletionResult, errs errors.IError) {
 	body := s.buildRequest(req, false)
 
 	var out llmsm.OpenAIChatResponse
@@ -49,8 +49,8 @@ func (s *OpenAIService) Complete(
 			Post("/chat/completions")
 	}
 
-	if ierr := doJSONWithRetry(ctx, call, &out); ierr != nil {
-		return nil, ierr
+	if errs = doJSONWithRetry(ctx, call, &out); errs != nil {
+		return nil, errs
 	}
 
 	if len(out.Choices) == 0 {
@@ -73,19 +73,19 @@ func (s *OpenAIService) StreamComplete(
 	ctx context.Context,
 	req llmsm.CompletionRequest,
 	onChunk llm.StreamHandler,
-) (*llmsm.CompletionResult, errors.IError) {
-	result, ierr := s.Complete(ctx, req)
-	if ierr != nil {
-		return nil, ierr
+) (result *llmsm.CompletionResult, errs errors.IError) {
+	result, errs = s.Complete(ctx, req)
+	if errs != nil {
+		return nil, errs
 	}
 
-	if ierr := emitStream(onChunk, result); ierr != nil {
-		return nil, ierr
+	if errs = emitStream(onChunk, result); errs != nil {
+		return nil, errs
 	}
 	return result, nil
 }
 
-func (s *OpenAIService) ListModels(ctx context.Context) ([]string, errors.IError) {
+func (s *OpenAIService) ListModels(ctx context.Context) (models []string, errs errors.IError) {
 	var out llmsm.OpenAIModelsResponse
 	call := func() (*client.Response, error) {
 		return s.http.R().
@@ -99,7 +99,7 @@ func (s *OpenAIService) ListModels(ctx context.Context) ([]string, errors.IError
 		return nil, ierr
 	}
 
-	models := make([]string, 0, len(out.Data))
+	models = make([]string, 0, len(out.Data))
 	for _, m := range out.Data {
 		if m.ID != "" {
 			models = append(models, m.ID)
@@ -113,7 +113,10 @@ func (s *OpenAIService) ListModels(ctx context.Context) ([]string, errors.IError
 	return models, nil
 }
 
-func (s *OpenAIService) buildRequest(req llmsm.CompletionRequest, stream bool) llmsm.OpenAIChatRequest {
+func (s *OpenAIService) buildRequest(
+	req llmsm.CompletionRequest,
+	stream bool,
+) llmsm.OpenAIChatRequest {
 	messages := make([]llmsm.OpenAIChatMessage, 0, len(req.Messages)+1)
 	if req.System != "" {
 		messages = append(messages, llmsm.OpenAIChatMessage{Role: "system", Content: req.System})

@@ -1,7 +1,18 @@
 package jwt
 
+import (
+	"context"
+
+	jwtpkgm "github.com/miqdadyyy/reviewly/internal/pkg/jwt/models"
+)
+
 type IJWTClient interface {
-	//	SignUserToken(user *authucm.UserClaim, duration ...int64) (*authucm.TokenDetail, error)
-	ParseUserToken(tokenString string) (string, error)
-	ParseRefreshToken(tokenString string) (string, error)
+	SignGithubAppState(
+		ctx context.Context,
+		payload jwtpkgm.SignGithubAppStatePayload,
+	) (token string, err error)
+	VerifyGithubAppState(
+		ctx context.Context,
+		payload jwtpkgm.VerifyGithubAppStatePayload,
+	) (claim jwtpkgm.GithubAppStateClaims, err error)
 }

@@ -17,10 +17,10 @@ func NewLLMFactory() llm.ILLMFactory {
 
 func (f *LLMFactory) ForProvider(
 	provider *providerrpm.Provider,
-) (llm.ILLMService, errors.IError) {
+) (service llm.ILLMService, err error) {
 	meta, err := provider.AIMetadata()
 	if err != nil {
-		return nil, errors.New(fiber.StatusBadRequest, err)
+		return nil, err
 	}
 
 	switch provider.Type {

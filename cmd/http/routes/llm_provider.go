@@ -6,7 +6,7 @@ import (
 	"github.com/miqdadyyy/reviewly/internal/handler/http"
 )
 
-func InitAIConnectorRouter(router fiber.Router, h *http.Handler) {
+func InitLLMRouter(router fiber.Router, h *http.Handler) {
 	router.Post("/", h.HandleCreateConnector)
 	router.Post("/test", h.HandleTestConnector)
 	router.Get("/", h.HandleListConnectors)

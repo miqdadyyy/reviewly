@@ -16,14 +16,6 @@ func RunWorker(ctx context.Context, app *App) error {
 		pubsub.WithGroup(constant.PubSubChannelTest),
 	)
 
-	_ = app.PubSub.Subscribe(
-		ctx,
-		constant.PubSubTopicReviewDiff,
-		app.WorkerHandler.HandleReviewDiff,
-		pubsub.WithGroup(constant.PubSubChannelReviewDiff),
-		pubsub.WithConcurrency(5),
-	)
-
 	if err := app.PubSub.Start(ctx); err != nil {
 		return err
 	}

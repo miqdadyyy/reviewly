@@ -6,6 +6,7 @@ package main
 import (
 	"github.com/google/wire"
 	"github.com/miqdadyyy/reviewly/cmd/cli/runner"
+	gituci "github.com/miqdadyyy/reviewly/internal/usecase/git/implementation"
 
 	clihandler "github.com/miqdadyyy/reviewly/internal/handler/cli"
 	cronhandler "github.com/miqdadyyy/reviewly/internal/handler/cron"
@@ -13,17 +14,18 @@ import (
 	workerhandler "github.com/miqdadyyy/reviewly/internal/handler/worker"
 	httpmiddleware "github.com/miqdadyyy/reviewly/internal/middleware/http"
 	"github.com/miqdadyyy/reviewly/internal/pkg/provider"
-	"github.com/miqdadyyy/reviewly/internal/pkg/repository"
+	pkgrepository "github.com/miqdadyyy/reviewly/internal/pkg/repository"
 	aiprompttemplaterpi "github.com/miqdadyyy/reviewly/internal/repository/aiprompttemplate/implementation"
-	connectedreporpi "github.com/miqdadyyy/reviewly/internal/repository/connectedrepo/implementation"
 	examplerpi "github.com/miqdadyyy/reviewly/internal/repository/example/implementation"
 	providerrpi "github.com/miqdadyyy/reviewly/internal/repository/provider/implementation"
-	llmsi "github.com/miqdadyyy/reviewly/internal/services/llm/implementation"
-	vcssi "github.com/miqdadyyy/reviewly/internal/services/vcs/implementation"
-	aiconnectoruci "github.com/miqdadyyy/reviewly/internal/usecase/aiconnector/implementation"
+	prreviewrpi "github.com/miqdadyyy/reviewly/internal/repository/prreview/implementation"
+	repositoryrpi "github.com/miqdadyyy/reviewly/internal/repository/repository/implementation"
+	settingrpi "github.com/miqdadyyy/reviewly/internal/repository/setting/implementation"
+	gitsvi "github.com/miqdadyyy/reviewly/internal/services/git/implementation"
+	llmsvi "github.com/miqdadyyy/reviewly/internal/services/llm/implementation"
+	reviewsvi "github.com/miqdadyyy/reviewly/internal/services/review/implementation"
 	exampleuci "github.com/miqdadyyy/reviewly/internal/usecase/example/implementation"
-	prfetcheruci "github.com/miqdadyyy/reviewly/internal/usecase/prfetcher/implementation"
-	repouci "github.com/miqdadyyy/reviewly/internal/usecase/repo/implementation"
+	llm_provideruci "github.com/miqdadyyy/reviewly/internal/usecase/llm_provider/implementation"
 	reviewuci "github.com/miqdadyyy/reviewly/internal/usecase/review/implementation"
 )
 
@@ -38,27 +40,29 @@ var (
 		provider.ProvideJWTClient,
 		provider.ProvideFlaggo,
 		provider.ProvideCache,
-		repository.NewBaseRepository,
+		pkgrepository.NewBaseRepository,
 	)
 
 	ServiceSet = wire.NewSet(
-		vcssi.NewVCSFactory,
-		llmsi.NewLLMFactory,
+		gitsvi.NewGitFactory,
+		llmsvi.NewLLMFactory,
+		reviewsvi.NewReviewMethodFactory,
 	)
 
 	RepoSet = wire.NewSet(
 		examplerpi.NewExampleRepository,
 		providerrpi.NewProviderRepository,
-		connectedreporpi.NewConnectedRepoRepository,
+		repositoryrpi.NewRepository,
 		aiprompttemplaterpi.NewPromptTemplateRepository,
+		prreviewrpi.NewPRReviewRepository,
+		settingrpi.NewSettingRepository,
 	)
 
 	UsecaseSet = wire.NewSet(
 		exampleuci.NewExampleUsecase,
-		repouci.NewRepoUsecase,
-		aiconnectoruci.NewAIConnectorUsecase,
+		gituci.NewGitUsecase,
+		llm_provideruci.NewLLMProviderUsecase,
 		reviewuci.NewReviewUsecase,
-		prfetcheruci.NewPRFetcherUsecase,
 	)
 
 	AllSet = wire.NewSet(

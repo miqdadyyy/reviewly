@@ -3,18 +3,18 @@ package implementation
 import (
 	"testing"
 
-	"github.com/miqdadyyy/reviewly/internal/pkg/repository"
+	pkgrepository "github.com/miqdadyyy/reviewly/internal/pkg/repository"
 	"github.com/stretchr/testify/assert"
 )
 
 func TestNewExampleRepository(t *testing.T) {
 	tests := []struct {
 		name           string
-		baseRepository *repository.BaseRepository
+		baseRepository *pkgrepository.BaseRepository
 	}{
 		{
 			name:           "returns concrete repository with base repository",
-			baseRepository: &repository.BaseRepository{},
+			baseRepository: &pkgrepository.BaseRepository{},
 		},
 	}
 

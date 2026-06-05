@@ -6,11 +6,11 @@ import (
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/miqdadyyy/reviewly/internal/pkg/response"
-	llm_connectorucm "github.com/miqdadyyy/reviewly/internal/usecase/llm_connector/models"
+	llm_connectorucm "github.com/miqdadyyy/reviewly/internal/usecase/llm_provider/models"
 )
 
 func (h *Handler) HandleCreateConnector(ctx fiber.Ctx) error {
-	var request llm_connectorucm.CreateConnectorRequest
+	var request llm_connectorucm.CreateLLMProviderRequest
 	if err := ctx.Bind().Body(&request); err != nil {
 		return response.New(fiber.StatusBadRequest, err.Error(), nil).Render(ctx)
 	}
@@ -20,7 +20,7 @@ func (h *Handler) HandleCreateConnector(ctx fiber.Ctx) error {
 			Render(ctx)
 	}
 
-	resp, err := h.llmConnectorUsecase.CreateConnector(ctx.Context(), request)
+	resp, err := h.llmConnectorUsecase.CreateLLMProvider(ctx.Context(), request)
 	if err != nil {
 		return response.New(err.GetHttpCode(), err.GetMessage(), nil).Render(ctx)
 	}
@@ -29,7 +29,7 @@ func (h *Handler) HandleCreateConnector(ctx fiber.Ctx) error {
 }
 
 func (h *Handler) HandleListConnectors(ctx fiber.Ctx) error {
-	resp, err := h.llmConnectorUsecase.GetConnectorList(ctx.Context())
+	resp, err := h.llmConnectorUsecase.GetLLMProviderList(ctx.Context())
 	if err != nil {
 		return response.New(err.GetHttpCode(), err.GetMessage(), nil).Render(ctx)
 	}
@@ -38,7 +38,7 @@ func (h *Handler) HandleListConnectors(ctx fiber.Ctx) error {
 }
 
 func (h *Handler) HandleTestConnector(ctx fiber.Ctx) error {
-	var request llm_connectorucm.TestConnectorRequest
+	var request llm_connectorucm.TestLLMProviderRequest
 	if err := ctx.Bind().Body(&request); err != nil {
 		return response.New(fiber.StatusBadRequest, err.Error(), nil).Render(ctx)
 	}
@@ -48,7 +48,7 @@ func (h *Handler) HandleTestConnector(ctx fiber.Ctx) error {
 			Render(ctx)
 	}
 
-	resp, err := h.llmConnectorUsecase.TestConnector(ctx.Context(), request)
+	resp, err := h.llmConnectorUsecase.TestLLMProvider(ctx.Context(), request)
 	if err != nil {
 		return response.New(err.GetHttpCode(), err.GetMessage(), nil).Render(ctx)
 	}
@@ -62,9 +62,9 @@ func (h *Handler) HandleGetConnector(ctx fiber.Ctx) error {
 		return response.New(fiber.StatusBadRequest, "invalid connector id", nil).Render(ctx)
 	}
 
-	resp, errs := h.llmConnectorUsecase.GetConnectorDetail(
+	resp, errs := h.llmConnectorUsecase.GetLLMProviderDetail(
 		ctx.Context(),
-		llm_connectorucm.GetConnectorDetailRequest{ID: id},
+		llm_connectorucm.GetLLMProviderDetailRequest{ID: id},
 	)
 	if errs != nil {
 		return response.New(errs.GetHttpCode(), errs.GetMessage(), nil).Render(ctx)
@@ -79,7 +79,7 @@ func (h *Handler) HandleUpdateConnector(ctx fiber.Ctx) error {
 		return response.New(fiber.StatusBadRequest, "invalid connector id", nil).Render(ctx)
 	}
 
-	var request llm_connectorucm.UpdateConnectorRequest
+	var request llm_connectorucm.UpdateLLMProviderRequest
 	if err := ctx.Bind().Body(&request); err != nil {
 		return response.New(fiber.StatusBadRequest, err.Error(), nil).Render(ctx)
 	}
@@ -90,7 +90,7 @@ func (h *Handler) HandleUpdateConnector(ctx fiber.Ctx) error {
 	}
 
 	request.ID = id
-	resp, errs := h.llmConnectorUsecase.UpdateConnector(ctx.Context(), request)
+	resp, errs := h.llmConnectorUsecase.UpdateLLMProvider(ctx.Context(), request)
 	if errs != nil {
 		return response.New(errs.GetHttpCode(), errs.GetMessage(), nil).Render(ctx)
 	}
@@ -104,9 +104,9 @@ func (h *Handler) HandleDeleteConnector(ctx fiber.Ctx) error {
 		return response.New(fiber.StatusBadRequest, "invalid connector id", nil).Render(ctx)
 	}
 
-	if errs := h.llmConnectorUsecase.DeleteConnector(
+	if errs := h.llmConnectorUsecase.DeleteLLMProvider(
 		ctx.Context(),
-		llm_connectorucm.DeleteConnectorRequest{ID: id},
+		llm_connectorucm.DeleteLLMProviderRequest{ID: id},
 	); errs != nil {
 		return response.New(errs.GetHttpCode(), errs.GetMessage(), nil).Render(ctx)
 	}

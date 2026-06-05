@@ -1,16 +1,41 @@
-package review
+package implementation
 
-import "github.com/miqdadyyy/reviewly/internal/constant"
+import (
+	"github.com/miqdadyyy/reviewly/internal/constant"
+	"github.com/miqdadyyy/reviewly/internal/pkg/pubsub"
+	settingrp "github.com/miqdadyyy/reviewly/internal/repository/setting"
+	reviewsv "github.com/miqdadyyy/reviewly/internal/services/review"
+)
 
-var ReviewServiceMap map[constant.ReviewMethod]IReviewMethodService
-
-func GetReviewService(method constant.ReviewMethod) IReviewMethodService {
-	return ReviewServiceMap[method]
+type ReviewMethodServiceFactory struct {
+	reviewMethodMap map[constant.ReviewMethod]reviewsv.IReviewMethodService
+	pubSubClient    pubsub.IPubSub
 }
 
-// TODO: Put dependency here
-func NewReviewServiceFactory() {
-	if ReviewServiceMap == nil {
+func (f *ReviewMethodServiceFactory) ForMethod(
+	method constant.ReviewMethod,
+) reviewsv.IReviewMethodService {
+	return f.reviewMethodMap[method]
+}
 
+func NewReviewMethodFactory(
+	pubSubClient pubsub.IPubSub,
+	settingRepository settingrp.ISettingRepository,
+) reviewsv.IReviewMethodServiceFactory {
+	reviewMethodMap := map[constant.ReviewMethod]reviewsv.IReviewMethodService{
+		constant.ReviewMethodDependencyAware: NewDependencyAwareReviewMethodService(
+			settingRepository,
+		),
+		constant.ReviewMethodSemanticChunk: NewSemanticChunkReviewMethodService(
+			settingRepository,
+		),
+		constant.ReviewMethodFileByFile: NewFileByFileReviewMethodService(settingRepository),
+		constant.ReviewMethodDiffOnly:   NewDiffOnlyReviewMethodService(settingRepository),
+		constant.ReviewMethodTwoPass:    NewTwoPassReviewMethodService(settingRepository),
+	}
+
+	return &ReviewMethodServiceFactory{
+		reviewMethodMap: reviewMethodMap,
+		pubSubClient:    pubSubClient,
 	}
 }

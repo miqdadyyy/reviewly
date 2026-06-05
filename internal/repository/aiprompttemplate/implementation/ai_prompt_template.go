@@ -6,17 +6,17 @@ import (
 
 	"gorm.io/gorm"
 
-	"github.com/miqdadyyy/reviewly/internal/pkg/repository"
+	pkgrepository "github.com/miqdadyyy/reviewly/internal/pkg/repository"
 	aiprompttemplaterp "github.com/miqdadyyy/reviewly/internal/repository/aiprompttemplate"
 	aiprompttemplaterpm "github.com/miqdadyyy/reviewly/internal/repository/aiprompttemplate/models"
 )
 
 type PromptTemplateRepository struct {
-	*repository.BaseRepository
+	*pkgrepository.BaseRepository
 }
 
 func NewPromptTemplateRepository(
-	baseRepository *repository.BaseRepository,
+	baseRepository *pkgrepository.BaseRepository,
 ) aiprompttemplaterp.IPromptTemplateRepository {
 	return &PromptTemplateRepository{
 		BaseRepository: baseRepository,
@@ -26,7 +26,7 @@ func NewPromptTemplateRepository(
 func (r *PromptTemplateRepository) First(
 	ctx context.Context,
 	payload aiprompttemplaterpm.FindByPayload,
-	opts ...repository.Options,
+	opts ...pkgrepository.Options,
 ) (item *aiprompttemplaterpm.PromptTemplate, err error) {
 	db := r.GetDatabaseInstance(opts...)
 	db = applyFindByPayload(db, payload)
@@ -44,7 +44,7 @@ func (r *PromptTemplateRepository) First(
 func (r *PromptTemplateRepository) FindByPayload(
 	ctx context.Context,
 	payload aiprompttemplaterpm.FindByPayload,
-	opts ...repository.Options,
+	opts ...pkgrepository.Options,
 ) (items []*aiprompttemplaterpm.PromptTemplate, err error) {
 	db := r.GetDatabaseInstance(opts...)
 	db = applyFindByPayload(db, payload)
@@ -65,7 +65,7 @@ func (r *PromptTemplateRepository) FindByPayload(
 func (r *PromptTemplateRepository) Create(
 	ctx context.Context,
 	data *aiprompttemplaterpm.PromptTemplate,
-	opts ...repository.Options,
+	opts ...pkgrepository.Options,
 ) (err error) {
 	db := r.GetDatabaseInstance(opts...)
 	return db.WithContext(ctx).Create(data).Error
@@ -74,7 +74,7 @@ func (r *PromptTemplateRepository) Create(
 func (r *PromptTemplateRepository) Update(
 	ctx context.Context,
 	data *aiprompttemplaterpm.PromptTemplate,
-	opts ...repository.Options,
+	opts ...pkgrepository.Options,
 ) (err error) {
 	db := r.GetDatabaseInstance(opts...)
 	return db.WithContext(ctx).Save(data).Error
@@ -83,7 +83,7 @@ func (r *PromptTemplateRepository) Update(
 func (r *PromptTemplateRepository) Delete(
 	ctx context.Context,
 	id int64,
-	opts ...repository.Options,
+	opts ...pkgrepository.Options,
 ) (err error) {
 	db := r.GetDatabaseInstance(opts...)
 	return db.WithContext(ctx).Delete(&aiprompttemplaterpm.PromptTemplate{}, id).Error

@@ -16,17 +16,19 @@ import (
 	http2 "github.com/miqdadyyy/reviewly/internal/middleware/http"
 	"github.com/miqdadyyy/reviewly/internal/pkg/provider"
 	"github.com/miqdadyyy/reviewly/internal/pkg/repository"
-	implementation10 "github.com/miqdadyyy/reviewly/internal/repository/aiprompttemplate/implementation"
-	implementation5 "github.com/miqdadyyy/reviewly/internal/repository/connectedrepo/implementation"
+	implementation11 "github.com/miqdadyyy/reviewly/internal/repository/aiprompttemplate/implementation"
 	"github.com/miqdadyyy/reviewly/internal/repository/example/implementation"
-	implementation4 "github.com/miqdadyyy/reviewly/internal/repository/provider/implementation"
-	implementation8 "github.com/miqdadyyy/reviewly/internal/services/llm/implementation"
-	implementation3 "github.com/miqdadyyy/reviewly/internal/services/vcs/implementation"
-	implementation9 "github.com/miqdadyyy/reviewly/internal/usecase/aiconnector/implementation"
+	implementation3 "github.com/miqdadyyy/reviewly/internal/repository/provider/implementation"
+	implementation12 "github.com/miqdadyyy/reviewly/internal/repository/prreview/implementation"
+	implementation5 "github.com/miqdadyyy/reviewly/internal/repository/repository/implementation"
+	implementation13 "github.com/miqdadyyy/reviewly/internal/repository/setting/implementation"
+	implementation4 "github.com/miqdadyyy/reviewly/internal/services/git/implementation"
+	implementation7 "github.com/miqdadyyy/reviewly/internal/services/llm/implementation"
+	implementation10 "github.com/miqdadyyy/reviewly/internal/services/review/implementation"
 	implementation2 "github.com/miqdadyyy/reviewly/internal/usecase/example/implementation"
-	implementation7 "github.com/miqdadyyy/reviewly/internal/usecase/prfetcher/implementation"
-	implementation6 "github.com/miqdadyyy/reviewly/internal/usecase/repo/implementation"
-	implementation11 "github.com/miqdadyyy/reviewly/internal/usecase/review/implementation"
+	implementation6 "github.com/miqdadyyy/reviewly/internal/usecase/git/implementation"
+	implementation8 "github.com/miqdadyyy/reviewly/internal/usecase/llm_provider/implementation"
+	implementation9 "github.com/miqdadyyy/reviewly/internal/usecase/review/implementation"
 )
 
 // Injectors from wire.go:
@@ -42,21 +44,18 @@ func InitApp() *runner.App {
 	baseRepository := repository.NewBaseRepository(db, iEncryptionProvider)
 	iExampleRepository := implementation.NewExampleRepository(baseRepository)
 	iExampleUsecase := implementation2.NewExampleUsecase(iExampleRepository, iPubSub)
-	ivcsFactory := implementation3.NewVCSFactory()
-	iProviderRepository := implementation4.NewProviderRepository(baseRepository)
-	iConnectedRepoRepository := implementation5.NewConnectedRepoRepository(baseRepository)
-	iRepoUsecase := implementation6.NewRepoUsecase(config, ivcsFactory, iProviderRepository, iConnectedRepoRepository)
-	iCache := provider.ProvideCache(config)
-	iprFetcherUsecase := implementation7.NewPRFetcherUsecase(ivcsFactory, iProviderRepository, iConnectedRepoRepository, iCache)
-	illmFactory := implementation8.NewLLMFactory()
-	iaiConnectorUsecase := implementation9.NewAIConnectorUsecase(iProviderRepository, illmFactory)
-	iPromptTemplateRepository := implementation10.NewPromptTemplateRepository(baseRepository)
-	iReviewUsecase := implementation11.NewReviewUsecase(iProviderRepository, iPromptTemplateRepository, illmFactory, iPubSub)
-	handler := http.NewHandler(config, logger, flaggo, validator, iExampleUsecase, iRepoUsecase, iprFetcherUsecase, iaiConnectorUsecase, iReviewUsecase)
-	workerHandler := worker.NewHandler(logger, iExampleUsecase, iReviewUsecase)
-	cronHandler := cron.NewHandler(logger, iExampleUsecase)
-	cliHandler := cli.NewHandler(logger, iExampleUsecase)
 	ijwtClient := provider.ProvideJWTClient(config)
+	iProviderRepository := implementation3.NewProviderRepository(baseRepository)
+	iGitFactory := implementation4.NewGitFactory(iProviderRepository)
+	iRepository := implementation5.NewRepository(baseRepository)
+	iGitUsecase := implementation6.NewGitUsecase(config, ijwtClient, iGitFactory, iProviderRepository, iRepository)
+	illmFactory := implementation7.NewLLMFactory()
+	illmProviderUsecase := implementation8.NewLLMProviderUsecase(iProviderRepository, illmFactory)
+	iReviewUsecase := implementation9.NewReviewUsecase(iPubSub)
+	handler := http.NewHandler(config, logger, flaggo, validator, iExampleUsecase, iGitUsecase, illmProviderUsecase, iReviewUsecase, iGitFactory)
+	workerHandler := worker.NewHandler(logger, iExampleUsecase, iReviewUsecase)
+	cronHandler := cron.NewHandler(logger, iExampleUsecase, iReviewUsecase)
+	cliHandler := cli.NewHandler(logger, iExampleUsecase)
 	httpMiddleware := http2.NewHttpMiddleware(ijwtClient)
 	app := &runner.App{
 		Config:         config,
@@ -76,11 +75,11 @@ func InitApp() *runner.App {
 var (
 	PkgSet = wire.NewSet(provider.ProvideConfig, provider.ProvideValidator, provider.ProvideDatabase, provider.ProvidePubSub, provider.ProvideAppLogger, provider.ProvideEncryptionProvider, provider.ProvideJWTClient, provider.ProvideFlaggo, provider.ProvideCache, repository.NewBaseRepository)
 
-	ServiceSet = wire.NewSet(implementation3.NewVCSFactory, implementation8.NewLLMFactory)
+	ServiceSet = wire.NewSet(implementation4.NewGitFactory, implementation7.NewLLMFactory, implementation10.NewReviewMethodFactory)
 
-	RepoSet = wire.NewSet(implementation.NewExampleRepository, implementation4.NewProviderRepository, implementation5.NewConnectedRepoRepository, implementation10.NewPromptTemplateRepository)
+	RepoSet = wire.NewSet(implementation.NewExampleRepository, implementation3.NewProviderRepository, implementation5.NewRepository, implementation11.NewPromptTemplateRepository, implementation12.NewPRReviewRepository, implementation13.NewSettingRepository)
 
-	UsecaseSet = wire.NewSet(implementation2.NewExampleUsecase, implementation6.NewRepoUsecase, implementation9.NewAIConnectorUsecase, implementation11.NewReviewUsecase, implementation7.NewPRFetcherUsecase)
+	UsecaseSet = wire.NewSet(implementation2.NewExampleUsecase, implementation6.NewGitUsecase, implementation8.NewLLMProviderUsecase, implementation9.NewReviewUsecase)
 
 	AllSet = wire.NewSet(
 		PkgSet,

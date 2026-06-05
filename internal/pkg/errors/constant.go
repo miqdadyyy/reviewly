@@ -18,7 +18,14 @@ var (
 	ErrLLMEmptyResponse       = errors.New("llm returned an empty response")
 	ErrLLMNoModelsAvailable   = errors.New("no models returned by provider")
 	ErrReviewParseFailed      = errors.New("failed to parse llm review response")
-	ErrConnectedRepoNotFound  = errors.New("connected repo not found")
-	ErrInvalidRepoStatus      = errors.New("invalid repo status")
+	ErrRepositoryNotFound     = errors.New("connected git not found")
+	ErrInvalidRepoStatus      = errors.New("invalid git status")
 	ErrPullRequestNotFound    = errors.New("pull request not found")
+
+	ErrUnsupportedProviderOperation = errors.New("provider operation is not supported")
+
+	ErrAIConnectorNotConfigured = errors.New("connected git has no ai connector configured")
+	ErrPRReviewNotFound         = errors.New("pr review not found")
+	ErrRetryTokenInvalid        = errors.New("retry token is invalid or already used")
+	ErrUnsupportedWebhookEvent  = errors.New("webhook event type is not supported")
 )

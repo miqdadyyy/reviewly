@@ -7,7 +7,7 @@ package provider
 import (
 	"context"
 
-	"github.com/miqdadyyy/reviewly/internal/pkg/repository"
+	pkgrepository "github.com/miqdadyyy/reviewly/internal/pkg/repository"
 	"github.com/miqdadyyy/reviewly/internal/repository/provider/models"
 	mock "github.com/stretchr/testify/mock"
 )
@@ -40,7 +40,7 @@ func (_m *MockIProviderRepository) EXPECT() *MockIProviderRepository_Expecter {
 }
 
 // CountByPayload provides a mock function for the type MockIProviderRepository
-func (_mock *MockIProviderRepository) CountByPayload(ctx context.Context, payload models.FindByPayload, opts ...repository.Options) (int64, error) {
+func (_mock *MockIProviderRepository) CountByPayload(ctx context.Context, payload models.FindByPayload, opts ...pkgrepository.Options) (int64, error) {
 	var tmpRet mock.Arguments
 	if len(opts) > 0 {
 		tmpRet = _mock.Called(ctx, payload, opts)
@@ -55,15 +55,15 @@ func (_mock *MockIProviderRepository) CountByPayload(ctx context.Context, payloa
 
 	var r0 int64
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, models.FindByPayload, ...repository.Options) (int64, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, models.FindByPayload, ...pkgrepository.Options) (int64, error)); ok {
 		return returnFunc(ctx, payload, opts...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, models.FindByPayload, ...repository.Options) int64); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, models.FindByPayload, ...pkgrepository.Options) int64); ok {
 		r0 = returnFunc(ctx, payload, opts...)
 	} else {
 		r0 = ret.Get(0).(int64)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, models.FindByPayload, ...repository.Options) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, models.FindByPayload, ...pkgrepository.Options) error); ok {
 		r1 = returnFunc(ctx, payload, opts...)
 	} else {
 		r1 = ret.Error(1)
@@ -79,13 +79,13 @@ type MockIProviderRepository_CountByPayload_Call struct {
 // CountByPayload is a helper method to define mock.On call
 //   - ctx context.Context
 //   - payload models.FindByPayload
-//   - opts ...repository.Options
+//   - opts ...pkgrepository.Options
 func (_e *MockIProviderRepository_Expecter) CountByPayload(ctx interface{}, payload interface{}, opts ...interface{}) *MockIProviderRepository_CountByPayload_Call {
 	return &MockIProviderRepository_CountByPayload_Call{Call: _e.mock.On("CountByPayload",
 		append([]interface{}{ctx, payload}, opts...)...)}
 }
 
-func (_c *MockIProviderRepository_CountByPayload_Call) Run(run func(ctx context.Context, payload models.FindByPayload, opts ...repository.Options)) *MockIProviderRepository_CountByPayload_Call {
+func (_c *MockIProviderRepository_CountByPayload_Call) Run(run func(ctx context.Context, payload models.FindByPayload, opts ...pkgrepository.Options)) *MockIProviderRepository_CountByPayload_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -95,10 +95,10 @@ func (_c *MockIProviderRepository_CountByPayload_Call) Run(run func(ctx context.
 		if args[1] != nil {
 			arg1 = args[1].(models.FindByPayload)
 		}
-		var arg2 []repository.Options
-		var variadicArgs []repository.Options
+		var arg2 []pkgrepository.Options
+		var variadicArgs []pkgrepository.Options
 		if len(args) > 2 {
-			variadicArgs = args[2].([]repository.Options)
+			variadicArgs = args[2].([]pkgrepository.Options)
 		}
 		arg2 = variadicArgs
 		run(
@@ -115,13 +115,13 @@ func (_c *MockIProviderRepository_CountByPayload_Call) Return(count int64, err e
 	return _c
 }
 
-func (_c *MockIProviderRepository_CountByPayload_Call) RunAndReturn(run func(ctx context.Context, payload models.FindByPayload, opts ...repository.Options) (int64, error)) *MockIProviderRepository_CountByPayload_Call {
+func (_c *MockIProviderRepository_CountByPayload_Call) RunAndReturn(run func(ctx context.Context, payload models.FindByPayload, opts ...pkgrepository.Options) (int64, error)) *MockIProviderRepository_CountByPayload_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // Create provides a mock function for the type MockIProviderRepository
-func (_mock *MockIProviderRepository) Create(ctx context.Context, data *models.Provider, opts ...repository.Options) error {
+func (_mock *MockIProviderRepository) Create(ctx context.Context, data *models.Provider, opts ...pkgrepository.Options) error {
 	var tmpRet mock.Arguments
 	if len(opts) > 0 {
 		tmpRet = _mock.Called(ctx, data, opts)
@@ -135,7 +135,7 @@ func (_mock *MockIProviderRepository) Create(ctx context.Context, data *models.P
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *models.Provider, ...repository.Options) error); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *models.Provider, ...pkgrepository.Options) error); ok {
 		r0 = returnFunc(ctx, data, opts...)
 	} else {
 		r0 = ret.Error(0)
@@ -151,13 +151,13 @@ type MockIProviderRepository_Create_Call struct {
 // Create is a helper method to define mock.On call
 //   - ctx context.Context
 //   - data *models.Provider
-//   - opts ...repository.Options
+//   - opts ...pkgrepository.Options
 func (_e *MockIProviderRepository_Expecter) Create(ctx interface{}, data interface{}, opts ...interface{}) *MockIProviderRepository_Create_Call {
 	return &MockIProviderRepository_Create_Call{Call: _e.mock.On("Create",
 		append([]interface{}{ctx, data}, opts...)...)}
 }
 
-func (_c *MockIProviderRepository_Create_Call) Run(run func(ctx context.Context, data *models.Provider, opts ...repository.Options)) *MockIProviderRepository_Create_Call {
+func (_c *MockIProviderRepository_Create_Call) Run(run func(ctx context.Context, data *models.Provider, opts ...pkgrepository.Options)) *MockIProviderRepository_Create_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -167,10 +167,10 @@ func (_c *MockIProviderRepository_Create_Call) Run(run func(ctx context.Context,
 		if args[1] != nil {
 			arg1 = args[1].(*models.Provider)
 		}
-		var arg2 []repository.Options
-		var variadicArgs []repository.Options
+		var arg2 []pkgrepository.Options
+		var variadicArgs []pkgrepository.Options
 		if len(args) > 2 {
-			variadicArgs = args[2].([]repository.Options)
+			variadicArgs = args[2].([]pkgrepository.Options)
 		}
 		arg2 = variadicArgs
 		run(
@@ -187,13 +187,13 @@ func (_c *MockIProviderRepository_Create_Call) Return(err error) *MockIProviderR
 	return _c
 }
 
-func (_c *MockIProviderRepository_Create_Call) RunAndReturn(run func(ctx context.Context, data *models.Provider, opts ...repository.Options) error) *MockIProviderRepository_Create_Call {
+func (_c *MockIProviderRepository_Create_Call) RunAndReturn(run func(ctx context.Context, data *models.Provider, opts ...pkgrepository.Options) error) *MockIProviderRepository_Create_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // Delete provides a mock function for the type MockIProviderRepository
-func (_mock *MockIProviderRepository) Delete(ctx context.Context, id int64, opts ...repository.Options) error {
+func (_mock *MockIProviderRepository) Delete(ctx context.Context, id int64, opts ...pkgrepository.Options) error {
 	var tmpRet mock.Arguments
 	if len(opts) > 0 {
 		tmpRet = _mock.Called(ctx, id, opts)
@@ -207,7 +207,7 @@ func (_mock *MockIProviderRepository) Delete(ctx context.Context, id int64, opts
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, int64, ...repository.Options) error); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int64, ...pkgrepository.Options) error); ok {
 		r0 = returnFunc(ctx, id, opts...)
 	} else {
 		r0 = ret.Error(0)
@@ -223,13 +223,13 @@ type MockIProviderRepository_Delete_Call struct {
 // Delete is a helper method to define mock.On call
 //   - ctx context.Context
 //   - id int64
-//   - opts ...repository.Options
+//   - opts ...pkgrepository.Options
 func (_e *MockIProviderRepository_Expecter) Delete(ctx interface{}, id interface{}, opts ...interface{}) *MockIProviderRepository_Delete_Call {
 	return &MockIProviderRepository_Delete_Call{Call: _e.mock.On("Delete",
 		append([]interface{}{ctx, id}, opts...)...)}
 }
 
-func (_c *MockIProviderRepository_Delete_Call) Run(run func(ctx context.Context, id int64, opts ...repository.Options)) *MockIProviderRepository_Delete_Call {
+func (_c *MockIProviderRepository_Delete_Call) Run(run func(ctx context.Context, id int64, opts ...pkgrepository.Options)) *MockIProviderRepository_Delete_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -239,10 +239,10 @@ func (_c *MockIProviderRepository_Delete_Call) Run(run func(ctx context.Context,
 		if args[1] != nil {
 			arg1 = args[1].(int64)
 		}
-		var arg2 []repository.Options
-		var variadicArgs []repository.Options
+		var arg2 []pkgrepository.Options
+		var variadicArgs []pkgrepository.Options
 		if len(args) > 2 {
-			variadicArgs = args[2].([]repository.Options)
+			variadicArgs = args[2].([]pkgrepository.Options)
 		}
 		arg2 = variadicArgs
 		run(
@@ -259,13 +259,13 @@ func (_c *MockIProviderRepository_Delete_Call) Return(err error) *MockIProviderR
 	return _c
 }
 
-func (_c *MockIProviderRepository_Delete_Call) RunAndReturn(run func(ctx context.Context, id int64, opts ...repository.Options) error) *MockIProviderRepository_Delete_Call {
+func (_c *MockIProviderRepository_Delete_Call) RunAndReturn(run func(ctx context.Context, id int64, opts ...pkgrepository.Options) error) *MockIProviderRepository_Delete_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // FindByPayload provides a mock function for the type MockIProviderRepository
-func (_mock *MockIProviderRepository) FindByPayload(ctx context.Context, payload models.FindByPayload, opts ...repository.Options) ([]*models.Provider, error) {
+func (_mock *MockIProviderRepository) FindByPayload(ctx context.Context, payload models.FindByPayload, opts ...pkgrepository.Options) ([]*models.Provider, error) {
 	var tmpRet mock.Arguments
 	if len(opts) > 0 {
 		tmpRet = _mock.Called(ctx, payload, opts)
@@ -280,17 +280,17 @@ func (_mock *MockIProviderRepository) FindByPayload(ctx context.Context, payload
 
 	var r0 []*models.Provider
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, models.FindByPayload, ...repository.Options) ([]*models.Provider, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, models.FindByPayload, ...pkgrepository.Options) ([]*models.Provider, error)); ok {
 		return returnFunc(ctx, payload, opts...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, models.FindByPayload, ...repository.Options) []*models.Provider); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, models.FindByPayload, ...pkgrepository.Options) []*models.Provider); ok {
 		r0 = returnFunc(ctx, payload, opts...)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]*models.Provider)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, models.FindByPayload, ...repository.Options) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, models.FindByPayload, ...pkgrepository.Options) error); ok {
 		r1 = returnFunc(ctx, payload, opts...)
 	} else {
 		r1 = ret.Error(1)
@@ -306,13 +306,13 @@ type MockIProviderRepository_FindByPayload_Call struct {
 // FindByPayload is a helper method to define mock.On call
 //   - ctx context.Context
 //   - payload models.FindByPayload
-//   - opts ...repository.Options
+//   - opts ...pkgrepository.Options
 func (_e *MockIProviderRepository_Expecter) FindByPayload(ctx interface{}, payload interface{}, opts ...interface{}) *MockIProviderRepository_FindByPayload_Call {
 	return &MockIProviderRepository_FindByPayload_Call{Call: _e.mock.On("FindByPayload",
 		append([]interface{}{ctx, payload}, opts...)...)}
 }
 
-func (_c *MockIProviderRepository_FindByPayload_Call) Run(run func(ctx context.Context, payload models.FindByPayload, opts ...repository.Options)) *MockIProviderRepository_FindByPayload_Call {
+func (_c *MockIProviderRepository_FindByPayload_Call) Run(run func(ctx context.Context, payload models.FindByPayload, opts ...pkgrepository.Options)) *MockIProviderRepository_FindByPayload_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -322,10 +322,10 @@ func (_c *MockIProviderRepository_FindByPayload_Call) Run(run func(ctx context.C
 		if args[1] != nil {
 			arg1 = args[1].(models.FindByPayload)
 		}
-		var arg2 []repository.Options
-		var variadicArgs []repository.Options
+		var arg2 []pkgrepository.Options
+		var variadicArgs []pkgrepository.Options
 		if len(args) > 2 {
-			variadicArgs = args[2].([]repository.Options)
+			variadicArgs = args[2].([]pkgrepository.Options)
 		}
 		arg2 = variadicArgs
 		run(
@@ -342,13 +342,13 @@ func (_c *MockIProviderRepository_FindByPayload_Call) Return(items []*models.Pro
 	return _c
 }
 
-func (_c *MockIProviderRepository_FindByPayload_Call) RunAndReturn(run func(ctx context.Context, payload models.FindByPayload, opts ...repository.Options) ([]*models.Provider, error)) *MockIProviderRepository_FindByPayload_Call {
+func (_c *MockIProviderRepository_FindByPayload_Call) RunAndReturn(run func(ctx context.Context, payload models.FindByPayload, opts ...pkgrepository.Options) ([]*models.Provider, error)) *MockIProviderRepository_FindByPayload_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // First provides a mock function for the type MockIProviderRepository
-func (_mock *MockIProviderRepository) First(ctx context.Context, payload models.FindByPayload, opts ...repository.Options) (*models.Provider, error) {
+func (_mock *MockIProviderRepository) First(ctx context.Context, payload models.FindByPayload, opts ...pkgrepository.Options) (*models.Provider, error) {
 	var tmpRet mock.Arguments
 	if len(opts) > 0 {
 		tmpRet = _mock.Called(ctx, payload, opts)
@@ -363,17 +363,17 @@ func (_mock *MockIProviderRepository) First(ctx context.Context, payload models.
 
 	var r0 *models.Provider
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, models.FindByPayload, ...repository.Options) (*models.Provider, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, models.FindByPayload, ...pkgrepository.Options) (*models.Provider, error)); ok {
 		return returnFunc(ctx, payload, opts...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, models.FindByPayload, ...repository.Options) *models.Provider); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, models.FindByPayload, ...pkgrepository.Options) *models.Provider); ok {
 		r0 = returnFunc(ctx, payload, opts...)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*models.Provider)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, models.FindByPayload, ...repository.Options) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, models.FindByPayload, ...pkgrepository.Options) error); ok {
 		r1 = returnFunc(ctx, payload, opts...)
 	} else {
 		r1 = ret.Error(1)
@@ -389,13 +389,13 @@ type MockIProviderRepository_First_Call struct {
 // First is a helper method to define mock.On call
 //   - ctx context.Context
 //   - payload models.FindByPayload
-//   - opts ...repository.Options
+//   - opts ...pkgrepository.Options
 func (_e *MockIProviderRepository_Expecter) First(ctx interface{}, payload interface{}, opts ...interface{}) *MockIProviderRepository_First_Call {
 	return &MockIProviderRepository_First_Call{Call: _e.mock.On("First",
 		append([]interface{}{ctx, payload}, opts...)...)}
 }
 
-func (_c *MockIProviderRepository_First_Call) Run(run func(ctx context.Context, payload models.FindByPayload, opts ...repository.Options)) *MockIProviderRepository_First_Call {
+func (_c *MockIProviderRepository_First_Call) Run(run func(ctx context.Context, payload models.FindByPayload, opts ...pkgrepository.Options)) *MockIProviderRepository_First_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -405,10 +405,10 @@ func (_c *MockIProviderRepository_First_Call) Run(run func(ctx context.Context, 
 		if args[1] != nil {
 			arg1 = args[1].(models.FindByPayload)
 		}
-		var arg2 []repository.Options
-		var variadicArgs []repository.Options
+		var arg2 []pkgrepository.Options
+		var variadicArgs []pkgrepository.Options
 		if len(args) > 2 {
-			variadicArgs = args[2].([]repository.Options)
+			variadicArgs = args[2].([]pkgrepository.Options)
 		}
 		arg2 = variadicArgs
 		run(
@@ -425,13 +425,13 @@ func (_c *MockIProviderRepository_First_Call) Return(item *models.Provider, err 
 	return _c
 }
 
-func (_c *MockIProviderRepository_First_Call) RunAndReturn(run func(ctx context.Context, payload models.FindByPayload, opts ...repository.Options) (*models.Provider, error)) *MockIProviderRepository_First_Call {
+func (_c *MockIProviderRepository_First_Call) RunAndReturn(run func(ctx context.Context, payload models.FindByPayload, opts ...pkgrepository.Options) (*models.Provider, error)) *MockIProviderRepository_First_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // Update provides a mock function for the type MockIProviderRepository
-func (_mock *MockIProviderRepository) Update(ctx context.Context, data *models.Provider, opts ...repository.Options) error {
+func (_mock *MockIProviderRepository) Update(ctx context.Context, data *models.Provider, opts ...pkgrepository.Options) error {
 	var tmpRet mock.Arguments
 	if len(opts) > 0 {
 		tmpRet = _mock.Called(ctx, data, opts)
@@ -445,7 +445,7 @@ func (_mock *MockIProviderRepository) Update(ctx context.Context, data *models.P
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *models.Provider, ...repository.Options) error); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *models.Provider, ...pkgrepository.Options) error); ok {
 		r0 = returnFunc(ctx, data, opts...)
 	} else {
 		r0 = ret.Error(0)
@@ -461,13 +461,13 @@ type MockIProviderRepository_Update_Call struct {
 // Update is a helper method to define mock.On call
 //   - ctx context.Context
 //   - data *models.Provider
-//   - opts ...repository.Options
+//   - opts ...pkgrepository.Options
 func (_e *MockIProviderRepository_Expecter) Update(ctx interface{}, data interface{}, opts ...interface{}) *MockIProviderRepository_Update_Call {
 	return &MockIProviderRepository_Update_Call{Call: _e.mock.On("Update",
 		append([]interface{}{ctx, data}, opts...)...)}
 }
 
-func (_c *MockIProviderRepository_Update_Call) Run(run func(ctx context.Context, data *models.Provider, opts ...repository.Options)) *MockIProviderRepository_Update_Call {
+func (_c *MockIProviderRepository_Update_Call) Run(run func(ctx context.Context, data *models.Provider, opts ...pkgrepository.Options)) *MockIProviderRepository_Update_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -477,10 +477,10 @@ func (_c *MockIProviderRepository_Update_Call) Run(run func(ctx context.Context,
 		if args[1] != nil {
 			arg1 = args[1].(*models.Provider)
 		}
-		var arg2 []repository.Options
-		var variadicArgs []repository.Options
+		var arg2 []pkgrepository.Options
+		var variadicArgs []pkgrepository.Options
 		if len(args) > 2 {
-			variadicArgs = args[2].([]repository.Options)
+			variadicArgs = args[2].([]pkgrepository.Options)
 		}
 		arg2 = variadicArgs
 		run(
@@ -497,13 +497,13 @@ func (_c *MockIProviderRepository_Update_Call) Return(err error) *MockIProviderR
 	return _c
 }
 
-func (_c *MockIProviderRepository_Update_Call) RunAndReturn(run func(ctx context.Context, data *models.Provider, opts ...repository.Options) error) *MockIProviderRepository_Update_Call {
+func (_c *MockIProviderRepository_Update_Call) RunAndReturn(run func(ctx context.Context, data *models.Provider, opts ...pkgrepository.Options) error) *MockIProviderRepository_Update_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // UpdateOAuthTokens provides a mock function for the type MockIProviderRepository
-func (_mock *MockIProviderRepository) UpdateOAuthTokens(ctx context.Context, id int64, tokens models.OAuthTokens, opts ...repository.Options) error {
+func (_mock *MockIProviderRepository) UpdateOAuthTokens(ctx context.Context, id int64, tokens models.OAuthTokens, opts ...pkgrepository.Options) error {
 	var tmpRet mock.Arguments
 	if len(opts) > 0 {
 		tmpRet = _mock.Called(ctx, id, tokens, opts)
@@ -517,7 +517,7 @@ func (_mock *MockIProviderRepository) UpdateOAuthTokens(ctx context.Context, id 
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, int64, models.OAuthTokens, ...repository.Options) error); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int64, models.OAuthTokens, ...pkgrepository.Options) error); ok {
 		r0 = returnFunc(ctx, id, tokens, opts...)
 	} else {
 		r0 = ret.Error(0)
@@ -534,13 +534,13 @@ type MockIProviderRepository_UpdateOAuthTokens_Call struct {
 //   - ctx context.Context
 //   - id int64
 //   - tokens models.OAuthTokens
-//   - opts ...repository.Options
+//   - opts ...pkgrepository.Options
 func (_e *MockIProviderRepository_Expecter) UpdateOAuthTokens(ctx interface{}, id interface{}, tokens interface{}, opts ...interface{}) *MockIProviderRepository_UpdateOAuthTokens_Call {
 	return &MockIProviderRepository_UpdateOAuthTokens_Call{Call: _e.mock.On("UpdateOAuthTokens",
 		append([]interface{}{ctx, id, tokens}, opts...)...)}
 }
 
-func (_c *MockIProviderRepository_UpdateOAuthTokens_Call) Run(run func(ctx context.Context, id int64, tokens models.OAuthTokens, opts ...repository.Options)) *MockIProviderRepository_UpdateOAuthTokens_Call {
+func (_c *MockIProviderRepository_UpdateOAuthTokens_Call) Run(run func(ctx context.Context, id int64, tokens models.OAuthTokens, opts ...pkgrepository.Options)) *MockIProviderRepository_UpdateOAuthTokens_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -554,10 +554,10 @@ func (_c *MockIProviderRepository_UpdateOAuthTokens_Call) Run(run func(ctx conte
 		if args[2] != nil {
 			arg2 = args[2].(models.OAuthTokens)
 		}
-		var arg3 []repository.Options
-		var variadicArgs []repository.Options
+		var arg3 []pkgrepository.Options
+		var variadicArgs []pkgrepository.Options
 		if len(args) > 3 {
-			variadicArgs = args[3].([]repository.Options)
+			variadicArgs = args[3].([]pkgrepository.Options)
 		}
 		arg3 = variadicArgs
 		run(
@@ -575,7 +575,7 @@ func (_c *MockIProviderRepository_UpdateOAuthTokens_Call) Return(err error) *Moc
 	return _c
 }
 
-func (_c *MockIProviderRepository_UpdateOAuthTokens_Call) RunAndReturn(run func(ctx context.Context, id int64, tokens models.OAuthTokens, opts ...repository.Options) error) *MockIProviderRepository_UpdateOAuthTokens_Call {
+func (_c *MockIProviderRepository_UpdateOAuthTokens_Call) RunAndReturn(run func(ctx context.Context, id int64, tokens models.OAuthTokens, opts ...pkgrepository.Options) error) *MockIProviderRepository_UpdateOAuthTokens_Call {
 	_c.Call.Return(run)
 	return _c
 }

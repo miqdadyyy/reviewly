@@ -11,14 +11,17 @@ import (
 
 	"github.com/miqdadyyy/reviewly/internal/pkg/config"
 	aiprompttemplaterpm "github.com/miqdadyyy/reviewly/internal/repository/aiprompttemplate/models"
-	connectedreporpm "github.com/miqdadyyy/reviewly/internal/repository/connectedrepo/models"
 	providerrpm "github.com/miqdadyyy/reviewly/internal/repository/provider/models"
+	prreviewrpm "github.com/miqdadyyy/reviewly/internal/repository/prreview/models"
+	repositoryrpm "github.com/miqdadyyy/reviewly/internal/repository/repository/models"
 )
 
 func autoMigrate(db *gorm.DB) {
 	if err := db.AutoMigrate(
 		&providerrpm.Provider{},
-		&connectedreporpm.ConnectedRepo{},
+		&repositoryrpm.Repository{},
+		&prreviewrpm.PRReview{},
+		&prreviewrpm.PRReviewComment{},
 		&aiprompttemplaterpm.PromptTemplate{},
 	); err != nil {
 		panic(fmt.Sprintf("failed to auto migrate database: %v", err))

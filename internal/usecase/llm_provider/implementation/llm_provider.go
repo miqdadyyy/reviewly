@@ -13,19 +13,19 @@ import (
 	providerrp "github.com/miqdadyyy/reviewly/internal/repository/provider"
 	providerrpm "github.com/miqdadyyy/reviewly/internal/repository/provider/models"
 	llm "github.com/miqdadyyy/reviewly/internal/services/llm"
-	llm_connectoruc "github.com/miqdadyyy/reviewly/internal/usecase/llm_provider"
-	llm_connectorucm "github.com/miqdadyyy/reviewly/internal/usecase/llm_provider/models"
+	llm_provideruc "github.com/miqdadyyy/reviewly/internal/usecase/llm_provider"
+	llm_providerucm "github.com/miqdadyyy/reviewly/internal/usecase/llm_provider/models"
 )
 
-type LLMConnectorUsecase struct {
+type LLMProviderUsecase struct {
 	providerRepository providerrp.IProviderRepository
 	llmFactory         llm.ILLMFactory
 }
 
-func (u *LLMConnectorUsecase) CreateLLMProvider(
+func (u *LLMProviderUsecase) CreateLLMProvider(
 	ctx context.Context,
-	request llm_connectorucm.CreateLLMProviderRequest,
-) (response llm_connectorucm.CreateLLMProviderResponse, errs errors.IError) {
+	request llm_providerucm.CreateLLMProviderRequest,
+) (response llm_providerucm.CreateLLMProviderResponse, errs errors.IError) {
 	logger := log.WithContext(ctx)
 
 	provider := &providerrpm.Provider{
@@ -42,16 +42,16 @@ func (u *LLMConnectorUsecase) CreateLLMProvider(
 	}
 
 	if err := provider.SetMetadata(meta); err != nil {
-		logger.Errorf("failed to set ai connector metadata: %s", err.Error())
+		logger.Errorf("failed to set llm provider metadata: %s", err.Error())
 		return response, errors.New(fiber.StatusInternalServerError, err)
 	}
 
 	if err := u.providerRepository.Create(ctx, provider); err != nil {
-		logger.Errorf("failed to create ai connector: %s", err.Error())
+		logger.Errorf("failed to create llm provider: %s", err.Error())
 		return response, errors.New(fiber.StatusInternalServerError, err)
 	}
 
-	response = llm_connectorucm.CreateLLMProviderResponse{
+	response = llm_providerucm.CreateLLMProviderResponse{
 		ID:           provider.ID,
 		ProviderType: string(provider.Type),
 		Name:         provider.Name,
@@ -61,72 +61,72 @@ func (u *LLMConnectorUsecase) CreateLLMProvider(
 	return response, nil
 }
 
-func (u *LLMConnectorUsecase) GetLLMProviderList(
+func (u *LLMProviderUsecase) GetLLMProviderList(
 	ctx context.Context,
-) (response llm_connectorucm.GetLLMProviderListResponse, errs errors.IError) {
+) (response llm_providerucm.GetLLMProviderListResponse, errs errors.IError) {
 	logger := log.WithContext(ctx)
 	items, err := u.providerRepository.FindByPayload(ctx, providerrpm.FindByPayload{
 		Category: null.StringFrom(string(constant.ProviderCategoryAI)),
 	})
 	if err != nil {
-		logger.Errorf("failed to list ai connectors: %s", err.Error())
+		logger.Errorf("failed to list llm providers: %s", err.Error())
 		return response, errors.New(fiber.StatusInternalServerError, err)
 	}
 
-	response.Items = make([]llm_connectorucm.LLMProviderListItem, 0, len(items))
+	response.Items = make([]llm_providerucm.LLMProviderListItem, 0, len(items))
 	for _, item := range items {
-		connectorItem, err := toConnectorResponse(item)
+		providerItem, err := toLLMProviderItem(item)
 		if err != nil {
-			logger.Errorf("failed to map ai connector %d: %s", item.ID, errs.Error())
+			logger.Errorf("failed to map llm provider %d: %s", item.ID, errs.Error())
 			return response, errors.New(fiber.StatusInternalServerError, err)
 		}
-		response.Items = append(response.Items, connectorItem)
+		response.Items = append(response.Items, providerItem)
 	}
 	response.Total = int64(len(items))
 	return response, nil
 }
 
-func (u *LLMConnectorUsecase) GetLLMProviderDetail(
+func (u *LLMProviderUsecase) GetLLMProviderDetail(
 	ctx context.Context,
-	request llm_connectorucm.GetLLMProviderDetailRequest,
-) (response llm_connectorucm.GetLLMProviderDetailResponse, errs errors.IError) {
+	request llm_providerucm.GetLLMProviderDetailRequest,
+) (response llm_providerucm.GetLLMProviderDetailResponse, errs errors.IError) {
 	logger := log.WithContext(ctx)
 	provider, err := u.providerRepository.First(ctx, providerrpm.FindByPayload{
 		ID:       null.IntFrom(request.ID),
 		Category: null.StringFrom(string(constant.ProviderCategoryAI)),
 	})
 	if err != nil {
-		logger.Errorf("ai connector %d not found: %s", request.ID, err.Error())
+		logger.Errorf("llm provider %d not found: %s", request.ID, err.Error())
 		return response, errors.New(fiber.StatusNotFound, errors.ErrConnectorNotFound)
 	}
 
-	connectorItem, err := toConnectorResponse(provider)
+	llmProviderItem, err := toLLMProviderItem(provider)
 	if err != nil {
-		logger.Errorf("failed to map ai connector %d: %s", request.ID, err.Error())
+		logger.Errorf("failed to map llm provider %d: %s", request.ID, err.Error())
 		return response, errors.New(fiber.StatusInternalServerError, err)
 	}
 
-	response.Provider = connectorItem
+	response.Provider = llmProviderItem
 	return response, nil
 }
 
-func (u *LLMConnectorUsecase) UpdateLLMProvider(
+func (u *LLMProviderUsecase) UpdateLLMProvider(
 	ctx context.Context,
-	request llm_connectorucm.UpdateLLMProviderRequest,
-) (response llm_connectorucm.UpdateLLMProviderResponse, errs errors.IError) {
+	request llm_providerucm.UpdateLLMProviderRequest,
+) (response llm_providerucm.UpdateLLMProviderResponse, errs errors.IError) {
 	logger := log.WithContext(ctx)
 	provider, err := u.providerRepository.First(ctx, providerrpm.FindByPayload{
 		ID:       null.IntFrom(request.ID),
 		Category: null.StringFrom(string(constant.ProviderCategoryAI)),
 	})
 	if err != nil {
-		logger.Errorf("ai connector %d not found: %s", request.ID, err.Error())
+		logger.Errorf("llm provider %d not found: %s", request.ID, err.Error())
 		return response, errors.New(fiber.StatusNotFound, errors.ErrConnectorNotFound)
 	}
 
 	meta, err := provider.AIMetadata()
 	if err != nil {
-		logger.Errorf("failed to read ai connector %d metadata: %s", request.ID, err.Error())
+		logger.Errorf("failed to read llm provider %d metadata: %s", request.ID, err.Error())
 		return response, errors.New(fiber.StatusInternalServerError, err)
 	}
 
@@ -144,41 +144,41 @@ func (u *LLMConnectorUsecase) UpdateLLMProvider(
 	}
 
 	if err := provider.SetMetadata(*meta); err != nil {
-		logger.Errorf("failed to set ai connector %d metadata: %s", request.ID, err.Error())
+		logger.Errorf("failed to set llm provider %d metadata: %s", request.ID, err.Error())
 		return response, errors.New(fiber.StatusInternalServerError, err)
 	}
 
 	if err := u.providerRepository.Update(ctx, provider); err != nil {
-		logger.Errorf("failed to update ai connector %d: %s", request.ID, err.Error())
+		logger.Errorf("failed to update llm provider %d: %s", request.ID, err.Error())
 		return response, errors.New(fiber.StatusInternalServerError, err)
 	}
 
-	connectorItem, err := toConnectorResponse(provider)
+	llmProviderItem, err := toLLMProviderItem(provider)
 	if err != nil {
-		logger.Errorf("failed to map ai connector %d: %s", request.ID, err.Error())
+		logger.Errorf("failed to map llm provider %d: %s", request.ID, err.Error())
 		return response, errors.New(fiber.StatusInternalServerError, errors.ErrConnectorNotFound)
 	}
 
-	response.Provider = connectorItem
+	response.Provider = llmProviderItem
 	return response, nil
 }
 
-func (u *LLMConnectorUsecase) DeleteLLMProvider(
+func (u *LLMProviderUsecase) DeleteLLMProvider(
 	ctx context.Context,
-	request llm_connectorucm.DeleteLLMProviderRequest,
+	request llm_providerucm.DeleteLLMProviderRequest,
 ) (err errors.IError) {
 	logger := log.WithContext(ctx)
 	if err := u.providerRepository.Delete(ctx, request.ID); err != nil {
-		logger.Errorf("failed to delete ai connector %d: %s", request.ID, err.Error())
+		logger.Errorf("failed to delete llm provider %d: %s", request.ID, err.Error())
 		return errors.New(fiber.StatusInternalServerError, err)
 	}
 	return nil
 }
 
-func (u *LLMConnectorUsecase) TestLLMProvider(
+func (u *LLMProviderUsecase) TestLLMProvider(
 	ctx context.Context,
-	request llm_connectorucm.TestLLMProviderRequest,
-) (response llm_connectorucm.TestLLMProviderResponse, errs errors.IError) {
+	request llm_providerucm.TestLLMProviderRequest,
+) (response llm_providerucm.TestLLMProviderResponse, errs errors.IError) {
 	logger := log.WithContext(ctx)
 
 	provider := &providerrpm.Provider{
@@ -194,7 +194,7 @@ func (u *LLMConnectorUsecase) TestLLMProvider(
 	}
 
 	if err := provider.SetMetadata(meta); err != nil {
-		logger.Errorf("failed to set test ai connector metadata: %s", err.Error())
+		logger.Errorf("failed to set test llm provider metadata: %s", err.Error())
 		return response, errors.New(fiber.StatusInternalServerError, err)
 	}
 
@@ -207,7 +207,7 @@ func (u *LLMConnectorUsecase) TestLLMProvider(
 	models, errs := service.ListModels(ctx)
 	if errs != nil {
 		logger.Errorf(
-			"failed to list models for %s connector: %s",
+			"failed to list models for %s provider: %s",
 			request.ProviderType,
 			errs.Error(),
 		)
@@ -218,26 +218,26 @@ func (u *LLMConnectorUsecase) TestLLMProvider(
 	return response, nil
 }
 
-func NewAIConnectorUsecase(
+func NewLLMProviderUsecase(
 	providerRepo providerrp.IProviderRepository,
 	llmFactory llm.ILLMFactory,
-) llm_connectoruc.ILLMProviderUsecase {
-	return &LLMConnectorUsecase{
+) llm_provideruc.ILLMProviderUsecase {
+	return &LLMProviderUsecase{
 		providerRepository: providerRepo,
 		llmFactory:         llmFactory,
 	}
 }
 
-func toConnectorResponse(
+func toLLMProviderItem(
 	provider *providerrpm.Provider,
-) (connector llm_connectorucm.LLMProviderListItem, err error) {
+) (llmProvider llm_providerucm.LLMProviderListItem, err error) {
 	meta, err := provider.AIMetadata()
 	if err != nil {
-		return connector, errors.New(fiber.StatusInternalServerError, err)
+		return llmProvider, errors.New(fiber.StatusInternalServerError, err)
 	}
 
-	connector = mask.Apply[llm_connectorucm.LLMProviderListItem](
-		llm_connectorucm.LLMProviderListItem{
+	llmProvider = mask.Apply[llm_providerucm.LLMProviderListItem](
+		llm_providerucm.LLMProviderListItem{
 			ID:           provider.ID,
 			ProviderType: string(provider.Type),
 			Name:         provider.Name,
@@ -248,5 +248,5 @@ func toConnectorResponse(
 			UpdatedAt:    provider.UpdatedAt,
 		},
 	)
-	return connector, nil
+	return llmProvider, nil
 }

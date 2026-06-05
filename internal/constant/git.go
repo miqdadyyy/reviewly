@@ -2,56 +2,65 @@ package constant
 
 import "time"
 
-type PullRequestState string
-type FileChangeType string
-type WebhookEventType string
-type CheckStatus string
-type CheckConclusion string
+type GitPullRequestState string
+type GitFileChangeType string
+type GitWebhookEventType string
+type GitCheckStatus string
+type GitCheckConclusion string
 
 const (
-	VCSRequestTimeout    = 30 * time.Second
-	VCSOAuthExpirySkew   = 30 * time.Second
-	VCSListReposPageSize = 100
-	VCSListReposPageCap  = 10
+	GitOAuthStateTTL = 10 * time.Minute
 
-	VCSGitHubAPIBaseURL    = "https://api.github.com"
-	VCSGitHubAcceptHeader  = "application/vnd.github+json"
-	VCSGitHubAPIVersion    = "2022-11-28"
-	VCSGitHubJWTExpiry     = 9 * time.Minute
-	VCSGitHubSignaturePfix = "sha256="
+	GitStatusInactive = 0
+	GitStatusActive   = 200
 
-	VCSGitLabDefaultBaseURL = "https://gitlab.com"
-	VCSGitLabAPIPrefix      = "/api/v4"
+	GitStatePurposeOAuth                = "oauth"
+	GithubStatePurposeGithubAppManifest = "github_app_manifest"
+	GithubStatePurposeGithubAppInstall  = "github_app_install"
 
-	VCSBitbucketAPIBaseURL = "https://api.bitbucket.org/2.0"
+	GitRequestTimeout    = 30 * time.Second
+	GitOAuthExpirySkew   = 30 * time.Second
+	GitListReposPageSize = 100
+	GitListReposPageCap  = 10
 
-	PullRequestStateOpen   PullRequestState = "open"
-	PullRequestStateClosed PullRequestState = "closed"
-	PullRequestStateMerged PullRequestState = "merged"
+	GitHubAPIBaseURL      = "https://api.github.com"
+	GitHubAcceptHeader    = "application/vnd.github+json"
+	GitHubAPIVersion      = "2022-11-28"
+	GitHubJWTExpiry       = 9 * time.Minute
+	GitHubSignaturePrefix = "sha256="
 
-	FileChangeAdded    FileChangeType = "added"
-	FileChangeModified FileChangeType = "modified"
-	FileChangeRemoved  FileChangeType = "removed"
-	FileChangeRenamed  FileChangeType = "renamed"
+	GitLabDefaultBaseURL = "https://gitlab.com"
+	GitLabAPIPrefix      = "/api/v4"
 
-	// WebhookEventPullRequestOpened maps to:
+	BitbucketAPIBaseURL = "https://api.bitbucket.org/2.0"
+
+	GitPullRequestStateOpen   GitPullRequestState = "open"
+	GitPullRequestStateClosed GitPullRequestState = "closed"
+	GitPullRequestStateMerged GitPullRequestState = "merged"
+
+	GitFileChangeAdded    GitFileChangeType = "added"
+	GitFileChangeModified GitFileChangeType = "modified"
+	GitFileChangeRemoved  GitFileChangeType = "removed"
+	GitFileChangeRenamed  GitFileChangeType = "renamed"
+
+	// GitWebhookEventPullRequestOpened maps to:
 	//   GitHub    pull_request (opened, reopened)
 	//   GitLab    merge_request (open)
 	//   Bitbucket pullrequest:created
-	WebhookEventPullRequestOpened WebhookEventType = "pull_request_opened"
-	// WebhookEventPullRequestUpdated maps to:
+	GitWebhookEventPullRequestOpened GitWebhookEventType = "pull_request_opened"
+	// GitWebhookEventPullRequestUpdated maps to:
 	//   GitHub    pull_request (synchronize)
 	//   GitLab    merge_request (update)
 	//   Bitbucket pullrequest:updated
-	WebhookEventPullRequestUpdated WebhookEventType = "pull_request_updated"
-	// WebhookEventUnsupported is returned for events the service does not handle.
-	WebhookEventUnsupported WebhookEventType = "unsupported"
+	GitWebhookEventPullRequestUpdated GitWebhookEventType = "pull_request_updated"
+	// GitWebhookEventUnsupported is returned for events the service does not handle.
+	GitWebhookEventUnsupported GitWebhookEventType = "unsupported"
 
-	CheckStatusQueued     CheckStatus = "queued"
-	CheckStatusInProgress CheckStatus = "in_progress"
-	CheckStatusCompleted  CheckStatus = "completed"
+	GitCheckStatusQueued     GitCheckStatus = "queued"
+	GitCheckStatusInProgress GitCheckStatus = "in_progress"
+	GitCheckStatusCompleted  GitCheckStatus = "completed"
 
-	CheckConclusionSuccess   CheckConclusion = "success"
-	CheckConclusionFailure   CheckConclusion = "failure"
-	CheckConclusionCancelled CheckConclusion = "cancelled"
+	GitCheckConclusionSuccess   GitCheckConclusion = "success"
+	GitCheckConclusionFailure   GitCheckConclusion = "failure"
+	GitCheckConclusionCancelled GitCheckConclusion = "cancelled"
 )

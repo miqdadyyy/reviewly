@@ -11,12 +11,12 @@ import (
 	"github.com/miqdadyyy/reviewly/internal/constant"
 	"github.com/miqdadyyy/reviewly/internal/pkg/config"
 	apperrors "github.com/miqdadyyy/reviewly/internal/pkg/errors"
-	connectedreporpmocks "github.com/miqdadyyy/reviewly/internal/repository/connectedrepo/mocks"
-	connectedreporpm "github.com/miqdadyyy/reviewly/internal/repository/connectedrepo/models"
 	providerrpmocks "github.com/miqdadyyy/reviewly/internal/repository/provider/mocks"
 	providerrpm "github.com/miqdadyyy/reviewly/internal/repository/provider/models"
-	vcssmocks "github.com/miqdadyyy/reviewly/internal/services/vcs/mocks"
-	vcssm "github.com/miqdadyyy/reviewly/internal/services/vcs/models"
+	repositoryrpmocks "github.com/miqdadyyy/reviewly/internal/repository/repository/mocks"
+	repositoryrpm "github.com/miqdadyyy/reviewly/internal/repository/repository/models"
+	gitsmocks "github.com/miqdadyyy/reviewly/internal/services/git/mocks"
+	gitsm "github.com/miqdadyyy/reviewly/internal/services/git/models"
 	repoucm "github.com/miqdadyyy/reviewly/internal/usecase/git/models"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
@@ -34,22 +34,22 @@ var mockCtx = context.Background()
 
 func newRepoUsecase(
 	t *testing.T,
-) (*RepoUsecase, *vcssmocks.MockIVCSFactory, *providerrpmocks.MockIProviderRepository, *connectedreporpmocks.MockIConnectedRepoRepository) {
+) (*RepoUsecase, *gitsmocks.MockIGitFactory, *providerrpmocks.MockIProviderRepository, *repositoryrpmocks.MockIRepository) {
 	t.Helper()
 
-	vcsFactory := vcssmocks.NewMockIVCSFactory(t)
+	gitFactory := gitsmocks.NewMockIGitFactory(t)
 	providerRepository := providerrpmocks.NewMockIProviderRepository(t)
-	connectedRepoRepository := connectedreporpmocks.NewMockIConnectedRepoRepository(t)
+	repositoryRepository := repositoryrpmocks.NewMockIRepository(t)
 
 	return &RepoUsecase{
 		cfg: config.Config{
 			JWT:   config.JWTConfig{SecretKey: mockSecretKey},
 			OAuth: config.OAuthConfig{DashboardURL: mockDashboard},
 		},
-		vcsFactory:         vcsFactory,
+		gitFactory:         gitFactory,
 		providerRepository: providerRepository,
-		connectedRepo:      connectedRepoRepository,
-	}, vcsFactory, providerRepository, connectedRepoRepository
+		repository:         repositoryRepository,
+	}, gitFactory, providerRepository, repositoryRepository
 }
 
 func assertIError(t *testing.T, got apperrors.IError, want apperrors.IError) {
@@ -178,13 +178,13 @@ func TestRepoUsecase_RegisterProvider(t *testing.T) {
 func TestRepoUsecase_Connect(t *testing.T) {
 	tests := []struct {
 		name         string
-		mock         func(*vcssmocks.MockIVCSFactory, *providerrpmocks.MockIProviderRepository)
+		mock         func(*gitsmocks.MockIGitFactory, *providerrpmocks.MockIProviderRepository)
 		wantResponse func(*testing.T, *repoucm.ConnectGitProviderResponse)
 		wantErr      apperrors.IError
 	}{
 		{
 			name: "failed to load git provider",
-			mock: func(_ *vcssmocks.MockIVCSFactory, providerRepository *providerrpmocks.MockIProviderRepository) {
+			mock: func(_ *gitsmocks.MockIGitFactory, providerRepository *providerrpmocks.MockIProviderRepository) {
 				providerRepository.On("First", mockCtx, providerrpm.FindByPayload{ID: null.IntFrom(mockProviderID)}).
 					Return(nil, stderrors.New("not found"))
 			},
@@ -192,11 +192,11 @@ func TestRepoUsecase_Connect(t *testing.T) {
 		},
 		{
 			name: "failed to create vcs service",
-			mock: func(vcsFactory *vcssmocks.MockIVCSFactory, providerRepository *providerrpmocks.MockIProviderRepository) {
+			mock: func(gitFactory *gitsmocks.MockIGitFactory, providerRepository *providerrpmocks.MockIProviderRepository) {
 				provider := providerWithMetadata(t, mockProviderID, constant.ProviderTypeGitHub)
 				providerRepository.On("First", mockCtx, providerrpm.FindByPayload{ID: null.IntFrom(mockProviderID)}).
 					Return(provider, nil)
-				vcsFactory.On("ForProvider", provider, mock.Anything).
+				gitFactory.On("ForProvider", provider, mock.Anything).
 					Return(nil, apperrors.New(fiber.StatusInternalServerError, apperrors.ErrProviderMetadataIsEmpty))
 			},
 			wantErr: apperrors.New(
@@ -206,13 +206,13 @@ func TestRepoUsecase_Connect(t *testing.T) {
 		},
 		{
 			name: "failed to build authorize url",
-			mock: func(vcsFactory *vcssmocks.MockIVCSFactory, providerRepository *providerrpmocks.MockIProviderRepository) {
+			mock: func(gitFactory *gitsmocks.MockIGitFactory, providerRepository *providerrpmocks.MockIProviderRepository) {
 				provider := providerWithMetadata(t, mockProviderID, constant.ProviderTypeGitHub)
-				vcsService := vcssmocks.NewMockIVCSService(t)
+				gitService := gitsmocks.NewMockIGitService(t)
 				providerRepository.On("First", mockCtx, providerrpm.FindByPayload{ID: null.IntFrom(mockProviderID)}).
 					Return(provider, nil)
-				vcsFactory.On("ForProvider", provider, mock.Anything).Return(vcsService, nil)
-				vcsService.On("AuthorizeURL", mock.AnythingOfType("string")).
+				gitFactory.On("ForProvider", provider, mock.Anything).Return(gitService, nil)
+				gitService.On("AuthorizeURL", mock.AnythingOfType("string")).
 					Return("", apperrors.New(fiber.StatusInternalServerError, stderrors.New("authorize failed")))
 			},
 			wantErr: apperrors.New(
@@ -222,13 +222,13 @@ func TestRepoUsecase_Connect(t *testing.T) {
 		},
 		{
 			name: "success returns authorize url and signed state",
-			mock: func(vcsFactory *vcssmocks.MockIVCSFactory, providerRepository *providerrpmocks.MockIProviderRepository) {
+			mock: func(gitFactory *gitsmocks.MockIGitFactory, providerRepository *providerrpmocks.MockIProviderRepository) {
 				provider := providerWithMetadata(t, mockProviderID, constant.ProviderTypeGitHub)
-				vcsService := vcssmocks.NewMockIVCSService(t)
+				gitService := gitsmocks.NewMockIGitService(t)
 				providerRepository.On("First", mockCtx, providerrpm.FindByPayload{ID: null.IntFrom(mockProviderID)}).
 					Return(provider, nil)
-				vcsFactory.On("ForProvider", provider, mock.Anything).Return(vcsService, nil)
-				vcsService.On("AuthorizeURL", mock.AnythingOfType("string")).
+				gitFactory.On("ForProvider", provider, mock.Anything).Return(gitService, nil)
+				gitService.On("AuthorizeURL", mock.AnythingOfType("string")).
 					Return("https://github.com/login/oauth/authorize", nil)
 			},
 			wantResponse: func(t *testing.T, resp *repoucm.ConnectGitProviderResponse) {
@@ -242,8 +242,8 @@ func TestRepoUsecase_Connect(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			u, vcsFactory, providerRepository, _ := newRepoUsecase(t)
-			tt.mock(vcsFactory, providerRepository)
+			u, gitFactory, providerRepository, _ := newRepoUsecase(t)
+			tt.mock(gitFactory, providerRepository)
 
 			resp, errs := u.Connect(mockCtx, mockProviderID)
 
@@ -264,7 +264,7 @@ func TestRepoUsecase_HandleCallback(t *testing.T) {
 		RefreshToken: "refresh-token",
 		TokenType:    "bearer",
 	}
-	repos := []*vcssm.Repository{
+	repos := []*gitsm.Repository{
 		{
 			ExternalID:    "git-1",
 			Name:          "reviewly",
@@ -289,7 +289,7 @@ func TestRepoUsecase_HandleCallback(t *testing.T) {
 	tests := []struct {
 		name         string
 		makeRequest  func(*RepoUsecase) repoucm.CallbackRequest
-		mock         func(*vcssmocks.MockIVCSFactory, *providerrpmocks.MockIProviderRepository, *connectedreporpmocks.MockIConnectedRepoRepository)
+		mock         func(*gitsmocks.MockIGitFactory, *providerrpmocks.MockIProviderRepository, *repositoryrpmocks.MockIRepository)
 		wantResponse *repoucm.CallbackResponse
 		wantErr      apperrors.IError
 	}{
@@ -298,7 +298,7 @@ func TestRepoUsecase_HandleCallback(t *testing.T) {
 			makeRequest: func(*RepoUsecase) repoucm.CallbackRequest {
 				return repoucm.CallbackRequest{Error: null.StringFrom("access_denied")}
 			},
-			mock: func(*vcssmocks.MockIVCSFactory, *providerrpmocks.MockIProviderRepository, *connectedreporpmocks.MockIConnectedRepoRepository) {
+			mock: func(*gitsmocks.MockIGitFactory, *providerrpmocks.MockIProviderRepository, *repositoryrpmocks.MockIRepository) {
 			},
 			wantErr: apperrors.New(fiber.StatusBadRequest, apperrors.ErrOAuthProviderFailed),
 		},
@@ -307,7 +307,7 @@ func TestRepoUsecase_HandleCallback(t *testing.T) {
 			makeRequest: func(*RepoUsecase) repoucm.CallbackRequest {
 				return repoucm.CallbackRequest{Code: "code", State: "not-a-jwt"}
 			},
-			mock: func(*vcssmocks.MockIVCSFactory, *providerrpmocks.MockIProviderRepository, *connectedreporpmocks.MockIConnectedRepoRepository) {
+			mock: func(*gitsmocks.MockIGitFactory, *providerrpmocks.MockIProviderRepository, *repositoryrpmocks.MockIRepository) {
 			},
 			wantErr: apperrors.New(fiber.StatusBadRequest, apperrors.ErrInvalidOAuthState),
 		},
@@ -318,7 +318,7 @@ func TestRepoUsecase_HandleCallback(t *testing.T) {
 				require.Nil(t, errs)
 				return repoucm.CallbackRequest{Code: "code", State: state}
 			},
-			mock: func(_ *vcssmocks.MockIVCSFactory, providerRepository *providerrpmocks.MockIProviderRepository, _ *connectedreporpmocks.MockIConnectedRepoRepository) {
+			mock: func(_ *gitsmocks.MockIGitFactory, providerRepository *providerrpmocks.MockIProviderRepository, _ *repositoryrpmocks.MockIRepository) {
 				providerRepository.On("First", mockCtx, providerrpm.FindByPayload{ID: null.IntFrom(mockProviderID)}).
 					Return(nil, stderrors.New("missing"))
 			},
@@ -331,11 +331,11 @@ func TestRepoUsecase_HandleCallback(t *testing.T) {
 				require.Nil(t, errs)
 				return repoucm.CallbackRequest{Code: "code", State: state}
 			},
-			mock: func(vcsFactory *vcssmocks.MockIVCSFactory, providerRepository *providerrpmocks.MockIProviderRepository, _ *connectedreporpmocks.MockIConnectedRepoRepository) {
+			mock: func(gitFactory *gitsmocks.MockIGitFactory, providerRepository *providerrpmocks.MockIProviderRepository, _ *repositoryrpmocks.MockIRepository) {
 				provider := providerWithMetadata(t, mockProviderID, constant.ProviderTypeGitHub)
 				providerRepository.On("First", mockCtx, providerrpm.FindByPayload{ID: null.IntFrom(mockProviderID)}).
 					Return(provider, nil)
-				vcsFactory.On("ForProvider", provider, mock.Anything).
+				gitFactory.On("ForProvider", provider, mock.Anything).
 					Return(nil, apperrors.New(fiber.StatusInternalServerError, apperrors.ErrProviderMetadataIsEmpty))
 			},
 			wantErr: apperrors.New(
@@ -350,13 +350,13 @@ func TestRepoUsecase_HandleCallback(t *testing.T) {
 				require.Nil(t, errs)
 				return repoucm.CallbackRequest{Code: "bad-code", State: state}
 			},
-			mock: func(vcsFactory *vcssmocks.MockIVCSFactory, providerRepository *providerrpmocks.MockIProviderRepository, _ *connectedreporpmocks.MockIConnectedRepoRepository) {
+			mock: func(gitFactory *gitsmocks.MockIGitFactory, providerRepository *providerrpmocks.MockIProviderRepository, _ *repositoryrpmocks.MockIRepository) {
 				provider := providerWithMetadata(t, mockProviderID, constant.ProviderTypeGitHub)
-				vcsService := vcssmocks.NewMockIVCSService(t)
+				gitService := gitsmocks.NewMockIGitService(t)
 				providerRepository.On("First", mockCtx, providerrpm.FindByPayload{ID: null.IntFrom(mockProviderID)}).
 					Return(provider, nil)
-				vcsFactory.On("ForProvider", provider, mock.Anything).Return(vcsService, nil)
-				vcsService.On("ExchangeCode", mockCtx, "bad-code").
+				gitFactory.On("ForProvider", provider, mock.Anything).Return(gitService, nil)
+				gitService.On("ExchangeCode", mockCtx, "bad-code").
 					Return(providerrpm.OAuthTokens{}, apperrors.New(fiber.StatusBadRequest, stderrors.New("bad code")))
 			},
 			wantErr: apperrors.New(fiber.StatusBadRequest, stderrors.New("bad code")),
@@ -368,13 +368,13 @@ func TestRepoUsecase_HandleCallback(t *testing.T) {
 				require.Nil(t, errs)
 				return repoucm.CallbackRequest{Code: "code", State: state}
 			},
-			mock: func(vcsFactory *vcssmocks.MockIVCSFactory, providerRepository *providerrpmocks.MockIProviderRepository, _ *connectedreporpmocks.MockIConnectedRepoRepository) {
+			mock: func(gitFactory *gitsmocks.MockIGitFactory, providerRepository *providerrpmocks.MockIProviderRepository, _ *repositoryrpmocks.MockIRepository) {
 				provider := providerWithMetadata(t, mockProviderID, constant.ProviderTypeGitHub)
-				vcsService := vcssmocks.NewMockIVCSService(t)
+				gitService := gitsmocks.NewMockIGitService(t)
 				providerRepository.On("First", mockCtx, providerrpm.FindByPayload{ID: null.IntFrom(mockProviderID)}).
 					Return(provider, nil)
-				vcsFactory.On("ForProvider", provider, mock.Anything).Return(vcsService, nil)
-				vcsService.On("ExchangeCode", mockCtx, "code").Return(tokens, nil)
+				gitFactory.On("ForProvider", provider, mock.Anything).Return(gitService, nil)
+				gitService.On("ExchangeCode", mockCtx, "code").Return(tokens, nil)
 				providerRepository.On("UpdateOAuthTokens", mockCtx, mockProviderID, tokens).
 					Return(stderrors.New("update failed"))
 			},
@@ -387,14 +387,14 @@ func TestRepoUsecase_HandleCallback(t *testing.T) {
 				require.Nil(t, errs)
 				return repoucm.CallbackRequest{Code: "code", State: state}
 			},
-			mock: func(vcsFactory *vcssmocks.MockIVCSFactory, providerRepository *providerrpmocks.MockIProviderRepository, _ *connectedreporpmocks.MockIConnectedRepoRepository) {
+			mock: func(gitFactory *gitsmocks.MockIGitFactory, providerRepository *providerrpmocks.MockIProviderRepository, _ *repositoryrpmocks.MockIRepository) {
 				provider := providerWithMetadata(t, mockProviderID, constant.ProviderTypeGitHub)
-				vcsService := vcssmocks.NewMockIVCSService(t)
+				gitService := gitsmocks.NewMockIGitService(t)
 				providerRepository.On("First", mockCtx, providerrpm.FindByPayload{ID: null.IntFrom(mockProviderID)}).
 					Return(provider, nil).
 					Once()
-				vcsFactory.On("ForProvider", provider, mock.Anything).Return(vcsService, nil)
-				vcsService.On("ExchangeCode", mockCtx, "code").Return(tokens, nil)
+				gitFactory.On("ForProvider", provider, mock.Anything).Return(gitService, nil)
+				gitService.On("ExchangeCode", mockCtx, "code").Return(tokens, nil)
 				providerRepository.On("UpdateOAuthTokens", mockCtx, mockProviderID, tokens).
 					Return(nil)
 				providerRepository.On("First", mockCtx, providerrpm.FindByPayload{ID: null.IntFrom(mockProviderID)}).
@@ -410,22 +410,22 @@ func TestRepoUsecase_HandleCallback(t *testing.T) {
 				require.Nil(t, errs)
 				return repoucm.CallbackRequest{Code: "code", State: state}
 			},
-			mock: func(vcsFactory *vcssmocks.MockIVCSFactory, providerRepository *providerrpmocks.MockIProviderRepository, _ *connectedreporpmocks.MockIConnectedRepoRepository) {
+			mock: func(gitFactory *gitsmocks.MockIGitFactory, providerRepository *providerrpmocks.MockIProviderRepository, _ *repositoryrpmocks.MockIRepository) {
 				provider := providerWithMetadata(t, mockProviderID, constant.ProviderTypeGitHub)
 				refreshed := providerWithMetadata(t, mockProviderID, constant.ProviderTypeGitHub)
 				refreshed.Name = "refreshed github"
-				vcsService := vcssmocks.NewMockIVCSService(t)
+				gitService := gitsmocks.NewMockIGitService(t)
 				providerRepository.On("First", mockCtx, providerrpm.FindByPayload{ID: null.IntFrom(mockProviderID)}).
 					Return(provider, nil).
 					Once()
-				vcsFactory.On("ForProvider", provider, mock.Anything).Return(vcsService, nil)
-				vcsService.On("ExchangeCode", mockCtx, "code").Return(tokens, nil)
+				gitFactory.On("ForProvider", provider, mock.Anything).Return(gitService, nil)
+				gitService.On("ExchangeCode", mockCtx, "code").Return(tokens, nil)
 				providerRepository.On("UpdateOAuthTokens", mockCtx, mockProviderID, tokens).
 					Return(nil)
 				providerRepository.On("First", mockCtx, providerrpm.FindByPayload{ID: null.IntFrom(mockProviderID)}).
 					Return(refreshed, nil).
 					Once()
-				vcsFactory.On("ForProvider", refreshed, mock.Anything).
+				gitFactory.On("ForProvider", refreshed, mock.Anything).
 					Return(nil, apperrors.New(fiber.StatusInternalServerError, stderrors.New("factory failed")))
 			},
 			wantErr: apperrors.New(
@@ -440,23 +440,23 @@ func TestRepoUsecase_HandleCallback(t *testing.T) {
 				require.Nil(t, errs)
 				return repoucm.CallbackRequest{Code: "code", State: state}
 			},
-			mock: func(vcsFactory *vcssmocks.MockIVCSFactory, providerRepository *providerrpmocks.MockIProviderRepository, _ *connectedreporpmocks.MockIConnectedRepoRepository) {
+			mock: func(gitFactory *gitsmocks.MockIGitFactory, providerRepository *providerrpmocks.MockIProviderRepository, _ *repositoryrpmocks.MockIRepository) {
 				provider := providerWithMetadata(t, mockProviderID, constant.ProviderTypeGitHub)
 				refreshed := providerWithMetadata(t, mockProviderID, constant.ProviderTypeGitHub)
 				refreshed.Name = "refreshed github"
-				callbackService := vcssmocks.NewMockIVCSService(t)
-				syncService := vcssmocks.NewMockIVCSService(t)
+				callbackService := gitsmocks.NewMockIGitService(t)
+				syncService := gitsmocks.NewMockIGitService(t)
 				providerRepository.On("First", mockCtx, providerrpm.FindByPayload{ID: null.IntFrom(mockProviderID)}).
 					Return(provider, nil).
 					Once()
-				vcsFactory.On("ForProvider", provider, mock.Anything).Return(callbackService, nil)
+				gitFactory.On("ForProvider", provider, mock.Anything).Return(callbackService, nil)
 				callbackService.On("ExchangeCode", mockCtx, "code").Return(tokens, nil)
 				providerRepository.On("UpdateOAuthTokens", mockCtx, mockProviderID, tokens).
 					Return(nil)
 				providerRepository.On("First", mockCtx, providerrpm.FindByPayload{ID: null.IntFrom(mockProviderID)}).
 					Return(refreshed, nil).
 					Once()
-				vcsFactory.On("ForProvider", refreshed, mock.Anything).Return(syncService, nil)
+				gitFactory.On("ForProvider", refreshed, mock.Anything).Return(syncService, nil)
 				syncService.On("ListRepos", mockCtx).
 					Return(nil, apperrors.New(fiber.StatusInternalServerError, stderrors.New("list failed")))
 			},
@@ -469,25 +469,25 @@ func TestRepoUsecase_HandleCallback(t *testing.T) {
 				require.Nil(t, errs)
 				return repoucm.CallbackRequest{Code: "code", State: state}
 			},
-			mock: func(vcsFactory *vcssmocks.MockIVCSFactory, providerRepository *providerrpmocks.MockIProviderRepository, connectedRepoRepository *connectedreporpmocks.MockIConnectedRepoRepository) {
+			mock: func(gitFactory *gitsmocks.MockIGitFactory, providerRepository *providerrpmocks.MockIProviderRepository, repositoryRepository *repositoryrpmocks.MockIRepository) {
 				provider := providerWithMetadata(t, mockProviderID, constant.ProviderTypeGitHub)
 				refreshed := providerWithMetadata(t, mockProviderID, constant.ProviderTypeGitHub)
 				refreshed.Name = "refreshed github"
-				callbackService := vcssmocks.NewMockIVCSService(t)
-				syncService := vcssmocks.NewMockIVCSService(t)
+				callbackService := gitsmocks.NewMockIGitService(t)
+				syncService := gitsmocks.NewMockIGitService(t)
 				providerRepository.On("First", mockCtx, providerrpm.FindByPayload{ID: null.IntFrom(mockProviderID)}).
 					Return(provider, nil).
 					Once()
-				vcsFactory.On("ForProvider", provider, mock.Anything).Return(callbackService, nil)
+				gitFactory.On("ForProvider", provider, mock.Anything).Return(callbackService, nil)
 				callbackService.On("ExchangeCode", mockCtx, "code").Return(tokens, nil)
 				providerRepository.On("UpdateOAuthTokens", mockCtx, mockProviderID, tokens).
 					Return(nil)
 				providerRepository.On("First", mockCtx, providerrpm.FindByPayload{ID: null.IntFrom(mockProviderID)}).
 					Return(refreshed, nil).
 					Once()
-				vcsFactory.On("ForProvider", refreshed, mock.Anything).Return(syncService, nil)
+				gitFactory.On("ForProvider", refreshed, mock.Anything).Return(syncService, nil)
 				syncService.On("ListRepos", mockCtx).Return(repos, nil)
-				connectedRepoRepository.On("BulkUpsert", mockCtx, mock.AnythingOfType("[]*models.ConnectedRepo")).
+				repositoryRepository.On("BulkUpsert", mockCtx, mock.AnythingOfType("[]*models.Repository")).
 					Return(stderrors.New("upsert failed"))
 			},
 			wantErr: apperrors.New(fiber.StatusInternalServerError, stderrors.New("upsert failed")),
@@ -499,38 +499,38 @@ func TestRepoUsecase_HandleCallback(t *testing.T) {
 				require.Nil(t, errs)
 				return repoucm.CallbackRequest{Code: "code", State: state}
 			},
-			mock: func(vcsFactory *vcssmocks.MockIVCSFactory, providerRepository *providerrpmocks.MockIProviderRepository, connectedRepoRepository *connectedreporpmocks.MockIConnectedRepoRepository) {
+			mock: func(gitFactory *gitsmocks.MockIGitFactory, providerRepository *providerrpmocks.MockIProviderRepository, repositoryRepository *repositoryrpmocks.MockIRepository) {
 				provider := providerWithMetadata(t, mockProviderID, constant.ProviderTypeGitHub)
 				refreshed := providerWithMetadata(t, mockProviderID, constant.ProviderTypeGitHub)
 				refreshed.Name = "refreshed github"
-				callbackService := vcssmocks.NewMockIVCSService(t)
-				syncService := vcssmocks.NewMockIVCSService(t)
+				callbackService := gitsmocks.NewMockIGitService(t)
+				syncService := gitsmocks.NewMockIGitService(t)
 				providerRepository.On("First", mockCtx, providerrpm.FindByPayload{ID: null.IntFrom(mockProviderID)}).
 					Return(provider, nil).
 					Once()
-				vcsFactory.On("ForProvider", provider, mock.Anything).Return(callbackService, nil)
+				gitFactory.On("ForProvider", provider, mock.Anything).Return(callbackService, nil)
 				callbackService.On("ExchangeCode", mockCtx, "code").Return(tokens, nil)
 				providerRepository.On("UpdateOAuthTokens", mockCtx, mockProviderID, tokens).
 					Return(nil)
 				providerRepository.On("First", mockCtx, providerrpm.FindByPayload{ID: null.IntFrom(mockProviderID)}).
 					Return(refreshed, nil).
 					Once()
-				vcsFactory.On("ForProvider", refreshed, mock.Anything).
+				gitFactory.On("ForProvider", refreshed, mock.Anything).
 					Run(func(args mock.Arguments) {
 						persist := args.Get(1)
 						require.NotNil(t, persist)
 					}).
 					Return(syncService, nil)
 				syncService.On("ListRepos", mockCtx).Return(repos, nil)
-				connectedRepoRepository.On("BulkUpsert", mockCtx, mock.AnythingOfType("[]*models.ConnectedRepo")).
+				repositoryRepository.On("BulkUpsert", mockCtx, mock.AnythingOfType("[]*models.Repository")).
 					Run(func(args mock.Arguments) {
-						rows := args.Get(1).([]*connectedreporpm.ConnectedRepo)
+						rows := args.Get(1).([]*repositoryrpm.Repository)
 						require.Len(t, rows, 2)
 						assert.Equal(t, mockProviderID, rows[0].ProviderID)
 						assert.Equal(t, "git-1", rows[0].ExternalID)
 						assert.Equal(t, "miqdadyyy/reviewly", rows[0].FullName)
 						assert.True(t, rows[0].Private)
-						assert.Equal(t, constant.RepoStatusInactive, rows[0].Status)
+						assert.Equal(t, constant.GitStatusInactive, rows[0].Status)
 						require.NotNil(t, rows[0].LastSyncedAt)
 					}).
 					Return(nil)
@@ -545,8 +545,8 @@ func TestRepoUsecase_HandleCallback(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			u, vcsFactory, providerRepository, connectedRepoRepository := newRepoUsecase(t)
-			tt.mock(vcsFactory, providerRepository, connectedRepoRepository)
+			u, gitFactory, providerRepository, repositoryRepository := newRepoUsecase(t)
+			tt.mock(gitFactory, providerRepository, repositoryRepository)
 
 			resp, errs := u.HandleCallback(mockCtx, tt.makeRequest(u))
 
@@ -568,23 +568,23 @@ func TestRepoUsecase_List(t *testing.T) {
 
 	tests := []struct {
 		name         string
-		mock         func(*connectedreporpmocks.MockIConnectedRepoRepository)
-		wantResponse []*repoucm.RepoResponse
+		mock         func(*repositoryrpmocks.MockIRepository)
+		wantResponse []*repoucm.RepositoryListItem
 		wantErr      apperrors.IError
 	}{
 		{
 			name: "find failure is wrapped",
-			mock: func(connectedRepoRepository *connectedreporpmocks.MockIConnectedRepoRepository) {
-				connectedRepoRepository.On("FindByPayload", mockCtx, connectedreporpm.FindByPayload{}).
+			mock: func(repositoryRepository *repositoryrpmocks.MockIRepository) {
+				repositoryRepository.On("FindByPayload", mockCtx, repositoryrpm.FindByPayload{}).
 					Return(nil, stderrors.New("find failed"))
 			},
 			wantErr: apperrors.New(fiber.StatusInternalServerError, stderrors.New("find failed")),
 		},
 		{
 			name: "success maps connected repos",
-			mock: func(connectedRepoRepository *connectedreporpmocks.MockIConnectedRepoRepository) {
-				connectedRepoRepository.On("FindByPayload", mockCtx, connectedreporpm.FindByPayload{}).
-					Return([]*connectedreporpm.ConnectedRepo{
+			mock: func(repositoryRepository *repositoryrpmocks.MockIRepository) {
+				repositoryRepository.On("FindByPayload", mockCtx, repositoryrpm.FindByPayload{}).
+					Return([]*repositoryrpm.Repository{
 						{
 							ID:            7,
 							ProviderID:    mockProviderID,
@@ -596,7 +596,7 @@ func TestRepoUsecase_List(t *testing.T) {
 							DefaultBranch: "main",
 							Language:      "Go",
 							Private:       true,
-							Status:        constant.RepoStatusActive,
+							Status:        constant.GitStatusActive,
 							HTMLURL:       "https://github.com/miqdadyyy/reviewly",
 							LastSyncedAt:  &now,
 						},
@@ -609,7 +609,7 @@ func TestRepoUsecase_List(t *testing.T) {
 						},
 					}, nil)
 			},
-			wantResponse: []*repoucm.RepoResponse{
+			wantResponse: []*repoucm.RepositoryListItem{
 				{
 					ID:            7,
 					ProviderID:    mockProviderID,
@@ -622,7 +622,7 @@ func TestRepoUsecase_List(t *testing.T) {
 					DefaultBranch: "main",
 					Language:      "Go",
 					Private:       true,
-					Status:        constant.RepoStatusActive,
+					Status:        constant.GitStatusActive,
 					HTMLURL:       "https://github.com/miqdadyyy/reviewly",
 					LastSyncedAt:  &now,
 				},
@@ -639,8 +639,8 @@ func TestRepoUsecase_List(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			u, _, _, connectedRepoRepository := newRepoUsecase(t)
-			tt.mock(connectedRepoRepository)
+			u, _, _, repositoryRepository := newRepoUsecase(t)
+			tt.mock(repositoryRepository)
 
 			resp, errs := u.List(mockCtx)
 
@@ -659,42 +659,42 @@ func TestRepoUsecase_UpdateStatus(t *testing.T) {
 	tests := []struct {
 		name    string
 		req     repoucm.UpdateRepoStatusRequest
-		mock    func(*connectedreporpmocks.MockIConnectedRepoRepository)
+		mock    func(*repositoryrpmocks.MockIRepository)
 		wantErr apperrors.IError
 	}{
 		{
 			name:    "invalid status fails",
 			req:     repoucm.UpdateRepoStatusRequest{Status: 1},
-			mock:    func(*connectedreporpmocks.MockIConnectedRepoRepository) {},
+			mock:    func(*repositoryrpmocks.MockIRepository) {},
 			wantErr: apperrors.New(fiber.StatusBadRequest, stderrors.New("invalid git status")),
 		},
 		{
 			name: "missing git fails",
-			req:  repoucm.UpdateRepoStatusRequest{Status: constant.RepoStatusActive},
-			mock: func(connectedRepoRepository *connectedreporpmocks.MockIConnectedRepoRepository) {
-				connectedRepoRepository.On("First", mockCtx, connectedreporpm.FindByPayload{ID: null.IntFrom(7)}).
+			req:  repoucm.UpdateRepoStatusRequest{Status: constant.GitStatusActive},
+			mock: func(repositoryRepository *repositoryrpmocks.MockIRepository) {
+				repositoryRepository.On("First", mockCtx, repositoryrpm.FindByPayload{ID: null.IntFrom(7)}).
 					Return(nil, stderrors.New("missing"))
 			},
-			wantErr: apperrors.New(fiber.StatusNotFound, apperrors.ErrConnectedRepoNotFound),
+			wantErr: apperrors.New(fiber.StatusNotFound, apperrors.ErrRepositoryNotFound),
 		},
 		{
 			name: "update failure is wrapped",
-			req:  repoucm.UpdateRepoStatusRequest{Status: constant.RepoStatusInactive},
-			mock: func(connectedRepoRepository *connectedreporpmocks.MockIConnectedRepoRepository) {
-				connectedRepoRepository.On("First", mockCtx, connectedreporpm.FindByPayload{ID: null.IntFrom(7)}).
-					Return(&connectedreporpm.ConnectedRepo{ID: 7}, nil)
-				connectedRepoRepository.On("UpdateStatus", mockCtx, int64(7), constant.RepoStatusInactive).
+			req:  repoucm.UpdateRepoStatusRequest{Status: constant.GitStatusInactive},
+			mock: func(repositoryRepository *repositoryrpmocks.MockIRepository) {
+				repositoryRepository.On("First", mockCtx, repositoryrpm.FindByPayload{ID: null.IntFrom(7)}).
+					Return(&repositoryrpm.Repository{ID: 7}, nil)
+				repositoryRepository.On("UpdateStatus", mockCtx, int64(7), constant.GitStatusInactive).
 					Return(stderrors.New("update failed"))
 			},
 			wantErr: apperrors.New(fiber.StatusInternalServerError, stderrors.New("update failed")),
 		},
 		{
 			name: "success",
-			req:  repoucm.UpdateRepoStatusRequest{Status: constant.RepoStatusActive},
-			mock: func(connectedRepoRepository *connectedreporpmocks.MockIConnectedRepoRepository) {
-				connectedRepoRepository.On("First", mockCtx, connectedreporpm.FindByPayload{ID: null.IntFrom(7)}).
-					Return(&connectedreporpm.ConnectedRepo{ID: 7}, nil)
-				connectedRepoRepository.On("UpdateStatus", mockCtx, int64(7), constant.RepoStatusActive).
+			req:  repoucm.UpdateRepoStatusRequest{Status: constant.GitStatusActive},
+			mock: func(repositoryRepository *repositoryrpmocks.MockIRepository) {
+				repositoryRepository.On("First", mockCtx, repositoryrpm.FindByPayload{ID: null.IntFrom(7)}).
+					Return(&repositoryrpm.Repository{ID: 7}, nil)
+				repositoryRepository.On("UpdateStatus", mockCtx, int64(7), constant.GitStatusActive).
 					Return(nil)
 			},
 		},
@@ -702,8 +702,8 @@ func TestRepoUsecase_UpdateStatus(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			u, _, _, connectedRepoRepository := newRepoUsecase(t)
-			tt.mock(connectedRepoRepository)
+			u, _, _, repositoryRepository := newRepoUsecase(t)
+			tt.mock(repositoryRepository)
 
 			errs := u.UpdateStatus(mockCtx, 7, tt.req)
 
@@ -719,29 +719,29 @@ func TestRepoUsecase_UpdateStatus(t *testing.T) {
 func TestRepoUsecase_Disconnect(t *testing.T) {
 	tests := []struct {
 		name    string
-		mock    func(*connectedreporpmocks.MockIConnectedRepoRepository)
+		mock    func(*repositoryrpmocks.MockIRepository)
 		wantErr apperrors.IError
 	}{
 		{
 			name: "delete failure is wrapped",
-			mock: func(connectedRepoRepository *connectedreporpmocks.MockIConnectedRepoRepository) {
-				connectedRepoRepository.On("Delete", mockCtx, int64(7)).
+			mock: func(repositoryRepository *repositoryrpmocks.MockIRepository) {
+				repositoryRepository.On("Delete", mockCtx, int64(7)).
 					Return(stderrors.New("delete failed"))
 			},
 			wantErr: apperrors.New(fiber.StatusInternalServerError, stderrors.New("delete failed")),
 		},
 		{
 			name: "success",
-			mock: func(connectedRepoRepository *connectedreporpmocks.MockIConnectedRepoRepository) {
-				connectedRepoRepository.On("Delete", mockCtx, int64(7)).Return(nil)
+			mock: func(repositoryRepository *repositoryrpmocks.MockIRepository) {
+				repositoryRepository.On("Delete", mockCtx, int64(7)).Return(nil)
 			},
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			u, _, _, connectedRepoRepository := newRepoUsecase(t)
-			tt.mock(connectedRepoRepository)
+			u, _, _, repositoryRepository := newRepoUsecase(t)
+			tt.mock(repositoryRepository)
 
 			errs := u.Disconnect(mockCtx, 7)
 
@@ -932,7 +932,7 @@ func TestToRepoResponse(t *testing.T) {
 	provider := providerWithMetadata(t, mockProviderID, constant.ProviderTypeGitLab)
 	provider.Name = "GitLab"
 
-	resp := toRepoResponse(&connectedreporpm.ConnectedRepo{
+	resp := toRepoResponse(&repositoryrpm.Repository{
 		ID:            11,
 		ProviderID:    mockProviderID,
 		Provider:      provider,
@@ -943,12 +943,12 @@ func TestToRepoResponse(t *testing.T) {
 		DefaultBranch: "main",
 		Language:      "Go",
 		Private:       true,
-		Status:        constant.RepoStatusActive,
+		Status:        constant.GitStatusActive,
 		HTMLURL:       "https://gitlab.example.com/miqdadyyy/reviewly",
 		LastSyncedAt:  &now,
 	})
 
-	assert.Equal(t, &repoucm.RepoResponse{
+	assert.Equal(t, &repoucm.RepositoryListItem{
 		ID:            11,
 		ProviderID:    mockProviderID,
 		ProviderType:  "gitlab",
@@ -960,7 +960,7 @@ func TestToRepoResponse(t *testing.T) {
 		DefaultBranch: "main",
 		Language:      "Go",
 		Private:       true,
-		Status:        constant.RepoStatusActive,
+		Status:        constant.GitStatusActive,
 		HTMLURL:       "https://gitlab.example.com/miqdadyyy/reviewly",
 		LastSyncedAt:  &now,
 	}, resp)

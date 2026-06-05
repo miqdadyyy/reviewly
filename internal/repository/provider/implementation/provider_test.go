@@ -10,7 +10,7 @@ import (
 	"github.com/miqdadyyy/reviewly/internal/pkg/config"
 	"github.com/miqdadyyy/reviewly/internal/pkg/encryption"
 	encryptionmocks "github.com/miqdadyyy/reviewly/internal/pkg/encryption/mocks"
-	"github.com/miqdadyyy/reviewly/internal/pkg/repository"
+	pkgrepository "github.com/miqdadyyy/reviewly/internal/pkg/repository"
 	providerrpm "github.com/miqdadyyy/reviewly/internal/repository/provider/models"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
@@ -32,10 +32,16 @@ func newProviderRepository(t *testing.T) (*ProviderRepository, *gorm.DB) {
 	encryptionProvider := encryption.NewAESEncryptionProvider(config.Config{
 		Encryption: config.EncryptionConfig{DatabaseIVKey: "test-database-iv"},
 	})
-	return &ProviderRepository{BaseRepository: repository.NewBaseRepository(db, encryptionProvider)}, db
+	return &ProviderRepository{
+		BaseRepository: pkgrepository.NewBaseRepository(db, encryptionProvider),
+	}, db
 }
 
-func newProvider(t *testing.T, providerType constant.ProviderType, name string) *providerrpm.Provider {
+func newProvider(
+	t *testing.T,
+	providerType constant.ProviderType,
+	name string,
+) *providerrpm.Provider {
 	t.Helper()
 
 	provider := &providerrpm.Provider{
@@ -49,18 +55,31 @@ func newProvider(t *testing.T, providerType constant.ProviderType, name string) 
 	case constant.ProviderTypeGitHub:
 		metadata = providerrpm.ProviderGithubMetadata{
 			AuthMode: constant.ProviderAuthModeOAuth,
-			OAuthApp: &providerrpm.OAuthApp{ClientID: "github-client", ClientSecret: "github-secret", RedirectURL: "https://reviewly.test/github/callback", Scopes: []string{"repo"}},
+			OAuthApp: &providerrpm.OAuthApp{
+				ClientID:     "github-client",
+				ClientSecret: "github-secret",
+				RedirectURL:  "https://reviewly.test/github/callback",
+				Scopes:       []string{"git"},
+			},
 		}
 	case constant.ProviderTypeGitLab:
 		metadata = providerrpm.ProviderGitlabMetadata{
 			AuthMode: constant.ProviderAuthModeOAuth,
 			BaseURL:  "https://gitlab.example.com",
-			OAuthApp: &providerrpm.OAuthApp{ClientID: "gitlab-client", ClientSecret: "gitlab-secret", RedirectURL: "https://reviewly.test/gitlab/callback"},
+			OAuthApp: &providerrpm.OAuthApp{
+				ClientID:     "gitlab-client",
+				ClientSecret: "gitlab-secret",
+				RedirectURL:  "https://reviewly.test/gitlab/callback",
+			},
 		}
 	case constant.ProviderTypeBitbucket:
 		metadata = providerrpm.ProviderBitbucketMetadata{
 			AuthMode: constant.ProviderAuthModeOAuth,
-			OAuthApp: &providerrpm.OAuthApp{ClientID: "bitbucket-client", ClientSecret: "bitbucket-secret", RedirectURL: "https://reviewly.test/bitbucket/callback"},
+			OAuthApp: &providerrpm.OAuthApp{
+				ClientID:     "bitbucket-client",
+				ClientSecret: "bitbucket-secret",
+				RedirectURL:  "https://reviewly.test/bitbucket/callback",
+			},
 		}
 	default:
 		require.FailNowf(t, "unsupported provider type", "%s", providerType)
@@ -70,7 +89,11 @@ func newProvider(t *testing.T, providerType constant.ProviderType, name string) 
 	return provider
 }
 
-func createProvider(t *testing.T, repo *ProviderRepository, provider *providerrpm.Provider) *providerrpm.Provider {
+func createProvider(
+	t *testing.T,
+	repo *ProviderRepository,
+	provider *providerrpm.Provider,
+) *providerrpm.Provider {
 	t.Helper()
 	require.NoError(t, repo.Create(mockCtx, provider))
 	return provider
@@ -123,8 +146,11 @@ func TestProviderRepository_CreateEncryptFailure(t *testing.T) {
 
 	encryptionProvider := encryptionmocks.NewMockIEncryptionProvider(t)
 	encryptionProvider.On("GenerateSecretKey").Return("test-secret-key")
-	encryptionProvider.On("Encrypt", mock.Anything, "test-secret-key").Return(nil, stderrors.New("encrypt failed"))
-	repo := &ProviderRepository{BaseRepository: repository.NewBaseRepository(db, encryptionProvider)}
+	encryptionProvider.On("Encrypt", mock.Anything, "test-secret-key").
+		Return(nil, stderrors.New("encrypt failed"))
+	repo := &ProviderRepository{
+		BaseRepository: pkgrepository.NewBaseRepository(db, encryptionProvider),
+	}
 	provider := newProvider(t, constant.ProviderTypeGitHub, "Engineering GitHub")
 
 	err = repo.Create(mockCtx, provider)
@@ -145,7 +171,11 @@ func TestProviderRepository_First(t *testing.T) {
 		{
 			name: "finds by id and decrypts metadata",
 			seed: func(t *testing.T, repo *ProviderRepository) *providerrpm.Provider {
-				return createProvider(t, repo, newProvider(t, constant.ProviderTypeGitHub, "Engineering GitHub"))
+				return createProvider(
+					t,
+					repo,
+					newProvider(t, constant.ProviderTypeGitHub, "Engineering GitHub"),
+				)
 			},
 			wantName: "Engineering GitHub",
 			assertMet: func(t *testing.T, provider *providerrpm.Provider) {
@@ -197,8 +227,12 @@ func TestProviderRepository_FindByPayload(t *testing.T) {
 		wantNames []string
 	}{
 		{
-			name:      "filters by category type and search",
-			payload:   providerrpm.FindByPayload{Category: null.StringFrom(string(constant.ProviderCategoryVCS)), Type: null.StringFrom(string(constant.ProviderTypeGitHub)), Search: null.StringFrom("Hub")},
+			name: "filters by category type and search",
+			payload: providerrpm.FindByPayload{
+				Category: null.StringFrom(string(constant.ProviderCategoryVCS)),
+				Type:     null.StringFrom(string(constant.ProviderTypeGitHub)),
+				Search:   null.StringFrom("Hub"),
+			},
 			wantNames: []string{"Engineering GitHub"},
 		},
 		{
@@ -211,10 +245,32 @@ func TestProviderRepository_FindByPayload(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			repo, _ := newProviderRepository(t)
-			gitHub := createProvider(t, repo, newProvider(t, constant.ProviderTypeGitHub, "Engineering GitHub"))
-			gitLab := createProvider(t, repo, newProvider(t, constant.ProviderTypeGitLab, "Platform GitLab"))
-			require.NoError(t, repo.BaseRepository.GetDatabaseInstance().Model(&providerrpm.Provider{}).Where("id = ?", gitHub.ID).Update("updated_at", time.Now().Add(-time.Hour)).Error)
-			require.NoError(t, repo.BaseRepository.GetDatabaseInstance().Model(&providerrpm.Provider{}).Where("id = ?", gitLab.ID).Update("updated_at", time.Now()).Error)
+			gitHub := createProvider(
+				t,
+				repo,
+				newProvider(t, constant.ProviderTypeGitHub, "Engineering GitHub"),
+			)
+			gitLab := createProvider(
+				t,
+				repo,
+				newProvider(t, constant.ProviderTypeGitLab, "Platform GitLab"),
+			)
+			require.NoError(
+				t,
+				repo.BaseRepository.GetDatabaseInstance().
+					Model(&providerrpm.Provider{}).
+					Where("id = ?", gitHub.ID).
+					Update("updated_at", time.Now().Add(-time.Hour)).
+					Error,
+			)
+			require.NoError(
+				t,
+				repo.BaseRepository.GetDatabaseInstance().
+					Model(&providerrpm.Provider{}).
+					Where("id = ?", gitLab.ID).
+					Update("updated_at", time.Now()).
+					Error,
+			)
 
 			got, err := repo.FindByPayload(mockCtx, tt.payload)
 
@@ -239,8 +295,18 @@ func TestProviderRepository_CountByPayload(t *testing.T) {
 		want    int64
 	}{
 		{name: "counts all", payload: providerrpm.FindByPayload{}, want: 2},
-		{name: "counts by type", payload: providerrpm.FindByPayload{Type: null.StringFrom(string(constant.ProviderTypeGitHub))}, want: 1},
-		{name: "counts by search", payload: providerrpm.FindByPayload{Search: null.StringFrom("Git")}, want: 2},
+		{
+			name: "counts by type",
+			payload: providerrpm.FindByPayload{
+				Type: null.StringFrom(string(constant.ProviderTypeGitHub)),
+			},
+			want: 1,
+		},
+		{
+			name:    "counts by search",
+			payload: providerrpm.FindByPayload{Search: null.StringFrom("Git")},
+			want:    2,
+		},
 	}
 
 	for _, tt := range tests {
@@ -260,7 +326,11 @@ func TestProviderRepository_Update(t *testing.T) {
 	require.NoError(t, provider.SetMetadata(providerrpm.ProviderGitlabMetadata{
 		AuthMode: constant.ProviderAuthModeOAuth,
 		BaseURL:  "https://gitlab.new.example.com",
-		OAuthApp: &providerrpm.OAuthApp{ClientID: "new-client", ClientSecret: "new-secret", RedirectURL: "https://reviewly.test/new/callback"},
+		OAuthApp: &providerrpm.OAuthApp{
+			ClientID:     "new-client",
+			ClientSecret: "new-secret",
+			RedirectURL:  "https://reviewly.test/new/callback",
+		},
 	}))
 
 	err := repo.Update(mockCtx, provider)
@@ -290,9 +360,16 @@ func TestProviderRepository_UpdateOAuthTokens(t *testing.T) {
 			providerID: func(provider *providerrpm.Provider) int64 {
 				return provider.ID
 			},
-			tokens: providerrpm.OAuthTokens{AccessToken: "new-access", RefreshToken: "new-refresh", TokenType: "bearer"},
+			tokens: providerrpm.OAuthTokens{
+				AccessToken:  "new-access",
+				RefreshToken: "new-refresh",
+				TokenType:    "bearer",
+			},
 			assert: func(t *testing.T, repo *ProviderRepository, provider *providerrpm.Provider, tokens providerrpm.OAuthTokens) {
-				got, err := repo.First(mockCtx, providerrpm.FindByPayload{ID: null.IntFrom(provider.ID)})
+				got, err := repo.First(
+					mockCtx,
+					providerrpm.FindByPayload{ID: null.IntFrom(provider.ID)},
+				)
 				require.NoError(t, err)
 				var meta providerrpm.ProviderGithubMetadata
 				require.NoError(t, got.GetMetadata(&meta))
@@ -348,11 +425,14 @@ func TestApplyFindByPayload(t *testing.T) {
 	createProvider(t, repo, newProvider(t, constant.ProviderTypeGitHub, "Engineering GitHub"))
 	createProvider(t, repo, newProvider(t, constant.ProviderTypeGitLab, "Platform GitLab"))
 
-	db := applyFindByPayload(repo.BaseRepository.GetDatabaseInstance().Model(&providerrpm.Provider{}), providerrpm.FindByPayload{
-		Category: null.StringFrom(string(constant.ProviderCategoryVCS)),
-		Type:     null.StringFrom(string(constant.ProviderTypeGitHub)),
-		Search:   null.StringFrom("Engineering"),
-	})
+	db := applyFindByPayload(
+		repo.BaseRepository.GetDatabaseInstance().Model(&providerrpm.Provider{}),
+		providerrpm.FindByPayload{
+			Category: null.StringFrom(string(constant.ProviderCategoryVCS)),
+			Type:     null.StringFrom(string(constant.ProviderTypeGitHub)),
+			Search:   null.StringFrom("Engineering"),
+		},
+	)
 
 	var count int64
 	require.NoError(t, db.Count(&count).Error)

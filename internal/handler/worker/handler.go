@@ -2,20 +2,20 @@ package worker
 
 import (
 	"github.com/miqdadyyy/reviewly/internal/pkg/log"
-	"github.com/miqdadyyy/reviewly/internal/usecase/example"
-	"github.com/miqdadyyy/reviewly/internal/usecase/review"
+	exampleuc "github.com/miqdadyyy/reviewly/internal/usecase/example"
+	reviewuc "github.com/miqdadyyy/reviewly/internal/usecase/review"
 )
 
 type Handler struct {
 	logger         *log.Logger
-	exampleUsecase example.IExampleUsecase
-	reviewUsecase  review.IReviewUsecase
+	exampleUsecase exampleuc.IExampleUsecase
+	reviewUsecase  reviewuc.IReviewUsecase
 }
 
 func NewHandler(
 	logger *log.Logger,
-	exampleUsecase example.IExampleUsecase,
-	reviewUsecase review.IReviewUsecase,
+	exampleUsecase exampleuc.IExampleUsecase,
+	reviewUsecase reviewuc.IReviewUsecase,
 ) *Handler {
 	return &Handler{
 		logger:         logger,

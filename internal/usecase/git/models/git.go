@@ -14,7 +14,6 @@ type (
 		ClientID     string                `json:"client_id"     validate:"required"`
 		ClientSecret string                `json:"client_secret" validate:"required"`
 		RedirectURL  string                `json:"redirect_url"  validate:"required"`
-		Scopes       []string              `json:"scopes"`
 		BaseURL      null.String           `json:"base_url"`
 	}
 
@@ -24,9 +23,25 @@ type (
 		Name         string `json:"name"`
 	}
 
-	ConnectResponse struct {
+	ConnectGitProviderRequest struct {
+		ID int64 `json:"id"`
+	}
+
+	ConnectGitProviderResponse struct {
 		AuthorizeURL string `json:"authorize_url"`
 		State        string `json:"state"`
+	}
+
+	ProcessGitCallbackRequest struct {
+		Code  string      `json:"code"  validate:"required"`
+		State string      `json:"state" validate:"required"`
+		Error null.String `json:"error"`
+	}
+
+	ProcessGitCallbackResponse struct {
+		ProviderID  int64  `json:"provider_id"`
+		RepoCount   int    `json:"repo_count"`
+		RedirectURL string `json:"redirect_url"`
 	}
 
 	GithubAppManifestRequest struct {
@@ -40,23 +55,47 @@ type (
 		State     string `json:"state"`
 	}
 
-	GithubAppInstallURLResponse struct {
-		InstallURL string `json:"install_url"`
+	ProcessGithubAppSetupRequest struct {
+		Code  string `json:"code"  validate:"required"`
+		State string `json:"state" validate:"required"`
 	}
 
-	CallbackRequest struct {
-		Code  string      `json:"code"  validate:"required"`
-		State string      `json:"state" validate:"required"`
-		Error null.String `json:"error"`
-	}
-
-	CallbackResponse struct {
-		ProviderID  int64  `json:"provider_id"`
-		RepoCount   int    `json:"repo_count"`
+	ProcessGithubAppSetupResponse struct {
 		RedirectURL string `json:"redirect_url"`
 	}
 
-	RepoResponse struct {
+	GetGithubAppInstallURLRequest struct {
+		ProviderID int64 `json:"provider_id" validate:"required"`
+	}
+
+	GetGithubAppInstallURLResponse struct {
+		InstallationURL string `json:"installation_url"`
+	}
+
+	ProcessGithubAppInstallRequest struct {
+		InstallationID string `json:"installation_id" validate:"required"`
+		SetupAction    string `json:"setup_action"    validate:"required"`
+		State          string `json:"state"           validate:"required,oneof=install update"`
+	}
+
+	ProcessGithubAppInstallResponse struct {
+		RedirectURL string `json:"redirect_url"`
+	}
+
+	ListGitRepositoriesResponse struct {
+		Repositories []RepositoryListItem `json:"repositories"`
+	}
+
+	UpdateGitRepositoryStatusRequest struct {
+		ID     int64 `json:"id"`
+		Status int   `json:"status" validate:"required"`
+	}
+
+	DisconnectGitRepositoryRequest struct {
+		ID int64 `json:"id"`
+	}
+
+	RepositoryListItem struct {
 		ID            int64      `json:"id"`
 		ProviderID    int64      `json:"provider_id"`
 		ProviderType  string     `json:"provider_type"`
@@ -71,9 +110,5 @@ type (
 		Status        int        `json:"status"`
 		HTMLURL       string     `json:"html_url"`
 		LastSyncedAt  *time.Time `json:"last_synced_at"`
-	}
-
-	UpdateRepoStatusRequest struct {
-		Status int `json:"status" validate:"oneof=0 200"`
 	}
 )

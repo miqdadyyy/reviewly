@@ -43,7 +43,7 @@ function App() {
           title: "Overview",
           subtitle: "Review activity across all connected repos",
           actions: [
-            { label: "+ Connect repo", onClick: () => navigate("/repos") },
+            { label: "+ Connect git", onClick: () => navigate("/repos") },
           ],
         }
       case "queue":

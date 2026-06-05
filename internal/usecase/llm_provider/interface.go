@@ -1,34 +1,34 @@
-package llm_connector
+package llm_provider
 
 import (
 	"context"
 
 	"github.com/miqdadyyy/reviewly/internal/pkg/errors"
-	aiconnectorucm "github.com/miqdadyyy/reviewly/internal/usecase/llm_connector/models"
+	llm_providerucm "github.com/miqdadyyy/reviewly/internal/usecase/llm_provider/models"
 )
 
-type ILLMConnectorUsecase interface {
-	CreateConnector(
+type ILLMProviderUsecase interface {
+	CreateLLMProvider(
 		ctx context.Context,
-		request aiconnectorucm.CreateConnectorRequest,
-	) (response aiconnectorucm.CreateConnectorResponse, errs errors.IError)
-	GetConnectorList(
+		request llm_providerucm.CreateLLMProviderRequest,
+	) (response llm_providerucm.CreateLLMProviderResponse, errs errors.IError)
+	GetLLMProviderList(
 		ctx context.Context,
-	) (response aiconnectorucm.GetConnectorListResponse, errs errors.IError)
-	GetConnectorDetail(
+	) (response llm_providerucm.GetLLMProviderListResponse, errs errors.IError)
+	GetLLMProviderDetail(
 		ctx context.Context,
-		request aiconnectorucm.GetConnectorDetailRequest,
-	) (response aiconnectorucm.GetConnectorDetailResponse, errs errors.IError)
-	UpdateConnector(
+		request llm_providerucm.GetLLMProviderDetailRequest,
+	) (response llm_providerucm.GetLLMProviderDetailResponse, errs errors.IError)
+	UpdateLLMProvider(
 		ctx context.Context,
-		request aiconnectorucm.UpdateConnectorRequest,
-	) (response aiconnectorucm.UpdateConnectorResponse, errs errors.IError)
-	DeleteConnector(
+		request llm_providerucm.UpdateLLMProviderRequest,
+	) (response llm_providerucm.UpdateLLMProviderResponse, errs errors.IError)
+	DeleteLLMProvider(
 		ctx context.Context,
-		request aiconnectorucm.DeleteConnectorRequest,
+		request llm_providerucm.DeleteLLMProviderRequest,
 	) (err errors.IError)
-	TestConnector(
+	TestLLMProvider(
 		ctx context.Context,
-		request aiconnectorucm.TestConnectorRequest,
-	) (response aiconnectorucm.TestConnectorResponse, errs errors.IError)
+		request llm_providerucm.TestLLMProviderRequest,
+	) (response llm_providerucm.TestLLMProviderResponse, errs errors.IError)
 }

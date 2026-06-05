@@ -19,16 +19,6 @@ import (
 	"github.com/miqdadyyy/reviewly/internal/pkg/response"
 )
 
-// @title           Go Project API
-// @version         1.0
-// @description     This is the API documentation for the Monogo service.
-// @termsOfService  http://swagger.io/terms/
-// @contact.name    API Support
-// @contact.url     http://www.swagger.io/support
-// @contact.email   support@swagger.io
-// @license.name    Apache 2.0
-// @license.url     http://www.apache.org/licenses/LICENSE-2.0.html
-// @BasePath        /
 func RunHTTP(ctx context.Context, app *App) error {
 	environment := os.Getenv("APP_ENV")
 	if environment == "" {
@@ -36,13 +26,14 @@ func RunHTTP(ctx context.Context, app *App) error {
 	}
 
 	fiberApp := fiber.New(fiber.Config{
-		AppName:   "Default Example Go Project App",
+		AppName:   "Reviewly",
 		BodyLimit: 10 * 1024 * 1024,
 		ErrorHandler: func(c fiber.Ctx, err error) error {
 			if environment != "production" {
 				return response.New(fiber.StatusInternalServerError, err.Error(), nil).Render(c)
 			}
-			return response.New(fiber.StatusInternalServerError, "Internal Server Error", nil).Render(c)
+			return response.New(fiber.StatusInternalServerError, "Internal Server Error", nil).
+				Render(c)
 		},
 	})
 
@@ -71,15 +62,11 @@ func RunHTTP(ctx context.Context, app *App) error {
 	routes.InitExampleRouter(exampleRouter, app.HTTPHandler)
 
 	apiV1 := fiberApp.Group("/api/v1")
-	reposRouter := apiV1.Group("/repos")
-	routes.InitRepoRouter(reposRouter, app.HTTPHandler)
-	routes.InitPRFetcherRouter(reposRouter, app.HTTPHandler)
+	gitRouter := apiV1.Group("/git")
+	routes.InitGitRouter(gitRouter, app.HTTPHandler)
 
-	connectorsRouter := apiV1.Group("/connectors")
-	routes.InitAIConnectorRouter(connectorsRouter, app.HTTPHandler)
-
-	reviewsRouter := apiV1.Group("/reviews")
-	routes.InitReviewRouter(reviewsRouter, app.HTTPHandler)
+	llmRouter := apiV1.Group("/llm-provider")
+	routes.InitLLMRouter(llmRouter, app.HTTPHandler)
 
 	addr := fmt.Sprintf("%s:%d", app.Config.HttpApp.Host, app.Config.HttpApp.Port)
 	errCh := make(chan error, 1)
