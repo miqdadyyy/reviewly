@@ -15,13 +15,10 @@ func (h *Handler) HandleGetRepositoryRule(ctx fiber.Ctx) error {
 		return response.New(fiber.StatusBadRequest, "invalid repository id", nil).Render(ctx)
 	}
 
-	req := settingucm.GetRepositoryRuleRequest{RepositoryID: repositoryID}
-	if err := h.validator.ValidateStruct(req); err != nil {
-		return response.New(fiber.StatusUnprocessableEntity, fiber.ErrUnprocessableEntity.Error(), err).
-			Render(ctx)
-	}
-
-	resp, errs := h.settingUsecase.GetRepositoryRule(ctx.Context(), req)
+	resp, errs := h.settingUsecase.GetRepositoryRule(
+		ctx.Context(),
+		settingucm.GetRepositoryRuleRequest{RepositoryID: repositoryID},
+	)
 	if errs != nil {
 		return response.New(errs.GetHttpCode(), errs.GetMessage(), nil).Render(ctx)
 	}

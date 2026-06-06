@@ -32,7 +32,7 @@ type (
 	}
 
 	GetRepositoryRuleRequest struct {
-		RepositoryID int64 `query:"repository_id" validate:"required"`
+		RepositoryID int64 `json:"repository_id"`
 	}
 
 	GetRepositoryRuleResponse struct {
