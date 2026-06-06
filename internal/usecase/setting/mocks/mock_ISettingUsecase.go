@@ -39,6 +39,74 @@ func (_m *MockISettingUsecase) EXPECT() *MockISettingUsecase_Expecter {
 	return &MockISettingUsecase_Expecter{mock: &_m.Mock}
 }
 
+// GetRepositoryRule provides a mock function for the type MockISettingUsecase
+func (_mock *MockISettingUsecase) GetRepositoryRule(ctx context.Context, request models.GetRepositoryRuleRequest) (models.GetRepositoryRuleResponse, errors.IError) {
+	ret := _mock.Called(ctx, request)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetRepositoryRule")
+	}
+
+	var r0 models.GetRepositoryRuleResponse
+	var r1 errors.IError
+	if returnFunc, ok := ret.Get(0).(func(context.Context, models.GetRepositoryRuleRequest) (models.GetRepositoryRuleResponse, errors.IError)); ok {
+		return returnFunc(ctx, request)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, models.GetRepositoryRuleRequest) models.GetRepositoryRuleResponse); ok {
+		r0 = returnFunc(ctx, request)
+	} else {
+		r0 = ret.Get(0).(models.GetRepositoryRuleResponse)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, models.GetRepositoryRuleRequest) errors.IError); ok {
+		r1 = returnFunc(ctx, request)
+	} else {
+		if ret.Get(1) != nil {
+			r1 = ret.Get(1).(errors.IError)
+		}
+	}
+	return r0, r1
+}
+
+// MockISettingUsecase_GetRepositoryRule_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetRepositoryRule'
+type MockISettingUsecase_GetRepositoryRule_Call struct {
+	*mock.Call
+}
+
+// GetRepositoryRule is a helper method to define mock.On call
+//   - ctx context.Context
+//   - request models.GetRepositoryRuleRequest
+func (_e *MockISettingUsecase_Expecter) GetRepositoryRule(ctx interface{}, request interface{}) *MockISettingUsecase_GetRepositoryRule_Call {
+	return &MockISettingUsecase_GetRepositoryRule_Call{Call: _e.mock.On("GetRepositoryRule", ctx, request)}
+}
+
+func (_c *MockISettingUsecase_GetRepositoryRule_Call) Run(run func(ctx context.Context, request models.GetRepositoryRuleRequest)) *MockISettingUsecase_GetRepositoryRule_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 models.GetRepositoryRuleRequest
+		if args[1] != nil {
+			arg1 = args[1].(models.GetRepositoryRuleRequest)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockISettingUsecase_GetRepositoryRule_Call) Return(response models.GetRepositoryRuleResponse, errs errors.IError) *MockISettingUsecase_GetRepositoryRule_Call {
+	_c.Call.Return(response, errs)
+	return _c
+}
+
+func (_c *MockISettingUsecase_GetRepositoryRule_Call) RunAndReturn(run func(ctx context.Context, request models.GetRepositoryRuleRequest) (models.GetRepositoryRuleResponse, errors.IError)) *MockISettingUsecase_GetRepositoryRule_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetReviewMethodSetting provides a mock function for the type MockISettingUsecase
 func (_mock *MockISettingUsecase) GetReviewMethodSetting(ctx context.Context) (models.GetReviewMethodSettingResponse, errors.IError) {
 	ret := _mock.Called(ctx)
@@ -165,6 +233,74 @@ func (_c *MockISettingUsecase_UpdateReviewMethodSetting_Call) Return(response mo
 }
 
 func (_c *MockISettingUsecase_UpdateReviewMethodSetting_Call) RunAndReturn(run func(ctx context.Context, request models.UpdateReviewMethodSettingRequest) (models.UpdateReviewMethodSettingResponse, errors.IError)) *MockISettingUsecase_UpdateReviewMethodSetting_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// UpsertRepositoryRule provides a mock function for the type MockISettingUsecase
+func (_mock *MockISettingUsecase) UpsertRepositoryRule(ctx context.Context, request models.UpsertRepositoryRuleRequest) (models.UpsertRepositoryRuleResponse, errors.IError) {
+	ret := _mock.Called(ctx, request)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpsertRepositoryRule")
+	}
+
+	var r0 models.UpsertRepositoryRuleResponse
+	var r1 errors.IError
+	if returnFunc, ok := ret.Get(0).(func(context.Context, models.UpsertRepositoryRuleRequest) (models.UpsertRepositoryRuleResponse, errors.IError)); ok {
+		return returnFunc(ctx, request)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, models.UpsertRepositoryRuleRequest) models.UpsertRepositoryRuleResponse); ok {
+		r0 = returnFunc(ctx, request)
+	} else {
+		r0 = ret.Get(0).(models.UpsertRepositoryRuleResponse)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, models.UpsertRepositoryRuleRequest) errors.IError); ok {
+		r1 = returnFunc(ctx, request)
+	} else {
+		if ret.Get(1) != nil {
+			r1 = ret.Get(1).(errors.IError)
+		}
+	}
+	return r0, r1
+}
+
+// MockISettingUsecase_UpsertRepositoryRule_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpsertRepositoryRule'
+type MockISettingUsecase_UpsertRepositoryRule_Call struct {
+	*mock.Call
+}
+
+// UpsertRepositoryRule is a helper method to define mock.On call
+//   - ctx context.Context
+//   - request models.UpsertRepositoryRuleRequest
+func (_e *MockISettingUsecase_Expecter) UpsertRepositoryRule(ctx interface{}, request interface{}) *MockISettingUsecase_UpsertRepositoryRule_Call {
+	return &MockISettingUsecase_UpsertRepositoryRule_Call{Call: _e.mock.On("UpsertRepositoryRule", ctx, request)}
+}
+
+func (_c *MockISettingUsecase_UpsertRepositoryRule_Call) Run(run func(ctx context.Context, request models.UpsertRepositoryRuleRequest)) *MockISettingUsecase_UpsertRepositoryRule_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 models.UpsertRepositoryRuleRequest
+		if args[1] != nil {
+			arg1 = args[1].(models.UpsertRepositoryRuleRequest)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockISettingUsecase_UpsertRepositoryRule_Call) Return(response models.UpsertRepositoryRuleResponse, errs errors.IError) *MockISettingUsecase_UpsertRepositoryRule_Call {
+	_c.Call.Return(response, errs)
+	return _c
+}
+
+func (_c *MockISettingUsecase_UpsertRepositoryRule_Call) RunAndReturn(run func(ctx context.Context, request models.UpsertRepositoryRuleRequest) (models.UpsertRepositoryRuleResponse, errors.IError)) *MockISettingUsecase_UpsertRepositoryRule_Call {
 	_c.Call.Return(run)
 	return _c
 }

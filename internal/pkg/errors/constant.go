@@ -22,6 +22,7 @@ var (
 	ErrInvalidRepoStatus       = errors.New("invalid git status")
 	ErrPullRequestNotFound     = errors.New("pull request not found")
 	ErrUnsupportedReviewMethod = errors.New("unsupported review method")
+	ErrRepositoryRuleEmpty     = errors.New("repository rule content is empty")
 
 	ErrUnsupportedProviderOperation = errors.New("provider operation is not supported")
 

@@ -15,4 +15,12 @@ type ISettingUsecase interface {
 		ctx context.Context,
 		request settingucm.UpdateReviewMethodSettingRequest,
 	) (response settingucm.UpdateReviewMethodSettingResponse, errs errors.IError)
+	GetRepositoryRule(
+		ctx context.Context,
+		request settingucm.GetRepositoryRuleRequest,
+	) (response settingucm.GetRepositoryRuleResponse, errs errors.IError)
+	UpsertRepositoryRule(
+		ctx context.Context,
+		request settingucm.UpsertRepositoryRuleRequest,
+	) (response settingucm.UpsertRepositoryRuleResponse, errs errors.IError)
 }

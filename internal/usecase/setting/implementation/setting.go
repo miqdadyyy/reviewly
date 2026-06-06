@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	stderrors "errors"
+	"strconv"
+	"strings"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/miqdadyyy/reviewly/internal/pkg/repository"
@@ -215,4 +217,88 @@ func (u *SettingUsecase) buildReviewMethodSettingItems(
 		})
 	}
 	return items, nil
+}
+
+func repositoryRuleSettingKey(repositoryID int64) string {
+	return strconv.FormatInt(repositoryID, 10)
+}
+
+func (u *SettingUsecase) GetRepositoryRule(
+	ctx context.Context,
+	request settingucm.GetRepositoryRuleRequest,
+) (response settingucm.GetRepositoryRuleResponse, errs errors.IError) {
+	logger := log.WithContext(ctx)
+
+	setting, err := u.settingRepository.First(ctx, settingrpm.FindByPayload{
+		Type: null.StringFrom(string(constant.SettingTypeRepositoryRule)),
+		Key:  null.StringFrom(repositoryRuleSettingKey(request.RepositoryID)),
+	})
+	if err != nil {
+		if stderrors.Is(err, gorm.ErrRecordNotFound) {
+			return response, nil
+		}
+		logger.Errorf(
+			"failed to load repository rule for repository %d: %s",
+			request.RepositoryID,
+			err.Error(),
+		)
+		return response, errors.New(fiber.StatusInternalServerError, err)
+	}
+
+	value, parseErr := util.ParseStringToStruct[settingucm.RepositoryRuleValue](setting.Value)
+	if parseErr != nil {
+		logger.Errorf(
+			"failed to parse repository rule value for repository %d: %s",
+			request.RepositoryID,
+			parseErr.Error(),
+		)
+		return response, errors.New(fiber.StatusInternalServerError, parseErr)
+	}
+
+	response.Rule = &settingucm.RepositoryRuleItem{
+		RepositoryID: request.RepositoryID,
+		Content:      value.Content,
+		IsEnabled:    value.IsEnabled,
+	}
+	return response, nil
+}
+
+func (u *SettingUsecase) UpsertRepositoryRule(
+	ctx context.Context,
+	request settingucm.UpsertRepositoryRuleRequest,
+) (response settingucm.UpsertRepositoryRuleResponse, errs errors.IError) {
+	logger := log.WithContext(ctx)
+
+	if strings.TrimSpace(request.Content) == "" {
+		logger.Errorf("empty repository rule content for repository %d", request.RepositoryID)
+		return response, errors.New(fiber.StatusBadRequest, errors.ErrRepositoryRuleEmpty)
+	}
+
+	isEnabled := true
+	if request.IsEnabled.Valid {
+		isEnabled = request.IsEnabled.Bool
+	}
+
+	value := settingucm.RepositoryRuleValue{Content: request.Content, IsEnabled: isEnabled}
+	setting := &settingrpm.Setting{
+		Type:     constant.SettingTypeRepositoryRule,
+		Key:      repositoryRuleSettingKey(request.RepositoryID),
+		Value:    util.StructToString(value),
+		Metadata: []byte("{}"),
+	}
+	if err := u.settingRepository.Upsert(ctx, setting); err != nil {
+		logger.Errorf(
+			"failed to upsert repository rule for repository %d: %s",
+			request.RepositoryID,
+			err.Error(),
+		)
+		return response, errors.New(fiber.StatusInternalServerError, err)
+	}
+
+	response.Rule = settingucm.RepositoryRuleItem{
+		RepositoryID: request.RepositoryID,
+		Content:      request.Content,
+		IsEnabled:    isEnabled,
+	}
+	return response, nil
 }
