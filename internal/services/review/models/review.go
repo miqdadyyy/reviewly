@@ -22,6 +22,8 @@ type (
 
 		GitService gitsvc.IGitService
 		LLMService llmsvc.ILLMService
+
+		RepositoryRule string
 	}
 
 	StartReviewPullRequestResult struct {

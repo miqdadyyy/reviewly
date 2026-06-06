@@ -206,6 +206,16 @@ func normalizeParallelLimit(limit int) int {
 	return limit
 }
 
+func composeSystemPrompt(base, rule string) string {
+	if strings.TrimSpace(rule) == "" {
+		return base
+	}
+	return base +
+		"\n\n### Repository-Specific Review Rules\n" +
+		"Strictly enforce the following custom rules for this repository:\n" +
+		rule
+}
+
 func normalizeMaxFileBytes(maxBytes int) int {
 	if maxBytes <= 0 {
 		return constant.ReviewDefaultMaxFileBytes

@@ -150,7 +150,10 @@ func (r *TwoPassReviewMethodService) StartReviewPullRequest(
 			}
 
 			req := llmsm.CompletionRequest{
-				System: constant.ReviewDefaultSystemPrompt,
+				System: composeSystemPrompt(
+					constant.ReviewDefaultSystemPrompt,
+					payload.RepositoryRule,
+				),
 				Messages: []llmsm.Message{{
 					Role: "user",
 					Content: fmt.Sprintf(

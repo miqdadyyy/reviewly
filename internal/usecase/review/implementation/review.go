@@ -5,11 +5,13 @@ import (
 	"encoding/json"
 	stderrors "errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/miqdadyyy/reviewly/internal/constant"
+	"github.com/miqdadyyy/reviewly/internal/pkg/config"
 	"github.com/miqdadyyy/reviewly/internal/pkg/errors"
 	"github.com/miqdadyyy/reviewly/internal/pkg/log"
 	"github.com/miqdadyyy/reviewly/internal/pkg/pubsub"
@@ -19,6 +21,8 @@ import (
 	repositoryrpm "github.com/miqdadyyy/reviewly/internal/repository/repository/models"
 	reviewrp "github.com/miqdadyyy/reviewly/internal/repository/review"
 	reviewrpm "github.com/miqdadyyy/reviewly/internal/repository/review/models"
+	settingrp "github.com/miqdadyyy/reviewly/internal/repository/setting"
+	settingrpm "github.com/miqdadyyy/reviewly/internal/repository/setting/models"
 	"github.com/miqdadyyy/reviewly/internal/services/git"
 	gitsvm "github.com/miqdadyyy/reviewly/internal/services/git/models"
 	"github.com/miqdadyyy/reviewly/internal/services/llm"
@@ -26,15 +30,18 @@ import (
 	reviewsvm "github.com/miqdadyyy/reviewly/internal/services/review/models"
 	reviewuc "github.com/miqdadyyy/reviewly/internal/usecase/review"
 	reviewucm "github.com/miqdadyyy/reviewly/internal/usecase/review/models"
+	settingucm "github.com/miqdadyyy/reviewly/internal/usecase/setting/models"
 	"github.com/miqdadyyy/reviewly/internal/util"
 	"gopkg.in/guregu/null.v4"
 	"gorm.io/gorm"
 )
 
 type ReviewUsecase struct {
+	cfg                        config.Config
 	pubSubClient               pubsub.IPubSub
 	providerRepository         providerrp.IProviderRepository
 	gitRepository              repositoryrp.IRepository
+	settingRepository          settingrp.ISettingRepository
 	reviewRepository           reviewrp.IReviewRepository
 	reviewResultItemRepository reviewrp.IReviewResultItemRepository
 	reviewMethodServiceFactory review_methodsv.IReviewMethodServiceFactory
@@ -89,9 +96,9 @@ func (u *ReviewUsecase) ProcessReview(
 		logger.Errorf("repository not found for provider_id=%d ref=%+v", provider.ID, request.Ref)
 		return response, errors.New(fiber.StatusNotFound, errors.ErrRepositoryNotFound)
 	}
-	if !gitRepository.AIConnectorID.Valid {
-		logger.Errorf("repository %d does not have ai connector", gitRepository.ID)
-		return response, errors.New(fiber.StatusNotFound, errors.ErrProviderNotFound)
+	llmProviderID, errs := u.resolveRepositoryLLMProviderID(ctx, gitRepository)
+	if errs != nil {
+		return response, errs
 	}
 
 	if runningReview, err := u.reviewRepository.FindRunningByPullRequest(
@@ -118,7 +125,7 @@ func (u *ReviewUsecase) ProcessReview(
 	review := &reviewrpm.Review{
 		RepositoryID:        gitRepository.ID,
 		ReviewMethod:        constant.ReviewMethodDiffOnly,
-		LLMProviderID:       gitRepository.AIConnectorID.Int64,
+		LLMProviderID:       llmProviderID,
 		PullRequestRef:      pullRequestRef,
 		PullRequestMetadata: pullRequestMetadata,
 		GitCheckRef:         []byte("{}"),
@@ -304,6 +311,7 @@ func (u *ReviewUsecase) AnalyzeSourceCode(
 			PullRequestRef: pullRequestRef,
 			GitService:     gitHostService,
 			LLMService:     llmService,
+			RepositoryRule: u.loadRepositoryRule(ctx, review.RepositoryID),
 		},
 	)
 	if err != nil {
@@ -708,9 +716,11 @@ func (u *ReviewUsecase) GetReviewDetail(
 }
 
 func NewReviewUsecase(
+	cfg config.Config,
 	pubSubClient pubsub.IPubSub,
 	providerRepository providerrp.IProviderRepository,
 	gitRepository repositoryrp.IRepository,
+	settingRepository settingrp.ISettingRepository,
 	reviewRepository reviewrp.IReviewRepository,
 	reviewResultItemRepository reviewrp.IReviewResultItemRepository,
 	reviewMethodServiceFactory review_methodsv.IReviewMethodServiceFactory,
@@ -718,15 +728,123 @@ func NewReviewUsecase(
 	llmServiceFactory llm.ILLMFactory,
 ) reviewuc.IReviewUsecase {
 	return &ReviewUsecase{
+		cfg:                        cfg,
 		pubSubClient:               pubSubClient,
 		providerRepository:         providerRepository,
 		gitRepository:              gitRepository,
+		settingRepository:          settingRepository,
 		reviewRepository:           reviewRepository,
 		reviewResultItemRepository: reviewResultItemRepository,
 		reviewMethodServiceFactory: reviewMethodServiceFactory,
 		gitHostServiceFactory:      gitHostServiceFactory,
 		llmServiceFactory:          llmServiceFactory,
 	}
+}
+
+func (u *ReviewUsecase) resolveRepositoryLLMProviderID(
+	ctx context.Context,
+	gitRepository *repositoryrpm.Repository,
+) (int64, errors.IError) {
+	logger := log.WithContext(ctx)
+	if gitRepository.AIConnectorID.Valid {
+		return gitRepository.AIConnectorID.Int64, nil
+	}
+
+	if connectorID, errs := u.defaultConnectorID(ctx); errs != nil {
+		return 0, errs
+	} else if connectorID.Valid {
+		provider, err := u.providerRepository.First(ctx, providerrpm.FindByPayload{
+			ID:       connectorID,
+			Category: null.StringFrom(string(constant.ProviderCategoryAI)),
+		})
+		if err == nil {
+			return provider.ID, nil
+		}
+		if !stderrors.Is(err, gorm.ErrRecordNotFound) {
+			logger.Errorf(
+				"failed to load default ai connector %d for repository %d: %v",
+				connectorID.Int64,
+				gitRepository.ID,
+				err,
+			)
+			return 0, errors.New(fiber.StatusInternalServerError, err)
+		}
+		// Configured default no longer exists; fall through to type-based default.
+	}
+
+	payload := providerrpm.FindByPayload{
+		Category: null.StringFrom(string(constant.ProviderCategoryAI)),
+	}
+	if u.cfg.LLM.DefaultProvider != "" {
+		payload.Type = null.StringFrom(u.cfg.LLM.DefaultProvider)
+	}
+	provider, err := u.providerRepository.First(ctx, payload)
+	if err != nil {
+		logger.Errorf(
+			"failed to load default ai connector for repository %d: %v",
+			gitRepository.ID,
+			err,
+		)
+		if stderrors.Is(err, gorm.ErrRecordNotFound) {
+			return 0, errors.New(fiber.StatusNotFound, errors.ErrAIConnectorNotConfigured)
+		}
+		return 0, errors.New(fiber.StatusInternalServerError, err)
+	}
+
+	return provider.ID, nil
+}
+
+func (u *ReviewUsecase) loadRepositoryRule(
+	ctx context.Context,
+	repositoryID int64,
+) string {
+	logger := log.WithContext(ctx)
+	setting, err := u.settingRepository.First(ctx, settingrpm.FindByPayload{
+		Type: null.StringFrom(string(constant.SettingTypeRepositoryRule)),
+		Key:  null.StringFrom(strconv.FormatInt(repositoryID, 10)),
+	})
+	if err != nil {
+		if !stderrors.Is(err, gorm.ErrRecordNotFound) {
+			logger.Errorf("failed to load repository rule for repository %d: %v", repositoryID, err)
+		}
+		return ""
+	}
+
+	value, parseErr := util.ParseStringToStruct[settingucm.RepositoryRuleValue](setting.Value)
+	if parseErr != nil {
+		logger.Errorf(
+			"failed to parse repository rule for repository %d: %v",
+			repositoryID,
+			parseErr,
+		)
+		return ""
+	}
+	if !value.IsEnabled {
+		return ""
+	}
+	return value.Content
+}
+
+func (u *ReviewUsecase) defaultConnectorID(
+	ctx context.Context,
+) (null.Int, errors.IError) {
+	logger := log.WithContext(ctx)
+	setting, err := u.settingRepository.First(ctx, settingrpm.FindByPayload{
+		Type: null.StringFrom(string(constant.SettingTypeLLM)),
+		Key:  null.StringFrom(constant.SettingKeyLLMDefaultConnector),
+	})
+	if err != nil {
+		if stderrors.Is(err, gorm.ErrRecordNotFound) {
+			return null.Int{}, nil
+		}
+		logger.Errorf("failed to load default ai connector setting: %v", err)
+		return null.Int{}, errors.New(fiber.StatusInternalServerError, err)
+	}
+	id, parseErr := strconv.ParseInt(setting.Value, 10, 64)
+	if parseErr != nil || id <= 0 {
+		return null.Int{}, nil
+	}
+	return null.IntFrom(id), nil
 }
 
 func (u *ReviewUsecase) loadProvider(
