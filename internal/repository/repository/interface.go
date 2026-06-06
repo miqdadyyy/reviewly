@@ -5,6 +5,7 @@ import (
 
 	pkgrepository "github.com/miqdadyyy/reviewly/internal/pkg/repository"
 	repositoryrpm "github.com/miqdadyyy/reviewly/internal/repository/repository/models"
+	"gopkg.in/guregu/null.v4"
 )
 
 type IRepository interface {
@@ -27,6 +28,12 @@ type IRepository interface {
 		ctx context.Context,
 		id int64,
 		status int,
+		opts ...pkgrepository.Options,
+	) (err error)
+	UpdateAIConnector(
+		ctx context.Context,
+		id int64,
+		aiConnectorID null.Int,
 		opts ...pkgrepository.Options,
 	) (err error)
 	Delete(

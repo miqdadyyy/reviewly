@@ -2,9 +2,12 @@ package implementation
 
 import (
 	"context"
+	stderrors "errors"
+	"strconv"
 
 	"github.com/gofiber/fiber/v3"
 	"gopkg.in/guregu/null.v4"
+	"gorm.io/gorm"
 
 	"github.com/miqdadyyy/reviewly/internal/constant"
 	"github.com/miqdadyyy/reviewly/internal/pkg/errors"
@@ -12,6 +15,8 @@ import (
 	"github.com/miqdadyyy/reviewly/internal/pkg/mask"
 	providerrp "github.com/miqdadyyy/reviewly/internal/repository/provider"
 	providerrpm "github.com/miqdadyyy/reviewly/internal/repository/provider/models"
+	settingrp "github.com/miqdadyyy/reviewly/internal/repository/setting"
+	settingrpm "github.com/miqdadyyy/reviewly/internal/repository/setting/models"
 	llm "github.com/miqdadyyy/reviewly/internal/services/llm"
 	llm_provideruc "github.com/miqdadyyy/reviewly/internal/usecase/llm_provider"
 	llm_providerucm "github.com/miqdadyyy/reviewly/internal/usecase/llm_provider/models"
@@ -19,6 +24,7 @@ import (
 
 type LLMProviderUsecase struct {
 	providerRepository providerrp.IProviderRepository
+	settingRepository  settingrp.ISettingRepository
 	llmFactory         llm.ILLMFactory
 }
 
@@ -51,6 +57,12 @@ func (u *LLMProviderUsecase) CreateLLMProvider(
 		return response, errors.New(fiber.StatusInternalServerError, err)
 	}
 
+	if request.IsDefault.ValueOrZero() {
+		if errs := u.setDefaultConnector(ctx, provider.ID); errs != nil {
+			return response, errs
+		}
+	}
+
 	response = llm_providerucm.CreateLLMProviderResponse{
 		ID:           provider.ID,
 		ProviderType: string(provider.Type),
@@ -73,13 +85,20 @@ func (u *LLMProviderUsecase) GetLLMProviderList(
 		return response, errors.New(fiber.StatusInternalServerError, err)
 	}
 
+	defaultConnectorID, errs := u.getDefaultConnectorID(ctx)
+	if errs != nil {
+		return response, errs
+	}
+
 	response.Items = make([]llm_providerucm.LLMProviderListItem, 0, len(items))
 	for _, item := range items {
 		providerItem, err := toLLMProviderItem(item)
 		if err != nil {
-			logger.Errorf("failed to map llm provider %d: %s", item.ID, errs.Error())
+			logger.Errorf("failed to map llm provider %d: %s", item.ID, err.Error())
 			return response, errors.New(fiber.StatusInternalServerError, err)
 		}
+		providerItem.IsDefault = defaultConnectorID.Valid &&
+			defaultConnectorID.Int64 == item.ID
 		response.Items = append(response.Items, providerItem)
 	}
 	response.Total = int64(len(items))
@@ -105,6 +124,13 @@ func (u *LLMProviderUsecase) GetLLMProviderDetail(
 		logger.Errorf("failed to map llm provider %d: %s", request.ID, err.Error())
 		return response, errors.New(fiber.StatusInternalServerError, err)
 	}
+
+	defaultConnectorID, errs := u.getDefaultConnectorID(ctx)
+	if errs != nil {
+		return response, errs
+	}
+	llmProviderItem.IsDefault = defaultConnectorID.Valid &&
+		defaultConnectorID.Int64 == provider.ID
 
 	response.Provider = llmProviderItem
 	return response, nil
@@ -153,11 +179,28 @@ func (u *LLMProviderUsecase) UpdateLLMProvider(
 		return response, errors.New(fiber.StatusInternalServerError, err)
 	}
 
+	if request.IsDefault.Valid {
+		if request.IsDefault.Bool {
+			if errs := u.setDefaultConnector(ctx, provider.ID); errs != nil {
+				return response, errs
+			}
+		} else if errs := u.clearDefaultConnectorIfMatches(ctx, provider.ID); errs != nil {
+			return response, errs
+		}
+	}
+
 	llmProviderItem, err := toLLMProviderItem(provider)
 	if err != nil {
 		logger.Errorf("failed to map llm provider %d: %s", request.ID, err.Error())
 		return response, errors.New(fiber.StatusInternalServerError, errors.ErrConnectorNotFound)
 	}
+
+	defaultConnectorID, errs := u.getDefaultConnectorID(ctx)
+	if errs != nil {
+		return response, errs
+	}
+	llmProviderItem.IsDefault = defaultConnectorID.Valid &&
+		defaultConnectorID.Int64 == provider.ID
 
 	response.Provider = llmProviderItem
 	return response, nil
@@ -168,6 +211,9 @@ func (u *LLMProviderUsecase) DeleteLLMProvider(
 	request llm_providerucm.DeleteLLMProviderRequest,
 ) (err errors.IError) {
 	logger := log.WithContext(ctx)
+	if errs := u.clearDefaultConnectorIfMatches(ctx, request.ID); errs != nil {
+		return errs
+	}
 	if err := u.providerRepository.Delete(ctx, request.ID); err != nil {
 		logger.Errorf("failed to delete llm provider %d: %s", request.ID, err.Error())
 		return errors.New(fiber.StatusInternalServerError, err)
@@ -220,12 +266,81 @@ func (u *LLMProviderUsecase) TestLLMProvider(
 
 func NewLLMProviderUsecase(
 	providerRepo providerrp.IProviderRepository,
+	settingRepo settingrp.ISettingRepository,
 	llmFactory llm.ILLMFactory,
 ) llm_provideruc.ILLMProviderUsecase {
 	return &LLMProviderUsecase{
 		providerRepository: providerRepo,
+		settingRepository:  settingRepo,
 		llmFactory:         llmFactory,
 	}
+}
+
+func (u *LLMProviderUsecase) getDefaultConnectorID(
+	ctx context.Context,
+) (null.Int, errors.IError) {
+	logger := log.WithContext(ctx)
+	setting, err := u.settingRepository.First(ctx, settingrpm.FindByPayload{
+		Type: null.StringFrom(string(constant.SettingTypeLLM)),
+		Key:  null.StringFrom(constant.SettingKeyLLMDefaultConnector),
+	})
+	if err != nil {
+		if stderrors.Is(err, gorm.ErrRecordNotFound) {
+			return null.Int{}, nil
+		}
+		logger.Errorf("failed to load default ai connector setting: %s", err.Error())
+		return null.Int{}, errors.New(fiber.StatusInternalServerError, err)
+	}
+
+	id, parseErr := strconv.ParseInt(setting.Value, 10, 64)
+	if parseErr != nil || id <= 0 {
+		return null.Int{}, nil
+	}
+	return null.IntFrom(id), nil
+}
+
+func (u *LLMProviderUsecase) setDefaultConnector(
+	ctx context.Context,
+	connectorID int64,
+) errors.IError {
+	logger := log.WithContext(ctx)
+	setting := &settingrpm.Setting{
+		Type:     constant.SettingTypeLLM,
+		Key:      constant.SettingKeyLLMDefaultConnector,
+		Value:    strconv.FormatInt(connectorID, 10),
+		Metadata: []byte("{}"),
+	}
+	if err := u.settingRepository.Upsert(ctx, setting); err != nil {
+		logger.Errorf("failed to set default ai connector %d: %s", connectorID, err.Error())
+		return errors.New(fiber.StatusInternalServerError, err)
+	}
+	return nil
+}
+
+func (u *LLMProviderUsecase) clearDefaultConnectorIfMatches(
+	ctx context.Context,
+	connectorID int64,
+) errors.IError {
+	logger := log.WithContext(ctx)
+	current, errs := u.getDefaultConnectorID(ctx)
+	if errs != nil {
+		return errs
+	}
+	if !current.Valid || current.Int64 != connectorID {
+		return nil
+	}
+
+	setting := &settingrpm.Setting{
+		Type:     constant.SettingTypeLLM,
+		Key:      constant.SettingKeyLLMDefaultConnector,
+		Value:    "",
+		Metadata: []byte("{}"),
+	}
+	if err := u.settingRepository.Upsert(ctx, setting); err != nil {
+		logger.Errorf("failed to clear default ai connector %d: %s", connectorID, err.Error())
+		return errors.New(fiber.StatusInternalServerError, err)
+	}
+	return nil
 }
 
 func toLLMProviderItem(

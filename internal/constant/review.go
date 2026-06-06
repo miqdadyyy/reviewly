@@ -13,8 +13,8 @@ const (
 		"For each comment, suggestion MUST be replacement code only for the target line/range; " +
 		"never put explanations, prose, bullets, or markdown inside suggestion. " +
 		"If no safe code replacement exists, use an empty suggestion string and explain the issue in body. " +
-		"Also write a concise but useful summary covering overall risk, recurring themes, " +
-		"recommended next actions, and testing focus. " +
+		"Also write a concise but useful summary in maximum 3 sentences and maximum 500 characters. " +
+		"The summary must cover only overall risk, top recurring theme, and one recommended next action. " +
 		"Respond ONLY with a JSON object of the form " +
 		`{"summary":string,"comments":[{"file_path":string,"line":number,"severity":"info"|"warning"|"error","title":string,"body":string,"suggestion":string}]}. ` +
 		"Do not include any prose outside the JSON." +

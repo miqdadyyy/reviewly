@@ -9,6 +9,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import { Checkbox } from "@/components/ui/checkbox"
 import {
   Dialog,
   DialogContent,
@@ -132,7 +133,12 @@ export function AiConnectorsScreen() {
                     className="grid gap-3 rounded-lg border border-border/80 bg-muted/20 p-4 md:grid-cols-[1.4fr_0.7fr_0.9fr_1fr_auto] md:items-center"
                   >
                     <div>
-                      <p className="font-medium">{displayName}</p>
+                      <p className="font-medium">
+                        {displayName}
+                        {connector.is_default && (
+                          <Badge className="ml-2 align-middle">Default</Badge>
+                        )}
+                      </p>
                       {connector.base_url && (
                         <p className="text-xs text-muted-foreground">
                           {connector.base_url}
@@ -245,6 +251,7 @@ function CreateConnectorDialog({ open, onClose }: CreateConnectorDialogProps) {
   const [apiKey, setApiKey] = useState("")
   const [model, setModel] = useState("")
   const [baseUrl, setBaseUrl] = useState("")
+  const [isDefault, setIsDefault] = useState(false)
   const [availableModels, setAvailableModels] = useState<string[]>([])
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
@@ -259,9 +266,7 @@ function CreateConnectorDialog({ open, onClose }: CreateConnectorDialogProps) {
     !isPending
 
   const canTest =
-    providerType !== "" &&
-    apiKey.trim().length > 0 &&
-    !testMutation.isPending
+    providerType !== "" && apiKey.trim().length > 0 && !testMutation.isPending
 
   const resetForm = () => {
     setProviderType("")
@@ -269,6 +274,7 @@ function CreateConnectorDialog({ open, onClose }: CreateConnectorDialogProps) {
     setApiKey("")
     setModel("")
     setBaseUrl("")
+    setIsDefault(false)
     setAvailableModels([])
     setErrorMessage(null)
     testMutation.reset()
@@ -320,6 +326,7 @@ function CreateConnectorDialog({ open, onClose }: CreateConnectorDialogProps) {
         api_key: apiKey,
         model: model.trim(),
         base_url: baseUrl.trim() || undefined,
+        is_default: isDefault || undefined,
       })
       onClose()
       resetForm()
@@ -449,6 +456,17 @@ function CreateConnectorDialog({ open, onClose }: CreateConnectorDialogProps) {
             </Select>
           </div>
 
+          <div className="flex items-center gap-2">
+            <Checkbox
+              id="connector-default"
+              checked={isDefault}
+              onCheckedChange={(checked) => setIsDefault(checked === true)}
+            />
+            <Label htmlFor="connector-default" className="font-normal">
+              Set as default AI provider
+            </Label>
+          </div>
+
           {errorMessage && (
             <p className="text-sm text-destructive">{errorMessage}</p>
           )}
@@ -477,14 +495,14 @@ type EditConnectorDialogProps = {
   onClose: () => void
 }
 
-function EditConnectorDialog({
-  connector,
-  onClose,
-}: EditConnectorDialogProps) {
+function EditConnectorDialog({ connector, onClose }: EditConnectorDialogProps) {
   const [name, setName] = useState(() => connector?.name ?? "")
   const [apiKey, setApiKey] = useState("")
   const [model, setModel] = useState(() => connector?.model ?? "")
   const [baseUrl, setBaseUrl] = useState(() => connector?.base_url ?? "")
+  const [isDefault, setIsDefault] = useState(
+    () => connector?.is_default ?? false
+  )
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
   const updateMutation = useUpdateConnector()
@@ -519,6 +537,9 @@ function EditConnectorDialog({
     if (apiKey.length > 0) {
       body.api_key = apiKey
     }
+    if (isDefault !== (connector.is_default ?? false)) {
+      body.is_default = isDefault
+    }
 
     try {
       await updateMutation.mutateAsync({ id: connector.id, body })
@@ -535,8 +556,8 @@ function EditConnectorDialog({
         <DialogHeader>
           <DialogTitle>Edit AI connector</DialogTitle>
           <DialogDescription>
-            Update model, key, or endpoint. Leave the API key blank to keep
-            the existing one.
+            Update model, key, or endpoint. Leave the API key blank to keep the
+            existing one.
           </DialogDescription>
         </DialogHeader>
 
@@ -544,9 +565,7 @@ function EditConnectorDialog({
           <div className="space-y-1.5">
             <Label>Provider</Label>
             <Input
-              value={
-                connector ? providerLabel(connector.provider_type) : ""
-              }
+              value={connector ? providerLabel(connector.provider_type) : ""}
               readOnly
               disabled
             />
@@ -591,6 +610,17 @@ function EditConnectorDialog({
               onChange={(e) => setBaseUrl(e.target.value)}
               placeholder="For custom endpoints"
             />
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Checkbox
+              id="edit-connector-default"
+              checked={isDefault}
+              onCheckedChange={(checked) => setIsDefault(checked === true)}
+            />
+            <Label htmlFor="edit-connector-default" className="font-normal">
+              Set as default AI provider
+            </Label>
           </div>
 
           {errorMessage && (

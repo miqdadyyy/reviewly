@@ -704,6 +704,65 @@ func (_c *MockIGitUsecase_RegisterGitProvider_Call) RunAndReturn(run func(ctx co
 	return _c
 }
 
+// UpdateGitRepositoryAIConnector provides a mock function for the type MockIGitUsecase
+func (_mock *MockIGitUsecase) UpdateGitRepositoryAIConnector(ctx context.Context, request models.UpdateGitRepositoryAIConnectorRequest) errors.IError {
+	ret := _mock.Called(ctx, request)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpdateGitRepositoryAIConnector")
+	}
+
+	var r0 errors.IError
+	if returnFunc, ok := ret.Get(0).(func(context.Context, models.UpdateGitRepositoryAIConnectorRequest) errors.IError); ok {
+		r0 = returnFunc(ctx, request)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(errors.IError)
+		}
+	}
+	return r0
+}
+
+// MockIGitUsecase_UpdateGitRepositoryAIConnector_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateGitRepositoryAIConnector'
+type MockIGitUsecase_UpdateGitRepositoryAIConnector_Call struct {
+	*mock.Call
+}
+
+// UpdateGitRepositoryAIConnector is a helper method to define mock.On call
+//   - ctx context.Context
+//   - request models.UpdateGitRepositoryAIConnectorRequest
+func (_e *MockIGitUsecase_Expecter) UpdateGitRepositoryAIConnector(ctx interface{}, request interface{}) *MockIGitUsecase_UpdateGitRepositoryAIConnector_Call {
+	return &MockIGitUsecase_UpdateGitRepositoryAIConnector_Call{Call: _e.mock.On("UpdateGitRepositoryAIConnector", ctx, request)}
+}
+
+func (_c *MockIGitUsecase_UpdateGitRepositoryAIConnector_Call) Run(run func(ctx context.Context, request models.UpdateGitRepositoryAIConnectorRequest)) *MockIGitUsecase_UpdateGitRepositoryAIConnector_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 models.UpdateGitRepositoryAIConnectorRequest
+		if args[1] != nil {
+			arg1 = args[1].(models.UpdateGitRepositoryAIConnectorRequest)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockIGitUsecase_UpdateGitRepositoryAIConnector_Call) Return(errs errors.IError) *MockIGitUsecase_UpdateGitRepositoryAIConnector_Call {
+	_c.Call.Return(errs)
+	return _c
+}
+
+func (_c *MockIGitUsecase_UpdateGitRepositoryAIConnector_Call) RunAndReturn(run func(ctx context.Context, request models.UpdateGitRepositoryAIConnectorRequest) errors.IError) *MockIGitUsecase_UpdateGitRepositoryAIConnector_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // UpdateGitRepositoryStatus provides a mock function for the type MockIGitUsecase
 func (_mock *MockIGitUsecase) UpdateGitRepositoryStatus(ctx context.Context, request models.UpdateGitRepositoryStatusRequest) errors.IError {
 	ret := _mock.Called(ctx, request)

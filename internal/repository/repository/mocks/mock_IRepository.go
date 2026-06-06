@@ -10,6 +10,7 @@ import (
 	"github.com/miqdadyyy/reviewly/internal/pkg/repository"
 	"github.com/miqdadyyy/reviewly/internal/repository/repository/models"
 	mock "github.com/stretchr/testify/mock"
+	"gopkg.in/guregu/null.v4"
 )
 
 // NewMockIRepository creates a new instance of MockIRepository. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
@@ -417,6 +418,84 @@ func (_c *MockIRepository_First_Call) Return(item *models.Repository, err error)
 }
 
 func (_c *MockIRepository_First_Call) RunAndReturn(run func(ctx context.Context, payload models.FindByPayload, opts ...repository.Options) (*models.Repository, error)) *MockIRepository_First_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// UpdateAIConnector provides a mock function for the type MockIRepository
+func (_mock *MockIRepository) UpdateAIConnector(ctx context.Context, id int64, aiConnectorID null.Int, opts ...repository.Options) error {
+	var tmpRet mock.Arguments
+	if len(opts) > 0 {
+		tmpRet = _mock.Called(ctx, id, aiConnectorID, opts)
+	} else {
+		tmpRet = _mock.Called(ctx, id, aiConnectorID)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpdateAIConnector")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int64, null.Int, ...repository.Options) error); ok {
+		r0 = returnFunc(ctx, id, aiConnectorID, opts...)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockIRepository_UpdateAIConnector_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateAIConnector'
+type MockIRepository_UpdateAIConnector_Call struct {
+	*mock.Call
+}
+
+// UpdateAIConnector is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id int64
+//   - aiConnectorID null.Int
+//   - opts ...repository.Options
+func (_e *MockIRepository_Expecter) UpdateAIConnector(ctx interface{}, id interface{}, aiConnectorID interface{}, opts ...interface{}) *MockIRepository_UpdateAIConnector_Call {
+	return &MockIRepository_UpdateAIConnector_Call{Call: _e.mock.On("UpdateAIConnector",
+		append([]interface{}{ctx, id, aiConnectorID}, opts...)...)}
+}
+
+func (_c *MockIRepository_UpdateAIConnector_Call) Run(run func(ctx context.Context, id int64, aiConnectorID null.Int, opts ...repository.Options)) *MockIRepository_UpdateAIConnector_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 int64
+		if args[1] != nil {
+			arg1 = args[1].(int64)
+		}
+		var arg2 null.Int
+		if args[2] != nil {
+			arg2 = args[2].(null.Int)
+		}
+		var arg3 []repository.Options
+		var variadicArgs []repository.Options
+		if len(args) > 3 {
+			variadicArgs = args[3].([]repository.Options)
+		}
+		arg3 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3...,
+		)
+	})
+	return _c
+}
+
+func (_c *MockIRepository_UpdateAIConnector_Call) Return(err error) *MockIRepository_UpdateAIConnector_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockIRepository_UpdateAIConnector_Call) RunAndReturn(run func(ctx context.Context, id int64, aiConnectorID null.Int, opts ...repository.Options) error) *MockIRepository_UpdateAIConnector_Call {
 	_c.Call.Return(run)
 	return _c
 }

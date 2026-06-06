@@ -27,6 +27,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { useConnectors } from "@/lib/queries/connectors"
 import type { ApiError } from "@/lib/api"
 import {
   useConnectProvider,
@@ -35,6 +36,7 @@ import {
   useGithubAppManifest,
   useRegisterProvider,
   useRepos,
+  useUpdateRepoAIConnector,
   useUpdateRepoStatus,
 } from "@/lib/queries/repos"
 import type { Repo, VcsProviderType } from "@/lib/types"
@@ -48,6 +50,7 @@ const PROVIDERS: Array<{ type: VcsProviderType; label: string }> = [
 const DEFAULT_REDIRECT_URL = "http://localhost:8080/api/v1/git/callback"
 const REPO_STATUS_ACTIVE = 200
 const REPO_STATUS_INACTIVE = 0
+const DEFAULT_AI_CONNECTOR_VALUE = "default"
 
 function getApiErrorMessage(error: unknown): string {
   if (error && typeof error === "object" && "message" in error) {
@@ -84,7 +87,16 @@ function submitGithubManifestForm(actionURL: string, manifest: string) {
 
 export function RepositoriesScreen() {
   const reposQuery = useRepos()
-  const repos = useMemo(() => reposQuery.data ?? [], [reposQuery.data])
+  const connectorsQuery = useConnectors()
+  const repos = useMemo(
+    () => reposQuery.data?.repositories ?? [],
+    [reposQuery.data]
+  )
+  const connectors = useMemo(
+    () => connectorsQuery.data ?? [],
+    [connectorsQuery.data]
+  )
+  const defaultAIConnector = reposQuery.data?.defaultAIConnector ?? null
   const connectedTypes = new Set(repos.map((repo) => repo.provider_type))
   const [search, setSearch] = useState("")
   const [providerFilter, setProviderFilter] = useState("all")
@@ -99,6 +111,7 @@ export function RepositoriesScreen() {
   const [pendingDisconnect, setPendingDisconnect] = useState<Repo | null>(null)
   const disconnectMutation = useDisconnectRepo()
   const updateStatusMutation = useUpdateRepoStatus()
+  const updateAIConnectorMutation = useUpdateRepoAIConnector()
   const installURLMutation = useGithubAppInstallURL()
 
   const [searchParams, setSearchParams] = useSearchParams()
@@ -178,6 +191,16 @@ export function RepositoriesScreen() {
     updateStatusMutation.mutate({
       id: repo.id,
       status: checked ? REPO_STATUS_ACTIVE : REPO_STATUS_INACTIVE,
+    })
+  }
+
+  const updateRepoAIConnector = (repo: Repo, value: string) => {
+    updateAIConnectorMutation.mutate({
+      id: repo.id,
+      body: {
+        ai_connector_id:
+          value === DEFAULT_AI_CONNECTOR_VALUE ? null : Number(value),
+      },
     })
   }
 
@@ -320,13 +343,14 @@ export function RepositoriesScreen() {
               {[0, 1, 2].map((i) => (
                 <div
                   key={i}
-                  className="grid gap-3 rounded-lg border border-border/80 bg-muted/20 p-4 md:grid-cols-[1.4fr_0.8fr_0.6fr_0.6fr_0.9fr_auto] md:items-center"
+                  className="grid gap-3 rounded-lg border border-border/80 bg-muted/20 p-4 md:grid-cols-[1.4fr_0.7fr_0.6fr_0.6fr_0.9fr_0.9fr_0.7fr_auto] md:items-center"
                 >
                   <div className="h-4 w-3/4 animate-pulse rounded bg-muted" />
                   <div className="h-4 w-2/3 animate-pulse rounded bg-muted" />
                   <div className="h-4 w-1/2 animate-pulse rounded bg-muted" />
                   <div className="h-5 w-16 animate-pulse rounded bg-muted" />
                   <div className="h-4 w-3/4 animate-pulse rounded bg-muted" />
+                  <div className="h-8 w-full animate-pulse rounded bg-muted" />
                   <div className="h-7 w-20 animate-pulse rounded bg-muted" />
                 </div>
               ))}
@@ -357,7 +381,7 @@ export function RepositoriesScreen() {
               {filteredRepos.map((repo) => (
                 <div
                   key={repo.id}
-                  className="grid gap-3 rounded-lg border border-border/80 bg-muted/20 p-4 md:grid-cols-[1.4fr_0.7fr_0.6fr_0.6fr_0.9fr_0.7fr_auto] md:items-center"
+                  className="grid gap-3 rounded-lg border border-border/80 bg-muted/20 p-4 md:grid-cols-[1.4fr_0.7fr_0.6fr_0.6fr_0.9fr_0.95fr_0.7fr_auto] md:items-center"
                 >
                   <div>
                     <p className="font-medium">{repo.full_name}</p>
@@ -379,6 +403,42 @@ export function RepositoriesScreen() {
                   <span className="text-xs text-muted-foreground">
                     {formatLastSynced(repo.last_synced_at)}
                   </span>
+                  <Select
+                    value={
+                      repo.ai_connector_id
+                        ? String(repo.ai_connector_id)
+                        : DEFAULT_AI_CONNECTOR_VALUE
+                    }
+                    onValueChange={(value) =>
+                      updateRepoAIConnector(repo, value)
+                    }
+                    disabled={
+                      updateAIConnectorMutation.isPending &&
+                      updateAIConnectorMutation.variables?.id === repo.id
+                    }
+                  >
+                    <SelectTrigger className="h-8 w-full min-w-36 text-xs">
+                      <SelectValue placeholder="AI provider" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem
+                        value={DEFAULT_AI_CONNECTOR_VALUE}
+                        disabled={!defaultAIConnector && connectors.length > 0}
+                      >
+                        {defaultAIConnector
+                          ? `Default · ${defaultAIConnector.name}`
+                          : "Default provider (none configured)"}
+                      </SelectItem>
+                      {connectors.map((connector) => (
+                        <SelectItem
+                          key={connector.id}
+                          value={String(connector.id)}
+                        >
+                          {connector.name} · {connector.model}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                   <div className="flex items-center">
                     <button
                       type="button"

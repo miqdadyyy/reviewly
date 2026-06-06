@@ -16,6 +16,7 @@ func InitGitRouter(router fiber.Router, h *http.Handler) {
 	router.Get("/github-app/install", h.HandleGithubAppInstall)
 	router.Get("/", h.HandleListGitRepositories)
 	router.Put("/:id/status", h.HandleUpdateGitRepositoryStatus)
+	router.Put("/:id/ai-connector", h.HandleUpdateGitRepositoryAIConnector)
 	router.Delete("/:id", h.HandleDisconnectGitRepository)
 
 	router.Post("/webhook/:provider", h.HandleProcessWebhook)

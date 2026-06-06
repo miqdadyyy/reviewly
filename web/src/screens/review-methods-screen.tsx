@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useMemo, useState } from "react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -17,10 +17,7 @@ import {
   useUpdateReviewMethodConfig,
 } from "@/lib/queries/review-methods"
 import type { ApiError } from "@/lib/api"
-import type {
-  ReviewMethod,
-  ReviewMethodSettings,
-} from "@/lib/types"
+import type { ReviewMethod, ReviewMethodSettings } from "@/lib/types"
 
 function formatSettingLabel(key: string): string {
   return key
@@ -40,20 +37,28 @@ function getApiErrorMessage(error: unknown): string {
 export function ReviewMethodsScreen() {
   const configQuery = useReviewMethodConfig()
   const updateMutation = useUpdateReviewMethodConfig()
-  const [selectedMethod, setSelectedMethod] = useState<ReviewMethod>("diff_only")
+  const [selectedMethodOverride, setSelectedMethodOverride] =
+    useState<ReviewMethod | null>(null)
   const [settingsDraft, setSettingsDraft] = useState<
     Partial<Record<ReviewMethod, ReviewMethodSettings>>
   >({})
 
-  useEffect(() => {
-    if (!configQuery.data) return
-    setSelectedMethod(configQuery.data.selected_method)
-    setSettingsDraft(
+  const baseSettings = useMemo(
+    () =>
       Object.fromEntries(
-        configQuery.data.methods.map((method) => [method.method, method.settings])
-      )
-    )
-  }, [configQuery.data])
+        (configQuery.data?.methods ?? []).map((method) => [
+          method.method,
+          method.settings,
+        ])
+      ) as Partial<Record<ReviewMethod, ReviewMethodSettings>>,
+    [configQuery.data?.methods]
+  )
+  const selectedMethod =
+    selectedMethodOverride ?? configQuery.data?.selected_method ?? "diff_only"
+  const mergedSettings = useMemo(
+    () => ({ ...baseSettings, ...settingsDraft }),
+    [baseSettings, settingsDraft]
+  )
 
   const activeMethod = useMemo(() => {
     return configQuery.data?.methods.find(
@@ -61,7 +66,8 @@ export function ReviewMethodsScreen() {
     )
   }, [configQuery.data?.methods, selectedMethod])
 
-  const activeSettings = settingsDraft[selectedMethod] ?? activeMethod?.settings ?? {}
+  const activeSettings =
+    mergedSettings[selectedMethod] ?? activeMethod?.settings ?? {}
 
   const updateSetting = (key: string, value: string | number | boolean) => {
     setSettingsDraft((current) => ({
@@ -76,7 +82,7 @@ export function ReviewMethodsScreen() {
   const save = async () => {
     await updateMutation.mutateAsync({
       selected_method: selectedMethod,
-      settings: settingsDraft,
+      settings: mergedSettings,
     })
   }
 
@@ -117,7 +123,7 @@ export function ReviewMethodsScreen() {
                 <button
                   key={method.method}
                   type="button"
-                  onClick={() => setSelectedMethod(method.method)}
+                  onClick={() => setSelectedMethodOverride(method.method)}
                   className={`w-full rounded-xl border p-4 text-left transition-all ${
                     active
                       ? "border-primary bg-primary/5 shadow-sm"
@@ -126,7 +132,9 @@ export function ReviewMethodsScreen() {
                 >
                   <div className="flex items-center justify-between gap-3">
                     <p className="font-medium">{method.label}</p>
-                    <Badge variant={method.implemented ? "default" : "secondary"}>
+                    <Badge
+                      variant={method.implemented ? "default" : "secondary"}
+                    >
                       {method.implemented ? "Ready" : "Planned"}
                     </Badge>
                   </div>
@@ -156,7 +164,9 @@ export function ReviewMethodsScreen() {
           ) : (
             Object.entries(activeSettings).map(([key, value]) => (
               <div key={key} className="space-y-1.5">
-                <Label htmlFor={`setting-${key}`}>{formatSettingLabel(key)}</Label>
+                <Label htmlFor={`setting-${key}`}>
+                  {formatSettingLabel(key)}
+                </Label>
                 {typeof value === "boolean" ? (
                   <div className="flex h-10 items-center justify-between rounded-md border border-input bg-background px-3">
                     <span className="text-sm text-muted-foreground">
@@ -178,7 +188,9 @@ export function ReviewMethodsScreen() {
                       const nextValue = event.target.value
                       updateSetting(
                         key,
-                        typeof value === "number" ? Number(nextValue) : nextValue
+                        typeof value === "number"
+                          ? Number(nextValue)
+                          : nextValue
                       )
                     }}
                   />

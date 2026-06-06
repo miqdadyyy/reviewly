@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/guregu/null.v4"
+	"gorm.io/gorm"
 
 	"github.com/miqdadyyy/reviewly/internal/constant"
 	"github.com/miqdadyyy/reviewly/internal/pkg/config"
@@ -22,6 +23,8 @@ import (
 	providerrpm "github.com/miqdadyyy/reviewly/internal/repository/provider/models"
 	repositoryrpmocks "github.com/miqdadyyy/reviewly/internal/repository/repository/mocks"
 	repositoryrpm "github.com/miqdadyyy/reviewly/internal/repository/repository/models"
+	settingrpmocks "github.com/miqdadyyy/reviewly/internal/repository/setting/mocks"
+	settingrpm "github.com/miqdadyyy/reviewly/internal/repository/setting/models"
 	gitsvc "github.com/miqdadyyy/reviewly/internal/services/git"
 	gitsmocks "github.com/miqdadyyy/reviewly/internal/services/git/mocks"
 	gitsm "github.com/miqdadyyy/reviewly/internal/services/git/models"
@@ -43,6 +46,7 @@ type gitMocks struct {
 	gitHostFactory     *gitsmocks.MockIGitFactory
 	providerRepository *providerrpmocks.MockIProviderRepository
 	gitRepository      *repositoryrpmocks.MockIRepository
+	settingRepository  *settingrpmocks.MockISettingRepository
 	reviewUsecase      *reviewucmocks.MockIReviewUsecase
 }
 
@@ -55,6 +59,7 @@ func newGitUsecase(t *testing.T) (*GitUsecase, gitMocks) {
 		gitHostFactory:     gitsmocks.NewMockIGitFactory(t),
 		providerRepository: providerrpmocks.NewMockIProviderRepository(t),
 		gitRepository:      repositoryrpmocks.NewMockIRepository(t),
+		settingRepository:  settingrpmocks.NewMockISettingRepository(t),
 		reviewUsecase:      reviewucmocks.NewMockIReviewUsecase(t),
 	}
 
@@ -68,6 +73,7 @@ func newGitUsecase(t *testing.T) (*GitUsecase, gitMocks) {
 		gitHostFactory:     m.gitHostFactory,
 		providerRepository: m.providerRepository,
 		gitRepository:      m.gitRepository,
+		settingRepository:  m.settingRepository,
 		reviewUsecase:      m.reviewUsecase,
 	}, m
 }
@@ -101,6 +107,13 @@ func providerWithMetadata(
 		meta = providerrpm.ProviderGitlabMetadata{AuthMode: constant.ProviderAuthModeOAuth}
 	case constant.ProviderTypeBitbucket:
 		meta = providerrpm.ProviderBitbucketMetadata{AuthMode: constant.ProviderAuthModeOAuth}
+	case constant.ProviderTypeOpenAI:
+		provider.Category = constant.ProviderCategoryAI
+		meta = providerrpm.ProviderAIMetadata{
+			AuthMode: constant.ProviderAuthModeAPIKey,
+			APIKey:   "test-key",
+			Model:    "gpt-test",
+		}
 	default:
 		require.FailNowf(t, "unsupported provider type", "%s", providerType)
 	}
@@ -113,6 +126,7 @@ func TestNewGitUsecase(t *testing.T) {
 	gitHostFactory := gitsmocks.NewMockIGitFactory(t)
 	providerRepository := providerrpmocks.NewMockIProviderRepository(t)
 	gitRepository := repositoryrpmocks.NewMockIRepository(t)
+	settingRepository := settingrpmocks.NewMockISettingRepository(t)
 	reviewUsecase := reviewucmocks.NewMockIReviewUsecase(t)
 	cfg := config.Config{OAuth: config.OAuthConfig{DashboardURL: mockDashboard}}
 
@@ -122,6 +136,7 @@ func TestNewGitUsecase(t *testing.T) {
 		gitHostFactory,
 		providerRepository,
 		gitRepository,
+		settingRepository,
 		reviewUsecase,
 	)
 
@@ -131,6 +146,7 @@ func TestNewGitUsecase(t *testing.T) {
 	assert.Same(t, gitHostFactory, usecase.gitHostFactory)
 	assert.Same(t, providerRepository, usecase.providerRepository)
 	assert.Same(t, gitRepository, usecase.gitRepository)
+	assert.Same(t, settingRepository, usecase.settingRepository)
 	assert.Same(t, reviewUsecase, usecase.reviewUsecase)
 }
 
@@ -508,25 +524,28 @@ func TestGitUsecase_ListGitRepositories(t *testing.T) {
 	now := time.Now()
 	provider := providerWithMetadata(t, mockProviderID, constant.ProviderTypeGitHub)
 	provider.Name = "Engineering GitHub"
+	aiProvider := providerWithMetadata(t, 9, constant.ProviderTypeOpenAI)
+	aiProvider.Category = constant.ProviderCategoryAI
+	aiProvider.Name = "OpenAI"
 
 	tests := []struct {
 		name         string
-		mock         func(*repositoryrpmocks.MockIRepository)
+		mock         func(gitMocks)
 		assertResult func(*testing.T, gitucm.ListGitRepositoriesResponse)
 		wantErr      apperrors.IError
 	}{
 		{
 			name: "[failed-1] find failure is wrapped",
-			mock: func(gitRepository *repositoryrpmocks.MockIRepository) {
-				gitRepository.On("FindByPayload", mockCtx, repositoryrpm.FindByPayload{}).
+			mock: func(m gitMocks) {
+				m.gitRepository.On("FindByPayload", mockCtx, repositoryrpm.FindByPayload{}).
 					Return(nil, stderrors.New("find failed"))
 			},
 			wantErr: apperrors.New(fiber.StatusInternalServerError, stderrors.New("find failed")),
 		},
 		{
 			name: "[success-1] maps connected repositories",
-			mock: func(gitRepository *repositoryrpmocks.MockIRepository) {
-				gitRepository.On("FindByPayload", mockCtx, repositoryrpm.FindByPayload{}).
+			mock: func(m gitMocks) {
+				m.gitRepository.On("FindByPayload", mockCtx, repositoryrpm.FindByPayload{}).
 					Return([]*repositoryrpm.Repository{
 						{
 							ID:            7,
@@ -551,6 +570,13 @@ func TestGitUsecase_ListGitRepositories(t *testing.T) {
 							FullName:   "miqdadyyy/tools",
 						},
 					}, nil)
+				m.providerRepository.On("First", mockCtx, providerrpm.FindByPayload{
+					Category: null.StringFrom(string(constant.ProviderCategoryAI)),
+				}).Return(aiProvider, nil)
+				m.settingRepository.On("First", mockCtx, settingrpm.FindByPayload{
+					Type: null.StringFrom(string(constant.SettingTypeLLM)),
+					Key:  null.StringFrom(constant.SettingKeyLLMDefaultConnector),
+				}).Return(nil, gorm.ErrRecordNotFound)
 			},
 			assertResult: func(t *testing.T, resp gitucm.ListGitRepositoriesResponse) {
 				require.Len(t, resp.Repositories, 2)
@@ -558,6 +584,8 @@ func TestGitUsecase_ListGitRepositories(t *testing.T) {
 				assert.Equal(t, "github", resp.Repositories[0].ProviderType)
 				assert.Equal(t, "Engineering GitHub", resp.Repositories[0].ProviderName)
 				assert.Equal(t, "git-1", resp.Repositories[0].ExternalID)
+				assert.Equal(t, aiProvider.ID, resp.DefaultAIConnector.ID)
+				assert.Equal(t, "OpenAI", resp.DefaultAIConnector.Name)
 				assert.Empty(t, resp.Repositories[1].ProviderType)
 			},
 		},
@@ -566,7 +594,7 @@ func TestGitUsecase_ListGitRepositories(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			u, m := newGitUsecase(t)
-			tt.mock(m.gitRepository)
+			tt.mock(m)
 
 			resp, errs := u.ListGitRepositories(mockCtx)
 
@@ -634,6 +662,114 @@ func TestGitUsecase_UpdateGitRepositoryStatus(t *testing.T) {
 			tt.mock(m.gitRepository)
 
 			errs := u.UpdateGitRepositoryStatus(mockCtx, tt.req)
+
+			if tt.wantErr != nil {
+				assertIError(t, errs, tt.wantErr)
+				return
+			}
+			require.Nil(t, errs)
+		})
+	}
+}
+
+func TestGitUsecase_UpdateGitRepositoryAIConnector(t *testing.T) {
+	aiCategory := null.StringFrom(string(constant.ProviderCategoryAI))
+	tests := []struct {
+		name    string
+		req     gitucm.UpdateGitRepositoryAIConnectorRequest
+		mock    func(gitMocks)
+		wantErr apperrors.IError
+	}{
+		{
+			name: "[failed-1] missing repository",
+			req:  gitucm.UpdateGitRepositoryAIConnectorRequest{ID: 7},
+			mock: func(m gitMocks) {
+				m.gitRepository.On("First", mockCtx, repositoryrpm.FindByPayload{ID: null.IntFrom(7)}).
+					Return(nil, stderrors.New("missing"))
+			},
+			wantErr: apperrors.New(fiber.StatusNotFound, apperrors.ErrRepositoryNotFound),
+		},
+		{
+			name: "[failed-2] invalid ai connector id rejected",
+			req: gitucm.UpdateGitRepositoryAIConnectorRequest{
+				ID:            7,
+				AIConnectorID: null.IntFrom(0),
+			},
+			mock: func(m gitMocks) {
+				m.gitRepository.On("First", mockCtx, repositoryrpm.FindByPayload{ID: null.IntFrom(7)}).
+					Return(&repositoryrpm.Repository{ID: 7}, nil)
+			},
+			wantErr: apperrors.New(fiber.StatusBadRequest, apperrors.ErrConnectorNotFound),
+		},
+		{
+			name: "[failed-3] ai connector not found",
+			req: gitucm.UpdateGitRepositoryAIConnectorRequest{
+				ID:            7,
+				AIConnectorID: null.IntFrom(9),
+			},
+			mock: func(m gitMocks) {
+				m.gitRepository.On("First", mockCtx, repositoryrpm.FindByPayload{ID: null.IntFrom(7)}).
+					Return(&repositoryrpm.Repository{ID: 7}, nil)
+				m.providerRepository.On("First", mockCtx, providerrpm.FindByPayload{
+					ID:       null.IntFrom(9),
+					Category: aiCategory,
+				}).Return(nil, stderrors.New("missing"))
+			},
+			wantErr: apperrors.New(fiber.StatusNotFound, apperrors.ErrConnectorNotFound),
+		},
+		{
+			name: "[failed-4] update failure is wrapped",
+			req: gitucm.UpdateGitRepositoryAIConnectorRequest{
+				ID:            7,
+				AIConnectorID: null.IntFrom(9),
+			},
+			mock: func(m gitMocks) {
+				m.gitRepository.On("First", mockCtx, repositoryrpm.FindByPayload{ID: null.IntFrom(7)}).
+					Return(&repositoryrpm.Repository{ID: 7}, nil)
+				m.providerRepository.On("First", mockCtx, providerrpm.FindByPayload{
+					ID:       null.IntFrom(9),
+					Category: aiCategory,
+				}).Return(&providerrpm.Provider{ID: 9}, nil)
+				m.gitRepository.On("UpdateAIConnector", mockCtx, int64(7), null.IntFrom(9)).
+					Return(stderrors.New("update failed"))
+			},
+			wantErr: apperrors.New(fiber.StatusInternalServerError, stderrors.New("update failed")),
+		},
+		{
+			name: "[success-1] sets ai connector",
+			req: gitucm.UpdateGitRepositoryAIConnectorRequest{
+				ID:            7,
+				AIConnectorID: null.IntFrom(9),
+			},
+			mock: func(m gitMocks) {
+				m.gitRepository.On("First", mockCtx, repositoryrpm.FindByPayload{ID: null.IntFrom(7)}).
+					Return(&repositoryrpm.Repository{ID: 7}, nil)
+				m.providerRepository.On("First", mockCtx, providerrpm.FindByPayload{
+					ID:       null.IntFrom(9),
+					Category: aiCategory,
+				}).Return(&providerrpm.Provider{ID: 9}, nil)
+				m.gitRepository.On("UpdateAIConnector", mockCtx, int64(7), null.IntFrom(9)).
+					Return(nil)
+			},
+		},
+		{
+			name: "[success-2] clears ai connector to default",
+			req:  gitucm.UpdateGitRepositoryAIConnectorRequest{ID: 7},
+			mock: func(m gitMocks) {
+				m.gitRepository.On("First", mockCtx, repositoryrpm.FindByPayload{ID: null.IntFrom(7)}).
+					Return(&repositoryrpm.Repository{ID: 7}, nil)
+				m.gitRepository.On("UpdateAIConnector", mockCtx, int64(7), null.Int{}).
+					Return(nil)
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			u, m := newGitUsecase(t)
+			tt.mock(m)
+
+			errs := u.UpdateGitRepositoryAIConnector(mockCtx, tt.req)
 
 			if tt.wantErr != nil {
 				assertIError(t, errs, tt.wantErr)

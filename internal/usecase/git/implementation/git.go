@@ -2,8 +2,10 @@ package implementation
 
 import (
 	"context"
+	stderrors "errors"
 	"fmt"
 	"net/url"
+	"strconv"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -24,9 +26,12 @@ import (
 	providerrpm "github.com/miqdadyyy/reviewly/internal/repository/provider/models"
 	repositoryrp "github.com/miqdadyyy/reviewly/internal/repository/repository"
 	repositoryrpm "github.com/miqdadyyy/reviewly/internal/repository/repository/models"
+	settingrp "github.com/miqdadyyy/reviewly/internal/repository/setting"
+	settingrpm "github.com/miqdadyyy/reviewly/internal/repository/setting/models"
 	gitsvc "github.com/miqdadyyy/reviewly/internal/services/git"
 	gituc "github.com/miqdadyyy/reviewly/internal/usecase/git"
 	gitucm "github.com/miqdadyyy/reviewly/internal/usecase/git/models"
+	"gorm.io/gorm"
 )
 
 type GitUsecase struct {
@@ -36,6 +41,7 @@ type GitUsecase struct {
 	gitHostFactory     gitsvc.IGitFactory
 	providerRepository providerrp.IProviderRepository
 	gitRepository      repositoryrp.IRepository
+	settingRepository  settingrp.ISettingRepository
 	reviewUsecase      reviewuc.IReviewUsecase
 }
 
@@ -473,6 +479,18 @@ func (u *GitUsecase) ListGitRepositories(
 		return response, errors.New(fiber.StatusInternalServerError, err)
 	}
 
+	defaultAIConnector, errs := u.loadDefaultAIConnector(ctx)
+	if errs != nil {
+		return response, errs
+	}
+	if defaultAIConnector != nil {
+		response.DefaultAIConnector = &gitucm.AIConnectorListItem{
+			ID:           defaultAIConnector.ID,
+			ProviderType: string(defaultAIConnector.Type),
+			Name:         defaultAIConnector.Name,
+		}
+	}
+
 	response.Repositories = make([]gitucm.RepositoryListItem, 0, len(items))
 	for _, item := range items {
 		listItem := gitucm.RepositoryListItem{
@@ -492,6 +510,13 @@ func (u *GitUsecase) ListGitRepositories(
 		if item.Provider != nil {
 			listItem.ProviderType = string(item.Provider.Type)
 			listItem.ProviderName = item.Provider.Name
+		}
+		if item.AIConnectorID.Valid {
+			connectorID := item.AIConnectorID.Int64
+			listItem.AIConnectorID = &connectorID
+		}
+		if item.AIConnector != nil {
+			listItem.AIConnector = null.StringFrom(item.AIConnector.Name)
 		}
 		response.Repositories = append(response.Repositories, listItem)
 	}
@@ -520,6 +545,53 @@ func (u *GitUsecase) UpdateGitRepositoryStatus(
 
 	if err := u.gitRepository.UpdateStatus(ctx, request.ID, request.Status); err != nil {
 		logger.Errorf("failed to update connected git %d status: %s", request.ID, err.Error())
+		return errors.New(fiber.StatusInternalServerError, err)
+	}
+	return nil
+}
+
+func (u *GitUsecase) UpdateGitRepositoryAIConnector(
+	ctx context.Context,
+	request gitucm.UpdateGitRepositoryAIConnectorRequest,
+) (errs errors.IError) {
+	logger := log.WithContext(ctx)
+	if _, err := u.gitRepository.First(
+		ctx,
+		repositoryrpm.FindByPayload{ID: null.IntFrom(request.ID)},
+	); err != nil {
+		logger.Errorf("connected git %d not found: %s", request.ID, err.Error())
+		return errors.New(fiber.StatusNotFound, errors.ErrRepositoryNotFound)
+	}
+
+	if request.AIConnectorID.Valid {
+		if request.AIConnectorID.Int64 <= 0 {
+			logger.Errorf(
+				"invalid ai connector id %d for git %d",
+				request.AIConnectorID.Int64,
+				request.ID,
+			)
+			return errors.New(fiber.StatusBadRequest, errors.ErrConnectorNotFound)
+		}
+		if _, err := u.providerRepository.First(ctx, providerrpm.FindByPayload{
+			ID:       request.AIConnectorID,
+			Category: null.StringFrom(string(constant.ProviderCategoryAI)),
+		}); err != nil {
+			logger.Errorf(
+				"ai connector %d not found for git %d: %s",
+				request.AIConnectorID.Int64,
+				request.ID,
+				err.Error(),
+			)
+			return errors.New(fiber.StatusNotFound, errors.ErrConnectorNotFound)
+		}
+	}
+
+	if err := u.gitRepository.UpdateAIConnector(
+		ctx,
+		request.ID,
+		request.AIConnectorID,
+	); err != nil {
+		logger.Errorf("failed to update connected git %d ai connector: %s", request.ID, err.Error())
 		return errors.New(fiber.StatusInternalServerError, err)
 	}
 	return nil
@@ -615,6 +687,7 @@ func NewGitUsecase(
 	gitHostFactory gitsvc.IGitFactory,
 	providerRepository providerrp.IProviderRepository,
 	gitRepository repositoryrp.IRepository,
+	settingRepository settingrp.ISettingRepository,
 	reviewUsecase reviewuc.IReviewUsecase,
 ) gituc.IGitUsecase {
 	return &GitUsecase{
@@ -623,6 +696,7 @@ func NewGitUsecase(
 		gitHostFactory:     gitHostFactory,
 		providerRepository: providerRepository,
 		gitRepository:      gitRepository,
+		settingRepository:  settingRepository,
 		reviewUsecase:      reviewUsecase,
 	}
 }
@@ -641,6 +715,72 @@ func (u *GitUsecase) loadProvider(
 		return nil, errors.New(fiber.StatusNotFound, errors.ErrProviderNotFound)
 	}
 	return provider, nil
+}
+
+func (u *GitUsecase) loadDefaultAIConnector(
+	ctx context.Context,
+) (*providerrpm.Provider, errors.IError) {
+	logger := log.WithContext(ctx)
+
+	if connectorID, errs := u.defaultConnectorID(ctx); errs != nil {
+		return nil, errs
+	} else if connectorID.Valid {
+		provider, err := u.providerRepository.First(ctx, providerrpm.FindByPayload{
+			ID:       connectorID,
+			Category: null.StringFrom(string(constant.ProviderCategoryAI)),
+		})
+		if err == nil {
+			return provider, nil
+		}
+		if !stderrors.Is(err, gorm.ErrRecordNotFound) {
+			logger.Errorf(
+				"failed to load default ai connector %d: %s",
+				connectorID.Int64,
+				err.Error(),
+			)
+			return nil, errors.New(fiber.StatusInternalServerError, err)
+		}
+		// Configured default no longer exists; fall through to type-based default.
+	}
+
+	payload := providerrpm.FindByPayload{
+		Category: null.StringFrom(string(constant.ProviderCategoryAI)),
+	}
+	if u.cfg.LLM.DefaultProvider != "" {
+		payload.Type = null.StringFrom(u.cfg.LLM.DefaultProvider)
+	}
+
+	provider, err := u.providerRepository.First(ctx, payload)
+	if err != nil {
+		if stderrors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil
+		}
+		logger.Errorf("failed to load default ai connector: %s", err.Error())
+		return nil, errors.New(fiber.StatusInternalServerError, err)
+	}
+	return provider, nil
+}
+
+func (u *GitUsecase) defaultConnectorID(
+	ctx context.Context,
+) (null.Int, errors.IError) {
+	logger := log.WithContext(ctx)
+	setting, err := u.settingRepository.First(ctx, settingrpm.FindByPayload{
+		Type: null.StringFrom(string(constant.SettingTypeLLM)),
+		Key:  null.StringFrom(constant.SettingKeyLLMDefaultConnector),
+	})
+	if err != nil {
+		if stderrors.Is(err, gorm.ErrRecordNotFound) {
+			return null.Int{}, nil
+		}
+		logger.Errorf("failed to load default ai connector setting: %s", err.Error())
+		return null.Int{}, errors.New(fiber.StatusInternalServerError, err)
+	}
+	id, parseErr := strconv.ParseInt(setting.Value, 10, 64)
+	if parseErr != nil || id <= 0 {
+		return null.Int{}, nil
+	}
+	return null.IntFrom(id), nil
 }
 
 func (u *GitUsecase) syncGitRepositories(

@@ -7,6 +7,7 @@ import (
 	pkgrepository "github.com/miqdadyyy/reviewly/internal/pkg/repository"
 	repositoryrp "github.com/miqdadyyy/reviewly/internal/repository/repository"
 	repositoryrpm "github.com/miqdadyyy/reviewly/internal/repository/repository/models"
+	"gopkg.in/guregu/null.v4"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -116,6 +117,23 @@ func (r *Repository) UpdateStatus(
 		Model(&repositoryrpm.Repository{}).
 		Where("id = ?", id).
 		Update("status", status).Error
+}
+
+func (r *Repository) UpdateAIConnector(
+	ctx context.Context,
+	id int64,
+	aiConnectorID null.Int,
+	opts ...pkgrepository.Options,
+) (err error) {
+	db := r.GetDatabaseInstance(opts...)
+	var value any
+	if aiConnectorID.Valid {
+		value = aiConnectorID.Int64
+	}
+	return db.WithContext(ctx).
+		Model(&repositoryrpm.Repository{}).
+		Where("id = ?", id).
+		Update("ai_connector_id", value).Error
 }
 
 func (r *Repository) DeleteByProvider(

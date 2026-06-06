@@ -13,6 +13,8 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/miqdadyyy/reviewly/internal/constant"
+	"github.com/miqdadyyy/reviewly/internal/pkg/config"
+	"github.com/miqdadyyy/reviewly/internal/pkg/errors"
 	pubsubmocks "github.com/miqdadyyy/reviewly/internal/pkg/pubsub/mocks"
 	pkgrepository "github.com/miqdadyyy/reviewly/internal/pkg/repository"
 	providerrpmocks "github.com/miqdadyyy/reviewly/internal/repository/provider/mocks"
@@ -21,6 +23,8 @@ import (
 	repositoryrpm "github.com/miqdadyyy/reviewly/internal/repository/repository/models"
 	reviewrpi "github.com/miqdadyyy/reviewly/internal/repository/review/implementation"
 	reviewrpm "github.com/miqdadyyy/reviewly/internal/repository/review/models"
+	settingrpmocks "github.com/miqdadyyy/reviewly/internal/repository/setting/mocks"
+	settingrpm "github.com/miqdadyyy/reviewly/internal/repository/setting/models"
 	gitmocks "github.com/miqdadyyy/reviewly/internal/services/git/mocks"
 	gitsm "github.com/miqdadyyy/reviewly/internal/services/git/models"
 	llmmocks "github.com/miqdadyyy/reviewly/internal/services/llm/mocks"
@@ -34,6 +38,7 @@ func TestNewReviewUsecase(t *testing.T) {
 	pubSubClient := pubsubmocks.NewMockIPubSub(t)
 	providerRepository := providerrpmocks.NewMockIProviderRepository(t)
 	gitRepository := repositoryrpi.NewRepository(&pkgrepository.BaseRepository{})
+	settingRepository := settingrpmocks.NewMockISettingRepository(t)
 	reviewRepository := reviewrpi.NewReviewRepository(&pkgrepository.BaseRepository{})
 	reviewResultItemRepository := reviewrpi.NewReviewResultItemRepository(
 		&pkgrepository.BaseRepository{},
@@ -43,9 +48,11 @@ func TestNewReviewUsecase(t *testing.T) {
 	llmServiceFactory := llmmocks.NewMockILLMFactory(t)
 
 	got := NewReviewUsecase(
+		config.Config{},
 		pubSubClient,
 		providerRepository,
 		gitRepository,
+		settingRepository,
 		reviewRepository,
 		reviewResultItemRepository,
 		reviewMethodServiceFactory,
@@ -58,11 +65,102 @@ func TestNewReviewUsecase(t *testing.T) {
 	assert.Same(t, pubSubClient, usecase.pubSubClient)
 	assert.Same(t, providerRepository, usecase.providerRepository)
 	assert.Same(t, gitRepository, usecase.gitRepository)
+	assert.Same(t, settingRepository, usecase.settingRepository)
 	assert.Same(t, reviewRepository, usecase.reviewRepository)
 	assert.Same(t, reviewResultItemRepository, usecase.reviewResultItemRepository)
 	assert.Same(t, reviewMethodServiceFactory, usecase.reviewMethodServiceFactory)
 	assert.Same(t, gitHostServiceFactory, usecase.gitHostServiceFactory)
 	assert.Same(t, llmServiceFactory, usecase.llmServiceFactory)
+}
+
+func TestReviewUsecase_resolveRepositoryLLMProviderID(t *testing.T) {
+	aiCategory := null.StringFrom(string(constant.ProviderCategoryAI))
+	defaultConnectorPayload := settingrpm.FindByPayload{
+		Type: null.StringFrom(string(constant.SettingTypeLLM)),
+		Key:  null.StringFrom(constant.SettingKeyLLMDefaultConnector),
+	}
+
+	t.Run("[success-1] uses explicit repository ai connector", func(t *testing.T) {
+		providerRepository := providerrpmocks.NewMockIProviderRepository(t)
+		usecase := &ReviewUsecase{providerRepository: providerRepository}
+
+		got, errs := usecase.resolveRepositoryLLMProviderID(
+			reviewCtx,
+			&repositoryrpm.Repository{ID: 7, AIConnectorID: null.IntFrom(42)},
+		)
+
+		require.Nil(t, errs)
+		assert.Equal(t, int64(42), got)
+	})
+
+	t.Run("[success-2] falls back to stored default connector", func(t *testing.T) {
+		providerRepository := providerrpmocks.NewMockIProviderRepository(t)
+		settingRepository := settingrpmocks.NewMockISettingRepository(t)
+		settingRepository.On("First", reviewCtx, defaultConnectorPayload).
+			Return(&settingrpm.Setting{Value: "15"}, nil)
+		providerRepository.On("First", reviewCtx, providerrpm.FindByPayload{
+			ID:       null.IntFrom(15),
+			Category: aiCategory,
+		}).Return(&providerrpm.Provider{ID: 15}, nil)
+		usecase := &ReviewUsecase{
+			providerRepository: providerRepository,
+			settingRepository:  settingRepository,
+		}
+
+		got, errs := usecase.resolveRepositoryLLMProviderID(
+			reviewCtx,
+			&repositoryrpm.Repository{ID: 7},
+		)
+
+		require.Nil(t, errs)
+		assert.Equal(t, int64(15), got)
+	})
+
+	t.Run("[success-3] falls back to configured default provider", func(t *testing.T) {
+		providerRepository := providerrpmocks.NewMockIProviderRepository(t)
+		settingRepository := settingrpmocks.NewMockISettingRepository(t)
+		settingRepository.On("First", reviewCtx, defaultConnectorPayload).
+			Return(nil, gorm.ErrRecordNotFound)
+		providerRepository.On("First", reviewCtx, providerrpm.FindByPayload{
+			Category: aiCategory,
+			Type:     null.StringFrom("openai"),
+		}).Return(&providerrpm.Provider{ID: 9}, nil)
+		usecase := &ReviewUsecase{
+			cfg:                config.Config{LLM: config.LLMConfig{DefaultProvider: "openai"}},
+			providerRepository: providerRepository,
+			settingRepository:  settingRepository,
+		}
+
+		got, errs := usecase.resolveRepositoryLLMProviderID(
+			reviewCtx,
+			&repositoryrpm.Repository{ID: 7},
+		)
+
+		require.Nil(t, errs)
+		assert.Equal(t, int64(9), got)
+	})
+
+	t.Run("[failed-1] returns not configured when no default exists", func(t *testing.T) {
+		providerRepository := providerrpmocks.NewMockIProviderRepository(t)
+		settingRepository := settingrpmocks.NewMockISettingRepository(t)
+		settingRepository.On("First", reviewCtx, defaultConnectorPayload).
+			Return(nil, gorm.ErrRecordNotFound)
+		providerRepository.On("First", reviewCtx, providerrpm.FindByPayload{
+			Category: aiCategory,
+		}).Return(nil, gorm.ErrRecordNotFound)
+		usecase := &ReviewUsecase{
+			providerRepository: providerRepository,
+			settingRepository:  settingRepository,
+		}
+
+		_, errs := usecase.resolveRepositoryLLMProviderID(
+			reviewCtx,
+			&repositoryrpm.Repository{ID: 7},
+		)
+
+		require.NotNil(t, errs)
+		assert.Equal(t, errors.ErrAIConnectorNotConfigured.Error(), errs.GetMessage())
+	})
 }
 
 func TestReviewUsecase_ProcessReviewPersistsReviewAndPublishesReviewID(t *testing.T) {

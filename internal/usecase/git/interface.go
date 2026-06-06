@@ -43,6 +43,10 @@ type IGitUsecase interface {
 		ctx context.Context,
 		request gitucm.UpdateGitRepositoryStatusRequest,
 	) (errs errors.IError)
+	UpdateGitRepositoryAIConnector(
+		ctx context.Context,
+		request gitucm.UpdateGitRepositoryAIConnectorRequest,
+	) (errs errors.IError)
 	DisconnectGitRepository(
 		ctx context.Context,
 		request gitucm.DisconnectGitRepositoryRequest,

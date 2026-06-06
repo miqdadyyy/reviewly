@@ -193,6 +193,30 @@ func (h *Handler) HandleUpdateGitRepositoryStatus(ctx fiber.Ctx) error {
 	return response.New(fiber.StatusOK, "OK", nil).Render(ctx)
 }
 
+func (h *Handler) HandleUpdateGitRepositoryAIConnector(ctx fiber.Ctx) error {
+	id, err := strconv.ParseInt(ctx.Params("id"), 10, 64)
+	if err != nil {
+		return response.New(fiber.StatusBadRequest, "invalid git id", nil).Render(ctx)
+	}
+
+	var req gitucm.UpdateGitRepositoryAIConnectorRequest
+	if err := ctx.Bind().Body(&req); err != nil {
+		return response.New(fiber.StatusBadRequest, err.Error(), nil).Render(ctx)
+	}
+
+	req.ID = id
+	if err := h.validator.ValidateStruct(req); err != nil {
+		return response.New(fiber.StatusUnprocessableEntity, fiber.ErrUnprocessableEntity.Error(), err).
+			Render(ctx)
+	}
+
+	if errs := h.gitUsecase.UpdateGitRepositoryAIConnector(ctx.Context(), req); errs != nil {
+		return response.New(errs.GetHttpCode(), errs.GetMessage(), nil).Render(ctx)
+	}
+
+	return response.New(fiber.StatusOK, "OK", nil).Render(ctx)
+}
+
 func (h *Handler) HandleProcessWebhook(ctx fiber.Ctx) error {
 	var req gitucm.ProcessIncomingWebhookRequest
 	req.Provider = ctx.Params("provider")

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { Fragment, type ReactNode, useEffect, useMemo, useState } from "react"
 import { useParams } from "react-router-dom"
 
 import { DiffLine } from "@/components/diff-line"
@@ -57,12 +57,170 @@ function providerLabel(providerType: string) {
   }
 }
 
+function renderInlineMarkdown(text: string): ReactNode[] {
+  const parts = text.split(/(\*\*[^*]+\*\*)/g)
+  return parts.map((part, index) => {
+    if (part.startsWith("**") && part.endsWith("**")) {
+      return (
+        <strong
+          key={`${part}-${index}`}
+          className="font-semibold text-foreground"
+        >
+          {part.slice(2, -2)}
+        </strong>
+      )
+    }
+    return <Fragment key={`${part}-${index}`}>{part}</Fragment>
+  })
+}
+
+function MarkdownBlock({ value }: { value: string }) {
+  const blocks = useMemo(() => parseMarkdownBlocks(value), [value])
+  if (blocks.length === 0) {
+    return null
+  }
+
+  return (
+    <div className="space-y-3 text-sm leading-6 text-muted-foreground">
+      {blocks.map((block, index) => {
+        switch (block.type) {
+          case "heading":
+            return (
+              <h3
+                key={index}
+                className="text-base font-semibold text-foreground"
+              >
+                {renderInlineMarkdown(block.content)}
+              </h3>
+            )
+          case "bullet":
+            return (
+              <ul key={index} className="list-disc space-y-1 pl-5">
+                {block.items.map((item, itemIndex) => (
+                  <li key={itemIndex}>{renderInlineMarkdown(item)}</li>
+                ))}
+              </ul>
+            )
+          case "code":
+            return (
+              <div
+                key={index}
+                className="overflow-hidden rounded-lg border border-border/80 bg-background"
+              >
+                {block.language ? (
+                  <div className="border-b border-border/80 bg-muted/50 px-3 py-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                    {block.language}
+                  </div>
+                ) : null}
+                <pre className="overflow-x-auto p-3 text-xs leading-5 text-foreground">
+                  <code>{block.content}</code>
+                </pre>
+              </div>
+            )
+          default:
+            return <p key={index}>{renderInlineMarkdown(block.content)}</p>
+        }
+      })}
+    </div>
+  )
+}
+
+type MarkdownBlockModel =
+  | { type: "paragraph"; content: string }
+  | { type: "heading"; content: string }
+  | { type: "bullet"; items: string[] }
+  | { type: "code"; content: string; language: string }
+
+function parseMarkdownBlocks(value: string): MarkdownBlockModel[] {
+  const lines = value.replace(/\r\n/g, "\n").split("\n")
+  const blocks: MarkdownBlockModel[] = []
+  let paragraph: string[] = []
+  let bullets: string[] = []
+  let codeLines: string[] = []
+  let codeLanguage = ""
+
+  const flushParagraph = () => {
+    if (paragraph.length > 0) {
+      blocks.push({ type: "paragraph", content: paragraph.join(" ") })
+      paragraph = []
+    }
+  }
+  const flushBullets = () => {
+    if (bullets.length > 0) {
+      blocks.push({ type: "bullet", items: bullets })
+      bullets = []
+    }
+  }
+
+  for (const line of lines) {
+    const trimmed = line.trim()
+    if (codeLanguage !== "" || trimmed.startsWith("```")) {
+      if (trimmed.startsWith("```")) {
+        if (codeLanguage === "") {
+          flushParagraph()
+          flushBullets()
+          codeLanguage = trimmed.slice(3).trim() || "code"
+          codeLines = []
+        } else {
+          blocks.push({
+            type: "code",
+            language: codeLanguage,
+            content: codeLines.join("\n"),
+          })
+          codeLanguage = ""
+          codeLines = []
+        }
+        continue
+      }
+      codeLines.push(line)
+      continue
+    }
+
+    if (trimmed === "") {
+      flushParagraph()
+      flushBullets()
+      continue
+    }
+
+    if (trimmed.startsWith("#")) {
+      flushParagraph()
+      flushBullets()
+      blocks.push({ type: "heading", content: trimmed.replace(/^#+\s*/, "") })
+      continue
+    }
+
+    if (
+      trimmed.startsWith("- ") ||
+      trimmed.startsWith("* ") ||
+      trimmed.startsWith("• ")
+    ) {
+      flushParagraph()
+      bullets.push(trimmed.slice(2).trim())
+      continue
+    }
+
+    flushBullets()
+    paragraph.push(trimmed)
+  }
+
+  if (codeLanguage !== "") {
+    blocks.push({
+      type: "code",
+      language: codeLanguage,
+      content: codeLines.join("\n"),
+    })
+  }
+  flushParagraph()
+  flushBullets()
+  return blocks
+}
+
 export function DetailScreen({ onHeaderUpdate }: DetailScreenProps) {
   const { review_id: rawReviewID } = useParams()
   const reviewID = rawReviewID ? Number(rawReviewID) : null
   const validReviewID = Number.isFinite(reviewID) ? reviewID : null
   const { data: review, isLoading, error } = useReviewDetail(validReviewID)
-  const [activeFile, setActiveFile] = useState<string | null>(null)
+  const [selectedFile, setSelectedFile] = useState<string | null>(null)
 
   const groupedItems = useMemo(() => {
     const groups = new Map<string, ReviewResultItem[]>()
@@ -77,11 +235,11 @@ export function DetailScreen({ onHeaderUpdate }: DetailScreenProps) {
     }))
   }, [review?.items])
 
-  useEffect(() => {
-    if (!activeFile && groupedItems.length > 0) {
-      setActiveFile(groupedItems[0].filePath)
-    }
-  }, [activeFile, groupedItems])
+  const activeFile = groupedItems.some(
+    (group) => group.filePath === selectedFile
+  )
+    ? selectedFile
+    : (groupedItems[0]?.filePath ?? null)
 
   useEffect(() => {
     if (!review) return
@@ -132,7 +290,7 @@ export function DetailScreen({ onHeaderUpdate }: DetailScreenProps) {
               <button
                 key={file.filePath}
                 type="button"
-                onClick={() => setActiveFile(file.filePath)}
+                onClick={() => setSelectedFile(file.filePath)}
                 className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm ${
                   file.filePath === activeFile
                     ? "bg-primary text-primary-foreground"
@@ -177,8 +335,8 @@ export function DetailScreen({ onHeaderUpdate }: DetailScreenProps) {
                   {statusLabel(item.status)}
                 </ToneBadge>
               </div>
-              <div className="mt-3 text-sm whitespace-pre-wrap text-muted-foreground">
-                {item.content}
+              <div className="mt-3">
+                <MarkdownBlock value={item.content} />
               </div>
               {item.provider_comment_url ? (
                 <Button
@@ -227,8 +385,10 @@ export function DetailScreen({ onHeaderUpdate }: DetailScreenProps) {
             </div>
             <div className="rounded-lg border border-border/80 bg-muted/20 p-4">
               <p className="font-medium">Summary</p>
-              <div className="mt-3 text-sm whitespace-pre-wrap text-muted-foreground">
-                {review.summary || "No summary stored for this review."}
+              <div className="mt-3">
+                <MarkdownBlock
+                  value={review.summary || "No summary stored for this review."}
+                />
               </div>
             </div>
             <div className="flex gap-3">

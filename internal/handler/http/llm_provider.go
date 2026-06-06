@@ -84,12 +84,12 @@ func (h *Handler) HandleUpdateConnector(ctx fiber.Ctx) error {
 		return response.New(fiber.StatusBadRequest, err.Error(), nil).Render(ctx)
 	}
 
+	request.ID = id
 	if err := h.validator.ValidateStruct(request); err != nil {
 		return response.New(fiber.StatusUnprocessableEntity, fiber.ErrUnprocessableEntity.Error(), err).
 			Render(ctx)
 	}
 
-	request.ID = id
 	resp, errs := h.llmConnectorUsecase.UpdateLLMProvider(ctx.Context(), request)
 	if errs != nil {
 		return response.New(errs.GetHttpCode(), errs.GetMessage(), nil).Render(ctx)

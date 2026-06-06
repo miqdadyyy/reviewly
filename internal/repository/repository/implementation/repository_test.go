@@ -335,6 +335,29 @@ func TestRepository_UpdateStatus(t *testing.T) {
 	assert.Equal(t, constant.GitStatusActive, got.Status)
 }
 
+func TestRepository_UpdateAIConnector(t *testing.T) {
+	repo, db := newRepository(t)
+	provider := seedProvider(t, db, "GitHub", constant.ProviderTypeGitHub)
+	aiProvider := seedAIProvider(t, db)
+	item := newRepositoryModel(provider.ID, "git-1", "miqdadyyy/reviewly")
+	require.NoError(t, db.Create(item).Error)
+
+	err := repo.UpdateAIConnector(mockCtx, item.ID, null.IntFrom(aiProvider.ID))
+
+	require.NoError(t, err)
+	var got repositoryrpm.Repository
+	require.NoError(t, db.First(&got, item.ID).Error)
+	require.True(t, got.AIConnectorID.Valid)
+	assert.Equal(t, aiProvider.ID, got.AIConnectorID.Int64)
+
+	err = repo.UpdateAIConnector(mockCtx, item.ID, null.Int{})
+
+	require.NoError(t, err)
+	var cleared repositoryrpm.Repository
+	require.NoError(t, db.First(&cleared, item.ID).Error)
+	assert.False(t, cleared.AIConnectorID.Valid)
+}
+
 func TestRepository_DeleteByProvider(t *testing.T) {
 	repo, db := newRepository(t)
 	provider := seedProvider(t, db, "GitHub", constant.ProviderTypeGitHub)

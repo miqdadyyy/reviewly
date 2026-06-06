@@ -83,7 +83,8 @@ type (
 	}
 
 	ListGitRepositoriesResponse struct {
-		Repositories []RepositoryListItem `json:"repositories"`
+		Repositories       []RepositoryListItem `json:"repositories"`
+		DefaultAIConnector *AIConnectorListItem `json:"default_ai_connector"`
 	}
 
 	UpdateGitRepositoryStatusRequest struct {
@@ -91,25 +92,38 @@ type (
 		Status int   `json:"status" validate:"required"`
 	}
 
+	UpdateGitRepositoryAIConnectorRequest struct {
+		ID            int64    `json:"id"`
+		AIConnectorID null.Int `json:"ai_connector_id"`
+	}
+
 	DisconnectGitRepositoryRequest struct {
 		ID int64 `json:"id"`
 	}
 
 	RepositoryListItem struct {
-		ID            int64      `json:"id"`
-		ProviderID    int64      `json:"provider_id"`
-		ProviderType  string     `json:"provider_type"`
-		ProviderName  string     `json:"provider_name"`
-		ExternalID    string     `json:"external_id"`
-		Name          string     `json:"name"`
-		FullName      string     `json:"full_name"`
-		Owner         string     `json:"owner"`
-		DefaultBranch string     `json:"default_branch"`
-		Language      string     `json:"language"`
-		Private       bool       `json:"private"`
-		Status        int        `json:"status"`
-		HTMLURL       string     `json:"html_url"`
-		LastSyncedAt  *time.Time `json:"last_synced_at"`
+		ID            int64       `json:"id"`
+		ProviderID    int64       `json:"provider_id"`
+		ProviderType  string      `json:"provider_type"`
+		ProviderName  string      `json:"provider_name"`
+		AIConnectorID *int64      `json:"ai_connector_id"`
+		AIConnector   null.String `json:"ai_connector_name"`
+		ExternalID    string      `json:"external_id"`
+		Name          string      `json:"name"`
+		FullName      string      `json:"full_name"`
+		Owner         string      `json:"owner"`
+		DefaultBranch string      `json:"default_branch"`
+		Language      string      `json:"language"`
+		Private       bool        `json:"private"`
+		Status        int         `json:"status"`
+		HTMLURL       string      `json:"html_url"`
+		LastSyncedAt  *time.Time  `json:"last_synced_at"`
+	}
+
+	AIConnectorListItem struct {
+		ID           int64  `json:"id"`
+		ProviderType string `json:"provider_type"`
+		Name         string `json:"name"`
 	}
 
 	ProcessIncomingWebhookRequest struct {

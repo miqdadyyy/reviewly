@@ -9,14 +9,24 @@ import type {
   RegisterProviderRequest,
   RegisterProviderResponse,
   Repo,
+  RepoAIConnector,
+  UpdateRepoAIConnectorRequest,
 } from "@/lib/types"
+
+export interface ReposQueryData {
+  repositories: Repo[]
+  defaultAIConnector: RepoAIConnector | null
+}
 
 export function useRepos() {
   return useQuery({
     queryKey: ["repos"],
-    queryFn: async (): Promise<Repo[]> => {
+    queryFn: async (): Promise<ReposQueryData> => {
       const resp = await apiGet<ListGitRepositoriesResponse>("/git/")
-      return resp.repositories ?? []
+      return {
+        repositories: resp.repositories ?? [],
+        defaultAIConnector: resp.default_ai_connector ?? null,
+      }
     },
   })
 }
@@ -54,6 +64,22 @@ export function useUpdateRepoStatus() {
   return useMutation({
     mutationFn: ({ id, status }: { id: number; status: number }) =>
       apiPut(`/git/${id}/status`, { status }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["repos"] })
+    },
+  })
+}
+
+export function useUpdateRepoAIConnector() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      id,
+      body,
+    }: {
+      id: number
+      body: UpdateRepoAIConnectorRequest
+    }) => apiPut(`/git/${id}/ai-connector`, body),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["repos"] })
     },
