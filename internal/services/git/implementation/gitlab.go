@@ -201,7 +201,7 @@ func (s *GitlabGitService) VerifyWebhook(
 			fmt.Errorf("gitlab webhook secret is not configured"),
 		)
 	}
-	received := header(req.Headers, "x-gitlab-token")
+	received := req.Headers["x-gitlab-token"]
 	if subtle.ConstantTimeCompare([]byte(received), []byte(s.meta.WebhookSecret.String)) != 1 {
 		return errors.New(fiber.StatusUnauthorized, fmt.Errorf("invalid gitlab webhook token"))
 	}
@@ -212,7 +212,7 @@ func (s *GitlabGitService) ParseWebhook(
 	_ context.Context,
 	req gitsm.WebhookRequest,
 ) (*gitsm.WebhookEvent, errors.IError) {
-	if header(req.Headers, "x-gitlab-event") != "Merge Request Hook" {
+	if req.Headers["x-gitlab-event"] != "Merge Request Hook" {
 		return &gitsm.WebhookEvent{
 			Type:     constant.GitWebhookEventUnsupported,
 			Provider: constant.ProviderTypeGitLab,

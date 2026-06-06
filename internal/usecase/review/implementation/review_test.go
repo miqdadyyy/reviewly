@@ -8,6 +8,9 @@ import (
 	"github.com/stretchr/testify/require"
 
 	pubsubmocks "github.com/miqdadyyy/reviewly/internal/pkg/pubsub/mocks"
+	providerrpmocks "github.com/miqdadyyy/reviewly/internal/repository/provider/mocks"
+	gitmocks "github.com/miqdadyyy/reviewly/internal/services/git/mocks"
+	llmmocks "github.com/miqdadyyy/reviewly/internal/services/llm/mocks"
 	reviewsvmocks "github.com/miqdadyyy/reviewly/internal/services/review/mocks"
 	reviewucm "github.com/miqdadyyy/reviewly/internal/usecase/review/models"
 )
@@ -19,23 +22,41 @@ func newReviewUsecase(
 ) (*ReviewUsecase, *pubsubmocks.MockIPubSub, *reviewsvmocks.MockIReviewMethodServiceFactory) {
 	t.Helper()
 	pubSubClient := pubsubmocks.NewMockIPubSub(t)
+	providerRepository := providerrpmocks.NewMockIProviderRepository(t)
 	reviewMethodServiceFactory := reviewsvmocks.NewMockIReviewMethodServiceFactory(t)
+	gitHostServiceFactory := gitmocks.NewMockIGitFactory(t)
+	llmServiceFactory := llmmocks.NewMockILLMFactory(t)
 	return &ReviewUsecase{
 		pubSubClient:               pubSubClient,
+		providerRepository:         providerRepository,
 		reviewMethodServiceFactory: reviewMethodServiceFactory,
+		gitHostServiceFactory:      gitHostServiceFactory,
+		llmServiceFactory:          llmServiceFactory,
 	}, pubSubClient, reviewMethodServiceFactory
 }
 
 func TestNewReviewUsecase(t *testing.T) {
 	pubSubClient := pubsubmocks.NewMockIPubSub(t)
+	providerRepository := providerrpmocks.NewMockIProviderRepository(t)
 	reviewMethodServiceFactory := reviewsvmocks.NewMockIReviewMethodServiceFactory(t)
+	gitHostServiceFactory := gitmocks.NewMockIGitFactory(t)
+	llmServiceFactory := llmmocks.NewMockILLMFactory(t)
 
-	got := NewReviewUsecase(pubSubClient, reviewMethodServiceFactory)
+	got := NewReviewUsecase(
+		pubSubClient,
+		providerRepository,
+		reviewMethodServiceFactory,
+		gitHostServiceFactory,
+		llmServiceFactory,
+	)
 
 	usecase, ok := got.(*ReviewUsecase)
 	require.True(t, ok)
 	assert.Same(t, pubSubClient, usecase.pubSubClient)
+	assert.Same(t, providerRepository, usecase.providerRepository)
 	assert.Same(t, reviewMethodServiceFactory, usecase.reviewMethodServiceFactory)
+	assert.Same(t, gitHostServiceFactory, usecase.gitHostServiceFactory)
+	assert.Same(t, llmServiceFactory, usecase.llmServiceFactory)
 }
 
 // These methods currently panic with "implement me"; the panic assertions
@@ -45,12 +66,6 @@ func TestReviewUsecase_UnimplementedMethods(t *testing.T) {
 		name   string
 		invoke func(*ReviewUsecase)
 	}{
-		{
-			name: "ProcessReview panics until implemented",
-			invoke: func(u *ReviewUsecase) {
-				_, _ = u.ProcessReview(reviewCtx, reviewucm.ProcessReviewRequest{})
-			},
-		},
 		{
 			name: "UpdateCheckStatus panics until implemented",
 			invoke: func(u *ReviewUsecase) {

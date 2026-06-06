@@ -181,9 +181,7 @@ func TestVerifyHMACSHA256(t *testing.T) {
 	}
 }
 
-func TestHeaderAndFirstNonEmpty(t *testing.T) {
-	assert.Equal(t, "value", header(map[string]string{"key": "value"}, "key"))
-	assert.Empty(t, header(map[string]string{}, "key"))
+func TestFirstNonEmpty(t *testing.T) {
 	assert.Equal(t, "fallback", firstNonEmpty("", "fallback", "ignored"))
 	assert.Empty(t, firstNonEmpty("", ""))
 }

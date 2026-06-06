@@ -116,12 +116,11 @@ func (r *TwoPassReviewMethodService) StartReviewPullRequest(
 		return reviewsvm.StartReviewPullRequestResult{Summary: buildSummaryTemplate(nil)}, nil
 	}
 
-	type chunk = []reviewsvm.ReviewPullRequestItem
 	deepResults, perInputErrs := runBoundedParallel(
 		ctx,
 		flagged,
 		limit,
-		func(ctx context.Context, outcome triageOutcome) (chunk, error) {
+		func(ctx context.Context, outcome triageOutcome) (reviewChunk, error) {
 			l := log.WithContext(ctx)
 			f := outcome.File
 			content, fileErr := payload.GitService.GetFileContent(
@@ -130,14 +129,14 @@ func (r *TwoPassReviewMethodService) StartReviewPullRequest(
 			)
 			if fileErr != nil {
 				l.Warnf("review two_pass: fetch %s: %s", f.Path, fileErr.Error())
-				return nil, fileErr
+				return reviewChunk{}, fileErr
 			}
 			if content == nil {
-				return nil, nil
+				return reviewChunk{}, nil
 			}
 			if len(content.Content) > maxBytes || bytes.IndexByte(content.Content, 0) >= 0 {
 				l.Warnf("review two_pass: skip %s (oversized/binary)", f.Path)
-				return nil, nil
+				return reviewChunk{}, nil
 			}
 
 			req := llmsm.CompletionRequest{
@@ -160,15 +159,15 @@ func (r *TwoPassReviewMethodService) StartReviewPullRequest(
 			res, llmErr := payload.LLMService.Complete(ctx, req)
 			if llmErr != nil {
 				l.Warnf("review two_pass: deep llm error on %s: %s", f.Path, llmErr.Error())
-				return nil, llmErr
+				return reviewChunk{}, llmErr
 			}
 			if res == nil || strings.TrimSpace(res.Content) == "" {
-				return nil, nil
+				return reviewChunk{}, nil
 			}
 			parsed, parseErr := parseLLMReviewJSON(res.Content)
 			if parseErr != nil {
 				l.Warnf("review two_pass: parse json on %s: %s", f.Path, parseErr.Error())
-				return nil, parseErr
+				return reviewChunk{}, parseErr
 			}
 			items := toReviewItems(parsed)
 			for i := range items {
@@ -177,13 +176,15 @@ func (r *TwoPassReviewMethodService) StartReviewPullRequest(
 					items[i].Level = constant.ReviewIssueLevelCritical
 				}
 			}
-			return items, nil
+			return reviewChunk{Items: items, Summary: parsed.Summary}, nil
 		},
 	)
 
 	var items []reviewsvm.ReviewPullRequestItem
+	var summaries []string
 	for _, result := range deepResults {
-		items = append(items, result...)
+		items = append(items, result.Items...)
+		summaries = append(summaries, result.Summary)
 	}
 	if len(flagged) > 0 && len(perInputErrs) == len(flagged) {
 		return reviewsvm.StartReviewPullRequestResult{}, fmt.Errorf(
@@ -194,7 +195,7 @@ func (r *TwoPassReviewMethodService) StartReviewPullRequest(
 
 	logger.Infof("review two_pass: done items=%d failures=%d", len(items), len(perInputErrs))
 	return reviewsvm.StartReviewPullRequestResult{
-		Summary: buildSummaryTemplate(items),
+		Summary: buildSummaryTemplate(items, summaries...),
 		Items:   items,
 	}, nil
 }

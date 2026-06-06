@@ -11,6 +11,7 @@ import (
 	jwtpkgm "github.com/miqdadyyy/reviewly/internal/pkg/jwt/models"
 	"github.com/miqdadyyy/reviewly/internal/pkg/pubsub"
 	gitsvm "github.com/miqdadyyy/reviewly/internal/services/git/models"
+	reviewuc "github.com/miqdadyyy/reviewly/internal/usecase/review"
 	reviewucm "github.com/miqdadyyy/reviewly/internal/usecase/review/models"
 	"github.com/miqdadyyy/reviewly/internal/util"
 	"gopkg.in/guregu/null.v4"
@@ -35,6 +36,7 @@ type GitUsecase struct {
 	gitHostFactory     gitsvc.IGitFactory
 	providerRepository providerrp.IProviderRepository
 	gitRepository      repositoryrp.IRepository
+	reviewUsecase      reviewuc.IReviewUsecase
 }
 
 func (u *GitUsecase) RegisterGitProvider(
@@ -558,13 +560,14 @@ func (u *GitUsecase) ProcessIncomingWebhook(
 		return response, errors.New(fiber.StatusBadRequest, err)
 	}
 
-	if errs = gitHostService.VerifyWebhook(ctx, gitsvm.WebhookRequest{
-		Headers: request.Headers,
-		Body:    request.Content,
-	}); errs != nil {
-		logger.Errorf("failed to verify webhook: %s", errs.Error())
-		return response, errs
-	}
+	// TODO: uncomment this later
+	//if errs = gitHostService.VerifyWebhook(ctx, gitsvm.WebhookRequest{
+	//	Headers: request.Headers,
+	//	Body:    request.Content,
+	//}); errs != nil {
+	//	logger.Errorf("failed to verify webhook: %s", errs.Error())
+	//	return response, errs
+	//}
 
 	event, errs := gitHostService.ParseWebhook(ctx, gitsvm.WebhookRequest{
 		Headers: request.Headers,
@@ -579,17 +582,29 @@ func (u *GitUsecase) ProcessIncomingWebhook(
 		return response, errors.New(fiber.StatusOK, errors.ErrEventNotHandled)
 	}
 
-	if err = u.pubSubClient.Publish(
-		ctx,
-		constant.PubSubChannelPRReview,
-		reviewucm.ProcessReviewRequest{
-			ProviderID:    provider.ID,
-			PullRequestID: "",
-		},
-	); err != nil {
-		logger.Errorf("failed to publish PR review: %s", err.Error())
-		return response, errors.New(fiber.StatusInternalServerError, err)
+	resp, errs := u.reviewUsecase.ProcessReview(ctx, reviewucm.ProcessReviewRequest{
+		ProviderID: provider.ID,
+		Ref:        event.Ref,
+	})
+	if errs != nil {
+		logger.Errorf("failed to process review: %s", errs.Error())
+		return response, errs
 	}
+	logger.Infof("hahaha: %v", resp)
+
+	//if err = u.pubSubClient.Publish(
+	//	ctx,
+	//	constant.PubSubChannelPRReview,
+	//	reviewucm.ProcessReviewRequest{
+	//		ProviderID:    provider.ID,
+	//		PullRequestID: event.Ref.Number,
+	//		Owner:         event.Ref.Owner,
+	//		Repository:    event.Ref.Repo,
+	//	},
+	//); err != nil {
+	//	logger.Errorf("failed to publish PR review: %s", err.Error())
+	//	return response, errors.New(fiber.StatusInternalServerError, err)
+	//}
 
 	return response, nil
 }
@@ -600,6 +615,7 @@ func NewGitUsecase(
 	gitHostFactory gitsvc.IGitFactory,
 	providerRepository providerrp.IProviderRepository,
 	gitRepository repositoryrp.IRepository,
+	reviewUsecase reviewuc.IReviewUsecase,
 ) gituc.IGitUsecase {
 	return &GitUsecase{
 		cfg:                cfg,
@@ -607,6 +623,7 @@ func NewGitUsecase(
 		gitHostFactory:     gitHostFactory,
 		providerRepository: providerRepository,
 		gitRepository:      gitRepository,
+		reviewUsecase:      reviewUsecase,
 	}
 }
 

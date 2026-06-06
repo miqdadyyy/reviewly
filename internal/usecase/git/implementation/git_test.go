@@ -26,6 +26,8 @@ import (
 	gitsmocks "github.com/miqdadyyy/reviewly/internal/services/git/mocks"
 	gitsm "github.com/miqdadyyy/reviewly/internal/services/git/models"
 	gitucm "github.com/miqdadyyy/reviewly/internal/usecase/git/models"
+	reviewucmocks "github.com/miqdadyyy/reviewly/internal/usecase/review/mocks"
+	reviewucm "github.com/miqdadyyy/reviewly/internal/usecase/review/models"
 )
 
 const (
@@ -41,6 +43,7 @@ type gitMocks struct {
 	gitHostFactory     *gitsmocks.MockIGitFactory
 	providerRepository *providerrpmocks.MockIProviderRepository
 	gitRepository      *repositoryrpmocks.MockIRepository
+	reviewUsecase      *reviewucmocks.MockIReviewUsecase
 }
 
 func newGitUsecase(t *testing.T) (*GitUsecase, gitMocks) {
@@ -52,6 +55,7 @@ func newGitUsecase(t *testing.T) (*GitUsecase, gitMocks) {
 		gitHostFactory:     gitsmocks.NewMockIGitFactory(t),
 		providerRepository: providerrpmocks.NewMockIProviderRepository(t),
 		gitRepository:      repositoryrpmocks.NewMockIRepository(t),
+		reviewUsecase:      reviewucmocks.NewMockIReviewUsecase(t),
 	}
 
 	return &GitUsecase{
@@ -64,6 +68,7 @@ func newGitUsecase(t *testing.T) (*GitUsecase, gitMocks) {
 		gitHostFactory:     m.gitHostFactory,
 		providerRepository: m.providerRepository,
 		gitRepository:      m.gitRepository,
+		reviewUsecase:      m.reviewUsecase,
 	}, m
 }
 
@@ -108,9 +113,17 @@ func TestNewGitUsecase(t *testing.T) {
 	gitHostFactory := gitsmocks.NewMockIGitFactory(t)
 	providerRepository := providerrpmocks.NewMockIProviderRepository(t)
 	gitRepository := repositoryrpmocks.NewMockIRepository(t)
+	reviewUsecase := reviewucmocks.NewMockIReviewUsecase(t)
 	cfg := config.Config{OAuth: config.OAuthConfig{DashboardURL: mockDashboard}}
 
-	got := NewGitUsecase(cfg, jwtClient, gitHostFactory, providerRepository, gitRepository)
+	got := NewGitUsecase(
+		cfg,
+		jwtClient,
+		gitHostFactory,
+		providerRepository,
+		gitRepository,
+		reviewUsecase,
+	)
 
 	usecase, ok := got.(*GitUsecase)
 	require.True(t, ok)
@@ -118,6 +131,7 @@ func TestNewGitUsecase(t *testing.T) {
 	assert.Same(t, gitHostFactory, usecase.gitHostFactory)
 	assert.Same(t, providerRepository, usecase.providerRepository)
 	assert.Same(t, gitRepository, usecase.gitRepository)
+	assert.Same(t, reviewUsecase, usecase.reviewUsecase)
 }
 
 func TestGitUsecase_RegisterGitProvider(t *testing.T) {
@@ -688,7 +702,7 @@ func TestGitUsecase_ProcessIncomingWebhook(t *testing.T) {
 			wantErr: apperrors.New(fiber.StatusBadRequest, stderrors.New("not found")),
 		},
 		{
-			name: "[failed-2] verify webhook fails",
+			name: "[failed-2] parse webhook fails",
 			req:  gitucm.ProcessIncomingWebhookRequest{Provider: "github", Content: []byte("{}")},
 			mock: func(m gitMocks) {
 				provider := providerWithMetadata(t, mockProviderID, constant.ProviderTypeGitHub)
@@ -696,10 +710,10 @@ func TestGitUsecase_ProcessIncomingWebhook(t *testing.T) {
 				m.providerRepository.On("First", mockCtx, mock.AnythingOfType("models.FindByPayload")).
 					Return(provider, nil)
 				m.gitHostFactory.On("ForProvider", provider, mock.Anything).Return(gitService, nil)
-				gitService.On("VerifyWebhook", mockCtx, mock.AnythingOfType("models.WebhookRequest")).
-					Return(apperrors.New(fiber.StatusUnauthorized, stderrors.New("bad signature")))
+				gitService.On("ParseWebhook", mockCtx, mock.Anything).
+					Return(nil, apperrors.New(fiber.StatusBadRequest, stderrors.New("bad payload")))
 			},
-			wantErr: apperrors.New(fiber.StatusUnauthorized, stderrors.New("bad signature")),
+			wantErr: apperrors.New(fiber.StatusBadRequest, stderrors.New("bad payload")),
 		},
 		{
 			name: "[failed-3] unsupported event returns not handled",
@@ -710,9 +724,7 @@ func TestGitUsecase_ProcessIncomingWebhook(t *testing.T) {
 				m.providerRepository.On("First", mockCtx, mock.AnythingOfType("models.FindByPayload")).
 					Return(provider, nil)
 				m.gitHostFactory.On("ForProvider", provider, mock.Anything).Return(gitService, nil)
-				gitService.On("VerifyWebhook", mockCtx, mock.AnythingOfType("models.WebhookRequest")).
-					Return(nil)
-				gitService.On("ParseWebhook", mockCtx, mock.AnythingOfType("models.WebhookRequest")).
+				gitService.On("ParseWebhook", mockCtx, mock.Anything).
 					Return(&gitsm.WebhookEvent{Type: constant.GitWebhookEventUnsupported}, nil)
 			},
 			wantErr: apperrors.New(fiber.StatusOK, apperrors.ErrEventNotHandled),
@@ -726,12 +738,19 @@ func TestGitUsecase_ProcessIncomingWebhook(t *testing.T) {
 				m.providerRepository.On("First", mockCtx, mock.AnythingOfType("models.FindByPayload")).
 					Return(provider, nil)
 				m.gitHostFactory.On("ForProvider", provider, mock.Anything).Return(gitService, nil)
-				gitService.On("VerifyWebhook", mockCtx, mock.AnythingOfType("models.WebhookRequest")).
-					Return(nil)
-				gitService.On("ParseWebhook", mockCtx, mock.AnythingOfType("models.WebhookRequest")).
-					Return(&gitsm.WebhookEvent{Type: constant.GitWebhookEventPullRequestOpened}, nil)
-				m.pubSubClient.On("Publish", mockCtx, constant.PubSubChannelPRReview, mock.Anything).
-					Return(nil)
+				gitService.On("ParseWebhook", mockCtx, mock.Anything).
+					Return(&gitsm.WebhookEvent{
+						Type: constant.GitWebhookEventPullRequestOpened,
+						Ref:  gitsm.PullRequestRef{Owner: "miqdadyyy", Repo: "reviewly", Number: 7},
+					}, nil)
+				m.reviewUsecase.On("ProcessReview", mockCtx, reviewucm.ProcessReviewRequest{
+					ProviderID: provider.ID,
+					Ref: gitsm.PullRequestRef{
+						Owner:  "miqdadyyy",
+						Repo:   "reviewly",
+						Number: 7,
+					},
+				}).Return(reviewucm.ProcessReviewResponse{}, nil)
 			},
 		},
 	}

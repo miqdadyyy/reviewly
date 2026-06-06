@@ -104,10 +104,6 @@ func verifyHMACSHA256(secret, signature string, body []byte) bool {
 	return hmac.Equal([]byte(expected), []byte(signature))
 }
 
-func header(headers map[string]string, key string) string {
-	return headers[key]
-}
-
 func firstNonEmpty(values ...string) string {
 	for _, v := range values {
 		if v != "" {

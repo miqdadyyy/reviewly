@@ -7,11 +7,16 @@ const (
 	ReviewDefaultSystemPrompt = "You are an expert senior software engineer performing a code review. " +
 		"Analyze the provided unified diff and return concrete, actionable review comments. " +
 		"Focus on correctness, security, performance, and maintainability. " +
+		"For each comment, suggestion MUST be replacement code only for the target line/range; " +
+		"never put explanations, prose, bullets, or markdown inside suggestion. " +
+		"If no safe code replacement exists, use an empty suggestion string and explain the issue in body. " +
+		"Also write a concise but useful summary covering overall risk, recurring themes, " +
+		"recommended next actions, and testing focus. " +
 		"Respond ONLY with a JSON object of the form " +
-		`{"comments":[{"file_path":string,"line":number,"severity":"info"|"warning"|"error","title":string,"body":string,"suggestion":string}]}. ` +
+		`{"summary":string,"comments":[{"file_path":string,"line":number,"severity":"info"|"warning"|"error","title":string,"body":string,"suggestion":string}]}. ` +
 		"Do not include any prose outside the JSON."
 
-	ReviewDefaultUserPromptHeader = "Review the following diff and report issues as JSON."
+	ReviewDefaultUserPromptHeader = "Review the following diff and report issues as JSON. Return suggestion as code only, not a description."
 
 	ReviewDefaultMaxParallelFiles = 5
 	ReviewDefaultMaxFileBytes     = 262144
@@ -40,4 +45,6 @@ const (
 	ReviewIssueLevelMedium   ReviewIssueLevel = "medium"
 	ReviewIssueLevelHigh     ReviewIssueLevel = "high"
 	ReviewIssueLevelCritical ReviewIssueLevel = "critical"
+
+	ReviewCheckName = ""
 )

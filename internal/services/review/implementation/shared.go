@@ -20,7 +20,13 @@ import (
 var jsonObjectRe = regexp.MustCompile(`(?s)\{.*\}`)
 
 type rawReviewComments struct {
+	Summary  string             `json:"summary"`
 	Comments []rawReviewComment `json:"comments"`
+}
+
+type reviewChunk struct {
+	Items   []reviewsvm.ReviewPullRequestItem
+	Summary string
 }
 
 type rawReviewComment struct {
@@ -127,8 +133,20 @@ func toReviewItems(raw rawReviewComments) []reviewsvm.ReviewPullRequestItem {
 	return out
 }
 
-func buildSummaryTemplate(items []reviewsvm.ReviewPullRequestItem) string {
+func buildSummaryTemplate(items []reviewsvm.ReviewPullRequestItem, summaries ...string) string {
+	var summaryParts []string
+	for _, summary := range summaries {
+		summary = strings.TrimSpace(summary)
+		if summary != "" {
+			summaryParts = append(summaryParts, summary)
+		}
+	}
+
 	if len(items) == 0 {
+		if len(summaryParts) > 0 {
+			return "## Review Summary\n\n" + strings.Join(summaryParts, "\n\n") +
+				"\n\n**Finding breakdown:** No issues found."
+		}
 		return "No issues found."
 	}
 	var crit, high, med, low int
@@ -144,10 +162,18 @@ func buildSummaryTemplate(items []reviewsvm.ReviewPullRequestItem) string {
 			low++
 		}
 	}
-	return fmt.Sprintf(
-		"Found %d issue(s): %d critical, %d high, %d medium, %d low.",
-		len(items), crit, high, med, low,
+	breakdown := fmt.Sprintf(
+		"**Finding breakdown:** %d issue(s): %d critical, %d high, %d medium, %d low.",
+		len(items),
+		crit,
+		high,
+		med,
+		low,
 	)
+	if len(summaryParts) == 0 {
+		return breakdown
+	}
+	return "## Review Summary\n\n" + strings.Join(summaryParts, "\n\n") + "\n\n" + breakdown
 }
 
 func normalizeParallelLimit(limit int) int {

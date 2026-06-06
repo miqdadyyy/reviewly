@@ -168,7 +168,7 @@ func (s *BitbucketGitService) VerifyWebhook(
 		)
 	}
 	signature := strings.TrimPrefix(
-		header(req.Headers, "x-hub-signature"),
+		req.Headers["x-hub-signature"],
 		constant.GitHubSignaturePrefix,
 	)
 	if !verifyHMACSHA256(s.meta.WebhookSecret.String, signature, req.Body) {
@@ -184,7 +184,7 @@ func (s *BitbucketGitService) ParseWebhook(
 	_ context.Context,
 	req gitsm.WebhookRequest,
 ) (*gitsm.WebhookEvent, errors.IError) {
-	eventKey := header(req.Headers, "x-event-key")
+	eventKey := req.Headers["x-event-key"]
 	eventType := mapBitbucketEvent(eventKey)
 	if eventType == constant.GitWebhookEventUnsupported {
 		return &gitsm.WebhookEvent{

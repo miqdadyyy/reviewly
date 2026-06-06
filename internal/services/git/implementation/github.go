@@ -248,9 +248,10 @@ func (s *GithubGitService) VerifyWebhook(
 	req gitsm.WebhookRequest,
 ) errors.IError {
 	signature := strings.TrimPrefix(
-		header(req.Headers, "x-hub-signature-256"),
+		req.Headers["x-hub-signature-256"],
 		constant.GitHubSignaturePrefix,
 	)
+
 	if !verifyHMACSHA256(s.meta.WebhookSecret, signature, req.Body) {
 		return errors.New(fiber.StatusUnauthorized, fmt.Errorf("invalid github webhook signature"))
 	}
@@ -261,7 +262,7 @@ func (s *GithubGitService) ParseWebhook(
 	_ context.Context,
 	req gitsm.WebhookRequest,
 ) (*gitsm.WebhookEvent, errors.IError) {
-	if header(req.Headers, "x-github-event") != "pull_request" {
+	if req.Headers["x-github-event"] != "pull_request" {
 		return &gitsm.WebhookEvent{
 			Type:     constant.GitWebhookEventUnsupported,
 			Provider: constant.ProviderTypeGitHub,

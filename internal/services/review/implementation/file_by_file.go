@@ -61,19 +61,18 @@ func (r *FileByFileReviewMethodService) StartReviewPullRequest(
 		len(files),
 	)
 
-	type chunk = []reviewsvm.ReviewPullRequestItem
 	results, perInputErrs := runBoundedParallel(
 		ctx,
 		files,
 		normalizeParallelLimit(cfg.MaxParallelFiles),
-		func(ctx context.Context, f *gitsm.ChangedFile) (chunk, error) {
+		func(ctx context.Context, f *gitsm.ChangedFile) (reviewChunk, error) {
 			l := log.WithContext(ctx)
 			if !f.Patch.Valid || strings.TrimSpace(f.Patch.String) == "" {
 				l.Warnf("review file_by_file: skip %s (no patch)", f.Path)
-				return nil, nil
+				return reviewChunk{}, nil
 			}
 			if f.ChangeType == constant.GitFileChangeRemoved {
-				return nil, nil
+				return reviewChunk{}, nil
 			}
 
 			content, fileErr := payload.GitService.GetFileContent(
@@ -82,11 +81,11 @@ func (r *FileByFileReviewMethodService) StartReviewPullRequest(
 			)
 			if fileErr != nil {
 				l.Warnf("review file_by_file: fetch %s: %s", f.Path, fileErr.Error())
-				return nil, fileErr
+				return reviewChunk{}, fileErr
 			}
 			if content == nil {
 				l.Warnf("review file_by_file: nil content %s", f.Path)
-				return nil, nil
+				return reviewChunk{}, nil
 			}
 			if len(content.Content) > maxBytes {
 				l.Warnf(
@@ -95,11 +94,11 @@ func (r *FileByFileReviewMethodService) StartReviewPullRequest(
 					len(content.Content),
 					maxBytes,
 				)
-				return nil, nil
+				return reviewChunk{}, nil
 			}
 			if bytes.IndexByte(content.Content, 0) >= 0 {
 				l.Warnf("review file_by_file: skip %s (binary)", f.Path)
-				return nil, nil
+				return reviewChunk{}, nil
 			}
 
 			req := llmsm.CompletionRequest{
@@ -121,28 +120,30 @@ func (r *FileByFileReviewMethodService) StartReviewPullRequest(
 			res, llmErr := payload.LLMService.Complete(ctx, req)
 			if llmErr != nil {
 				l.Warnf("review file_by_file: llm error on %s: %s", f.Path, llmErr.Error())
-				return nil, llmErr
+				return reviewChunk{}, llmErr
 			}
 			if res == nil || strings.TrimSpace(res.Content) == "" {
 				l.Warnf("review file_by_file: empty llm response on %s", f.Path)
-				return nil, nil
+				return reviewChunk{}, nil
 			}
 
 			parsed, parseErr := parseLLMReviewJSON(res.Content)
 			if parseErr != nil {
 				l.Warnf("review file_by_file: parse json on %s: %s", f.Path, parseErr.Error())
-				return nil, parseErr
+				return reviewChunk{}, parseErr
 			}
 			for i := range parsed.Comments {
 				parsed.Comments[i].FilePath = f.Path
 			}
-			return toReviewItems(parsed), nil
+			return reviewChunk{Items: toReviewItems(parsed), Summary: parsed.Summary}, nil
 		},
 	)
 
 	var items []reviewsvm.ReviewPullRequestItem
+	var summaries []string
 	for _, result := range results {
-		items = append(items, result...)
+		items = append(items, result.Items...)
+		summaries = append(summaries, result.Summary)
 	}
 
 	attempted := 0
@@ -161,7 +162,7 @@ func (r *FileByFileReviewMethodService) StartReviewPullRequest(
 
 	logger.Infof("review file_by_file: done items=%d failures=%d", len(items), len(perInputErrs))
 	return reviewsvm.StartReviewPullRequestResult{
-		Summary: buildSummaryTemplate(items),
+		Summary: buildSummaryTemplate(items, summaries...),
 		Items:   items,
 	}, nil
 }

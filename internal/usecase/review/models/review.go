@@ -1,9 +1,11 @@
 package models
 
+import gitsvm "github.com/miqdadyyy/reviewly/internal/services/git/models"
+
 type (
 	ProcessReviewRequest struct {
-		ProviderID    int64  `json:"provider_id"`
-		PullRequestID string `json:"pull_request_id"`
+		ProviderID int64                 `json:"provider_id"`
+		Ref        gitsvm.PullRequestRef `json:"ref"`
 	}
 
 	ProcessReviewResponse struct {

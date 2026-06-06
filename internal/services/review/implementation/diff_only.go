@@ -58,18 +58,17 @@ func (r *DiffOnlyReviewMethodService) StartReviewPullRequest(
 		len(files),
 	)
 
-	type chunk = []reviewsvm.ReviewPullRequestItem
 	results, perInputErrs := runBoundedParallel(
 		ctx,
 		files,
 		normalizeParallelLimit(cfg.MaxParallelFiles),
-		func(ctx context.Context, f *gitsm.ChangedFile) (chunk, error) {
+		func(ctx context.Context, f *gitsm.ChangedFile) (reviewChunk, error) {
 			if !f.Patch.Valid || strings.TrimSpace(f.Patch.String) == "" {
 				log.WithContext(ctx).Warnf("review diff_only: skip %s (no patch)", f.Path)
-				return nil, nil
+				return reviewChunk{}, nil
 			}
 			if f.ChangeType == constant.GitFileChangeRemoved {
-				return nil, nil
+				return reviewChunk{}, nil
 			}
 
 			req := llmsm.CompletionRequest{
@@ -92,29 +91,31 @@ func (r *DiffOnlyReviewMethodService) StartReviewPullRequest(
 			if llmErr != nil {
 				log.WithContext(ctx).
 					Warnf("review diff_only: llm error on %s: %s", f.Path, llmErr.Error())
-				return nil, llmErr
+				return reviewChunk{}, llmErr
 			}
 			if res == nil || strings.TrimSpace(res.Content) == "" {
 				log.WithContext(ctx).Warnf("review diff_only: empty llm response on %s", f.Path)
-				return nil, nil
+				return reviewChunk{}, nil
 			}
 
 			parsed, parseErr := parseLLMReviewJSON(res.Content)
 			if parseErr != nil {
 				log.WithContext(ctx).
 					Warnf("review diff_only: parse json on %s: %s", f.Path, parseErr.Error())
-				return nil, parseErr
+				return reviewChunk{}, parseErr
 			}
 			for i := range parsed.Comments {
 				parsed.Comments[i].FilePath = f.Path
 			}
-			return toReviewItems(parsed), nil
+			return reviewChunk{Items: toReviewItems(parsed), Summary: parsed.Summary}, nil
 		},
 	)
 
 	var items []reviewsvm.ReviewPullRequestItem
+	var summaries []string
 	for _, result := range results {
-		items = append(items, result...)
+		items = append(items, result.Items...)
+		summaries = append(summaries, result.Summary)
 	}
 
 	attempted := 0
@@ -133,7 +134,7 @@ func (r *DiffOnlyReviewMethodService) StartReviewPullRequest(
 
 	logger.Infof("review diff_only: done items=%d failures=%d", len(items), len(perInputErrs))
 	return reviewsvm.StartReviewPullRequestResult{
-		Summary: buildSummaryTemplate(items),
+		Summary: buildSummaryTemplate(items, summaries...),
 		Items:   items,
 	}, nil
 }

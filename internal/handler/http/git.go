@@ -2,6 +2,7 @@ package http
 
 import (
 	"strconv"
+	"strings"
 
 	"github.com/gofiber/fiber/v3"
 	"gopkg.in/guregu/null.v4"
@@ -198,7 +199,7 @@ func (h *Handler) HandleProcessWebhook(ctx fiber.Ctx) error {
 	req.Content = ctx.Body()
 	req.Headers = make(map[string]string)
 	ctx.Request().Header.VisitAll(func(k, v []byte) {
-		req.Headers[string(k)] = string(v)
+		req.Headers[strings.ToLower(string(k))] = string(v)
 	})
 
 	if err := h.validator.ValidateStruct(req); err != nil {

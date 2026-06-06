@@ -38,7 +38,7 @@ func (r *Repository) FindByPayload(
 	if err = db.WithContext(ctx).
 		Preload("Provider").
 		Preload("AIConnector").
-		Order("full_name ASC").
+		Order("status DESC").
 		Find(&items).Error; err != nil {
 		return nil, err
 	}
