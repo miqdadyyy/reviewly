@@ -40,6 +40,13 @@ export interface GithubAppInstallURLResponse {
 
 export interface ListGitRepositoriesResponse {
   repositories: Repo[]
+  default_ai_connector: RepoAIConnector | null
+}
+
+export interface RepoAIConnector {
+  id: number
+  provider_type: string
+  name: string
 }
 
 export interface Repo {
@@ -47,6 +54,8 @@ export interface Repo {
   provider_id: number
   provider_type: string
   provider_name: string
+  ai_connector_id: number | null
+  ai_connector_name: string | null
   external_id: string
   name: string
   full_name: string
@@ -59,12 +68,17 @@ export interface Repo {
   last_synced_at: string | null
 }
 
+export interface UpdateRepoAIConnectorRequest {
+  ai_connector_id: number | null
+}
+
 export interface CreateConnectorRequest {
   provider_type: AiProviderType
   name?: string
   api_key: string
   model: string
   base_url?: string
+  is_default?: boolean
 }
 
 export interface UpdateConnectorRequest {
@@ -72,6 +86,7 @@ export interface UpdateConnectorRequest {
   api_key?: string
   model?: string
   base_url?: string
+  is_default?: boolean
 }
 
 export interface Connector {
@@ -81,6 +96,7 @@ export interface Connector {
   model: string
   base_url: string
   api_key: string
+  is_default: boolean
   created_at: string | null
   updated_at: string | null
 }
@@ -210,4 +226,24 @@ export interface GetReviewListResponse {
 
 export interface GetReviewDetailResponse {
   review: ReviewDetail
+}
+
+export interface RepositoryRule {
+  repository_id: number
+  content: string
+  is_enabled: boolean
+}
+
+export interface GetRepositoryRuleResponse {
+  rule: RepositoryRule | null
+}
+
+export interface UpsertRepositoryRuleRequest {
+  repository_id: number
+  content: string
+  is_enabled?: boolean
+}
+
+export interface UpsertRepositoryRuleResponse {
+  rule: RepositoryRule
 }

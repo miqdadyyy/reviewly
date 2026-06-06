@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useCallback, useMemo, useState } from "react"
 import {
   Navigate,
   Route,
@@ -43,16 +43,27 @@ function App() {
   const screen = pathToScreen(location.pathname)
 
   const [pmModal, setPmModal] = useState<null | "connect" | "manage">(null)
-  const [ruleModal, setRuleModal] = useState<null | "new" | "edit">(null)
-  const [customHeader, setCustomHeader] = useState<HeaderMeta | null>(null)
-
-  useEffect(() => {
-    setCustomHeader(null)
-  }, [location.pathname])
+  const [customHeader, setCustomHeader] = useState<{
+    pathname: string
+    header: HeaderMeta
+  } | null>(null)
+  const updateDetailHeader = useCallback(
+    (nextHeader: HeaderMeta) => {
+      setCustomHeader({
+        pathname: location.pathname,
+        header: nextHeader,
+      })
+    },
+    [location.pathname]
+  )
 
   const header = useMemo<HeaderMeta>(() => {
-    if (screen === "detail" && customHeader) {
-      return customHeader
+    if (
+      screen === "detail" &&
+      customHeader &&
+      customHeader.pathname === location.pathname
+    ) {
+      return customHeader.header
     }
     switch (screen) {
       case "overview":
@@ -110,7 +121,7 @@ function App() {
             "Choose the AI review strategy and tune its runtime settings",
         }
     }
-  }, [customHeader, screen, navigate])
+  }, [customHeader, location.pathname, screen, navigate])
 
   const activeNavItem = useMemo(
     () =>
@@ -141,7 +152,7 @@ function App() {
               />
               <Route
                 path="/queue/:review_id"
-                element={<DetailScreen onHeaderUpdate={setCustomHeader} />}
+                element={<DetailScreen onHeaderUpdate={updateDetailHeader} />}
               />
               <Route path="/git" element={<RepositoriesScreen />} />
               <Route path="/ai" element={<AiConnectorsScreen />} />
@@ -151,7 +162,7 @@ function App() {
               />
               <Route
                 path="/rules"
-                element={<RulesScreen onOpenFlow={setRuleModal} />}
+                element={<RulesScreen />}
               />
               <Route path="/methods" element={<ReviewMethodsScreen />} />
               <Route path="*" element={<Navigate to="/" replace />} />
@@ -191,29 +202,6 @@ function App() {
                     "Acceptance-criteria field mapping",
                   ]
             }
-          />
-        </DialogContent>
-      </Dialog>
-
-      <Dialog
-        open={ruleModal !== null}
-        onOpenChange={(open) => !open && setRuleModal(null)}
-      >
-        <DialogContent className="sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>
-              {ruleModal === "new" ? "Create custom rule" : "EditRulePanel"}
-            </DialogTitle>
-            <DialogDescription>
-              Low-fi flow represented as a shadcn-styled overlay.
-            </DialogDescription>
-          </DialogHeader>
-          <OverlayBody
-            lines={[
-              "Rule name + plain-language description",
-              "Severity: blocking / warning / nit",
-              "Scope: all repos or specific repos",
-            ]}
           />
         </DialogContent>
       </Dialog>
