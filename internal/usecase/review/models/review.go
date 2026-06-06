@@ -92,32 +92,33 @@ type (
 	}
 
 	ReviewListItem struct {
-		ID           int64                 `json:"id"`
-		Repository   ReviewRepositoryInfo  `json:"repository"`
-		LLMProvider  ReviewLLMProviderInfo `json:"llm_provider"`
-		PullRequest  ReviewPullRequestInfo `json:"pull_request"`
-		ReviewMethod constant.ReviewMethod `json:"review_method"`
-		Status       string                `json:"status"`
-		Summary      string                `json:"summary"`
-		IssueCount   int                   `json:"issue_count"`
-		CreatedAt    *time.Time            `json:"created_at"`
-		UpdatedAt    *time.Time            `json:"updated_at"`
-		CompletedAt  *time.Time            `json:"completed_at"`
+		ID             int64                 `json:"id"`
+		Repository     ReviewRepositoryInfo  `json:"repository"`
+		LLMProvider    ReviewLLMProviderInfo `json:"llm_provider"`
+		PullRequest    ReviewPullRequestInfo `json:"pull_request"`
+		ReviewMethod   constant.ReviewMethod `json:"review_method"`
+		Status         string                `json:"status"`
+		Summary        string                `json:"summary"`
+		LLMTotalTokens int                   `json:"llm_total_tokens"`
+		IssueCount     int                   `json:"issue_count"`
+		CreatedAt      *time.Time            `json:"created_at"`
+		UpdatedAt      *time.Time            `json:"updated_at"`
+		CompletedAt    *time.Time            `json:"completed_at"`
 	}
 
 	ReviewResultItem struct {
-		ID                 int64                     `json:"id"`
-		FilePath           string                    `json:"file_path"`
-		Content            string                    `json:"content"`
-		LineStart          int                       `json:"line_start"`
-		LineEnd            int                       `json:"line_end"`
-		Level              constant.ReviewIssueLevel `json:"level"`
-		Status             string                    `json:"status"`
-		ProviderCommentID  string                    `json:"provider_comment_id"`
-		ProviderThreadID   string                    `json:"provider_thread_id"`
-		ProviderCommentURL string                    `json:"provider_comment_url"`
-		CreatedAt          *time.Time                `json:"created_at"`
-		UpdatedAt          *time.Time                `json:"updated_at"`
+		ID                 int64                           `json:"id"`
+		FilePath           string                          `json:"file_path"`
+		Content            string                          `json:"content"`
+		LineStart          int                             `json:"line_start"`
+		LineEnd            int                             `json:"line_end"`
+		Level              constant.ReviewIssueLevel       `json:"level"`
+		Status             constant.ReviewResultItemStatus `json:"status"`
+		ProviderCommentID  string                          `json:"provider_comment_id"`
+		ProviderThreadID   string                          `json:"provider_thread_id"`
+		ProviderCommentURL string                          `json:"provider_comment_url"`
+		CreatedAt          *time.Time                      `json:"created_at"`
+		UpdatedAt          *time.Time                      `json:"updated_at"`
 	}
 
 	ReviewDetail struct {

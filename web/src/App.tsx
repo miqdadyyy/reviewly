@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import {
   Navigate,
   Route,
@@ -22,12 +22,15 @@ import { AiConnectorsScreen } from "@/screens/ai-connectors-screen"
 import { DetailScreen } from "@/screens/detail-screen"
 import { OverviewScreen } from "@/screens/overview-screen"
 import { ProjectManagementScreen } from "@/screens/project-management-screen"
-import { QueueScreen } from "@/screens/queue-screen"
+import { ReviewScreen } from "@/screens/review-screen"
 import { RepositoriesScreen } from "@/screens/repositories-screen"
 import { ReviewMethodsScreen } from "@/screens/review-methods-screen"
 import { RulesScreen } from "@/screens/rules-screen"
 
 function pathToScreen(pathname: string): Screen {
+  if (pathname.startsWith("/queue/")) {
+    return "detail"
+  }
   const item = navGroups
     .flatMap((group) => group.items)
     .find((navItem) => navItem.path === pathname)
@@ -41,8 +44,16 @@ function App() {
 
   const [pmModal, setPmModal] = useState<null | "connect" | "manage">(null)
   const [ruleModal, setRuleModal] = useState<null | "new" | "edit">(null)
+  const [customHeader, setCustomHeader] = useState<HeaderMeta | null>(null)
+
+  useEffect(() => {
+    setCustomHeader(null)
+  }, [location.pathname])
 
   const header = useMemo<HeaderMeta>(() => {
+    if (screen === "detail" && customHeader) {
+      return customHeader
+    }
     switch (screen) {
       case "overview":
         return {
@@ -53,18 +64,18 @@ function App() {
             { label: "+ Connect git", onClick: () => navigate("/git") },
           ],
         }
-      case "queue":
+      case "review":
         return {
-          crumb: ["Workspace", "Review Queue"],
-          title: "Review Queue",
-          subtitle: "12 open PRs · AI + ticket checks",
+          crumb: ["Workspace", "Reviews"],
+          title: "Reviews",
+          subtitle: "Pull request reviews and AI findings",
           actions: [{ label: "Run all reviews", variant: "outline" }],
         }
       case "detail":
         return {
-          crumb: ["Review Queue", "#478"],
-          title: "refactor: auth session store",
-          subtitle: "GH · api-core · branch feature/JIRA-2208-auth",
+          crumb: ["Reviews", "Detail"],
+          title: "Review detail",
+          subtitle: "Loading pull request review...",
           actions: [{ label: "Open on GitHub ↗", variant: "ghost" }],
         }
       case "repos":
@@ -99,7 +110,7 @@ function App() {
             "Choose the AI review strategy and tune its runtime settings",
         }
     }
-  }, [screen, navigate])
+  }, [customHeader, screen, navigate])
 
   const activeNavItem = useMemo(
     () =>
@@ -121,14 +132,17 @@ function App() {
             <Routes>
               <Route path="/" element={<OverviewScreen />} />
               <Route
-                path="/queue"
+                path="/review"
                 element={
-                  <QueueScreen
-                    onOpenDetail={(id) => navigate(`/detail?id=${id}`)}
+                  <ReviewScreen
+                    onOpenDetail={(id) => navigate(`/queue/${id}`)}
                   />
                 }
               />
-              <Route path="/detail" element={<DetailScreen />} />
+              <Route
+                path="/queue/:review_id"
+                element={<DetailScreen onHeaderUpdate={setCustomHeader} />}
+              />
               <Route path="/git" element={<RepositoriesScreen />} />
               <Route path="/ai" element={<AiConnectorsScreen />} />
               <Route

@@ -83,7 +83,7 @@ func (r *DiffOnlyReviewMethodService) StartReviewPullRequest(
 					),
 				}},
 				Model:       cfg.Model,
-				MaxTokens:   cfg.MaxTokens + 100000,
+				MaxTokens:   cfg.MaxTokens,
 				Temperature: cfg.Temperature,
 			}
 
@@ -107,16 +107,23 @@ func (r *DiffOnlyReviewMethodService) StartReviewPullRequest(
 			for i := range parsed.Comments {
 				parsed.Comments[i].FilePath = f.Path
 			}
-			return reviewChunk{Items: toReviewItems(parsed), Summary: parsed.Summary}, nil
+			return reviewChunk{
+				Items:   toReviewItems(parsed),
+				Summary: parsed.Summary,
+				Usage:   res.Usage,
+			}, nil
 		},
 	)
 
 	var items []reviewsvm.ReviewPullRequestItem
 	var summaries []string
+	var usages []llmsm.TokenUsage
 	for _, result := range results {
 		items = append(items, result.Items...)
 		summaries = append(summaries, result.Summary)
+		usages = append(usages, result.Usage)
 	}
+	items = limitReviewItems(items)
 
 	attempted := 0
 	for _, f := range files {
@@ -136,5 +143,6 @@ func (r *DiffOnlyReviewMethodService) StartReviewPullRequest(
 	return reviewsvm.StartReviewPullRequestResult{
 		Summary: buildSummaryTemplate(items, summaries...),
 		Items:   items,
+		Usage:   aggregateTokenUsage(usages...),
 	}, nil
 }

@@ -19,35 +19,39 @@ export function AppSidebar() {
 
       {navGroups.map((group) => (
         <div key={group.title} className="mt-6">
-          <p className="mb-2 px-2 text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground">
+          <p className="mb-2 px-2 text-[11px] font-medium tracking-[0.18em] text-muted-foreground uppercase">
             {group.title}
           </p>
           <div className="space-y-1">
-            {group.items.map((item) => (
-              <NavLink
-                key={item.screen}
-                to={item.path}
-                end={item.path === "/"}
-                className={({ isActive }) =>
-                  cn(
-                    "flex h-9 w-full items-center justify-start gap-3 rounded-lg px-3 text-sm",
-                    isActive
-                      ? "bg-sidebar-accent font-medium text-sidebar-foreground ring-1 ring-foreground/10"
-                      : "text-muted-foreground hover:bg-sidebar-accent/70 hover:text-sidebar-foreground",
-                  )
-                }
-              >
-                <item.icon className="size-4" />
-                <span>{item.label}</span>
-              </NavLink>
-            ))}
+            {group.items
+              .filter((item) => !item.hidden)
+              .map((item) => (
+                <NavLink
+                  key={item.screen}
+                  to={item.path}
+                  end={item.path === "/"}
+                  className={({ isActive }) =>
+                    cn(
+                      "flex h-9 w-full items-center justify-start gap-3 rounded-lg px-3 text-sm",
+                      isActive
+                        ? "bg-sidebar-accent font-medium text-sidebar-foreground ring-1 ring-foreground/10"
+                        : "text-muted-foreground hover:bg-sidebar-accent/70 hover:text-sidebar-foreground"
+                    )
+                  }
+                >
+                  <item.icon className="size-4" />
+                  <span>{item.label}</span>
+                </NavLink>
+              ))}
           </div>
         </div>
       ))}
 
       <div className="mt-8 rounded-xl border border-sidebar-border bg-background/70 p-3 shadow-xs ring-1 ring-foreground/10">
         <p className="text-sm font-medium">Acme Devs</p>
-        <p className="mt-1 text-xs text-muted-foreground">4 members · prod workspace</p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          4 members · prod workspace
+        </p>
       </div>
     </aside>
   )

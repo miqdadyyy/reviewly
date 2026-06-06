@@ -30,29 +30,6 @@ import (
 
 var reviewCtx = context.Background()
 
-func newReviewUsecase(
-	t *testing.T,
-) (*ReviewUsecase, *pubsubmocks.MockIPubSub, *reviewsvmocks.MockIReviewMethodServiceFactory) {
-	t.Helper()
-	pubSubClient := pubsubmocks.NewMockIPubSub(t)
-	providerRepository := providerrpmocks.NewMockIProviderRepository(t)
-	reviewMethodServiceFactory := reviewsvmocks.NewMockIReviewMethodServiceFactory(t)
-	gitHostServiceFactory := gitmocks.NewMockIGitFactory(t)
-	llmServiceFactory := llmmocks.NewMockILLMFactory(t)
-	return &ReviewUsecase{
-		pubSubClient:       pubSubClient,
-		providerRepository: providerRepository,
-		gitRepository:      repositoryrpi.NewRepository(&pkgrepository.BaseRepository{}),
-		reviewRepository:   reviewrpi.NewReviewRepository(&pkgrepository.BaseRepository{}),
-		reviewResultItemRepository: reviewrpi.NewReviewResultItemRepository(
-			&pkgrepository.BaseRepository{},
-		),
-		reviewMethodServiceFactory: reviewMethodServiceFactory,
-		gitHostServiceFactory:      gitHostServiceFactory,
-		llmServiceFactory:          llmServiceFactory,
-	}, pubSubClient, reviewMethodServiceFactory
-}
-
 func TestNewReviewUsecase(t *testing.T) {
 	pubSubClient := pubsubmocks.NewMockIPubSub(t)
 	providerRepository := providerrpmocks.NewMockIProviderRepository(t)
@@ -171,7 +148,7 @@ func TestReviewUsecase_ProcessReviewPersistsReviewAndPublishesReviewID(t *testin
 	gitHostService.On("CreateCheck", reviewCtx, mock.AnythingOfType("models.CreateCheckRequest")).
 		Return(gitsm.CheckRef{Ref: ref, ExternalID: "check-1"}, nil).
 		Once()
-	pubSubClient.On("Publish", reviewCtx, constant.PubSubChannelAnalyzeSourceCode, mock.MatchedBy(func(req reviewucm.AnalyzeSourceCodeRequest) bool {
+	pubSubClient.On("Publish", reviewCtx, constant.PubSubTopicAnalyzeSourceCode, mock.MatchedBy(func(req reviewucm.AnalyzeSourceCodeRequest) bool {
 		return req.ReviewID > 0
 	})).
 		Return(nil).
@@ -195,33 +172,45 @@ func TestReviewUsecase_ProcessReviewPersistsReviewAndPublishesReviewID(t *testin
 	assert.Contains(t, string(stored.GitCheckRef), "check-1")
 }
 
-// These methods currently panic with "implement me"; the panic assertions
-// pin that contract and must become behavioural assertions once implemented.
-func TestReviewUsecase_UnimplementedMethods(t *testing.T) {
-	tests := []struct {
-		name   string
-		invoke func(*ReviewUsecase)
-	}{
-		{
-			name: "GetReviewList panics until implemented",
-			invoke: func(u *ReviewUsecase) {
-				_, _ = u.GetReviewList(reviewCtx, reviewucm.GetReviewListRequest{})
-			},
-		},
-		{
-			name: "GetReviewDetail panics until implemented",
-			invoke: func(u *ReviewUsecase) {
-				_, _ = u.GetReviewDetail(reviewCtx, reviewucm.GetReviewDetailRequest{})
-			},
-		},
+func TestReviewUsecase_GetReviewListEmpty(t *testing.T) {
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	require.NoError(t, err)
+	require.NoError(t, db.AutoMigrate(
+		&providerrpm.Provider{},
+		&repositoryrpm.Repository{},
+		&reviewrpm.Review{},
+		&reviewrpm.ReviewResultItem{},
+	))
+
+	usecase := &ReviewUsecase{
+		reviewRepository: reviewrpi.NewReviewRepository(
+			pkgrepository.NewBaseRepository(db, nil),
+		),
 	}
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			u, _, _ := newReviewUsecase(t)
-			assert.Panics(t, func() {
-				tt.invoke(u)
-			})
-		})
+	resp, errs := usecase.GetReviewList(reviewCtx, reviewucm.GetReviewListRequest{})
+	require.Nil(t, errs)
+	assert.Empty(t, resp.Items)
+	assert.Equal(t, 0, resp.Total)
+}
+
+func TestReviewUsecase_GetReviewDetailMissing(t *testing.T) {
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	require.NoError(t, err)
+	require.NoError(t, db.AutoMigrate(
+		&providerrpm.Provider{},
+		&repositoryrpm.Repository{},
+		&reviewrpm.Review{},
+		&reviewrpm.ReviewResultItem{},
+	))
+
+	usecase := &ReviewUsecase{
+		reviewRepository: reviewrpi.NewReviewRepository(
+			pkgrepository.NewBaseRepository(db, nil),
+		),
 	}
+
+	_, errs := usecase.GetReviewDetail(reviewCtx, reviewucm.GetReviewDetailRequest{ID: 999})
+	require.NotNil(t, errs)
+	assert.Equal(t, "pr review not found", errs.GetMessage())
 }

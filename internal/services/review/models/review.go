@@ -6,6 +6,7 @@ import (
 	gitsvc "github.com/miqdadyyy/reviewly/internal/services/git"
 	gitsm "github.com/miqdadyyy/reviewly/internal/services/git/models"
 	llmsvc "github.com/miqdadyyy/reviewly/internal/services/llm"
+	llmsm "github.com/miqdadyyy/reviewly/internal/services/llm/models"
 )
 
 type (
@@ -26,6 +27,7 @@ type (
 	StartReviewPullRequestResult struct {
 		Summary string                  `json:"summary"`
 		Items   []ReviewPullRequestItem `json:"items"`
+		Usage   llmsm.TokenUsage        `json:"usage"`
 	}
 
 	ReviewPullRequestItem struct {

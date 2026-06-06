@@ -28,6 +28,7 @@ type twoPassConfig struct {
 type triageOutcome struct {
 	File    *gitsm.ChangedFile
 	Verdict string
+	Usage   llmsm.TokenUsage
 }
 
 type TwoPassReviewMethodService struct {
@@ -100,12 +101,18 @@ func (r *TwoPassReviewMethodService) StartReviewPullRequest(
 			if res != nil {
 				verdict = normalizeTriageVerdict(res.Content)
 			}
-			return triageOutcome{File: f, Verdict: verdict}, nil
+			outcome := triageOutcome{File: f, Verdict: verdict}
+			if res != nil {
+				outcome.Usage = res.Usage
+			}
+			return outcome, nil
 		},
 	)
 
 	var flagged []triageOutcome
+	var usages []llmsm.TokenUsage
 	for _, result := range triageResults {
+		usages = append(usages, result.Usage)
 		if result.Verdict == constant.ReviewTriageVerdictFlag ||
 			result.Verdict == constant.ReviewTriageVerdictCritical {
 			flagged = append(flagged, result)
@@ -113,7 +120,10 @@ func (r *TwoPassReviewMethodService) StartReviewPullRequest(
 	}
 	logger.Infof("review two_pass: flagged %d/%d", len(flagged), len(files))
 	if len(flagged) == 0 {
-		return reviewsvm.StartReviewPullRequestResult{Summary: buildSummaryTemplate(nil)}, nil
+		return reviewsvm.StartReviewPullRequestResult{
+			Summary: buildSummaryTemplate(nil),
+			Usage:   aggregateTokenUsage(usages...),
+		}, nil
 	}
 
 	deepResults, perInputErrs := runBoundedParallel(
@@ -176,7 +186,7 @@ func (r *TwoPassReviewMethodService) StartReviewPullRequest(
 					items[i].Level = constant.ReviewIssueLevelCritical
 				}
 			}
-			return reviewChunk{Items: items, Summary: parsed.Summary}, nil
+			return reviewChunk{Items: items, Summary: parsed.Summary, Usage: res.Usage}, nil
 		},
 	)
 
@@ -185,7 +195,9 @@ func (r *TwoPassReviewMethodService) StartReviewPullRequest(
 	for _, result := range deepResults {
 		items = append(items, result.Items...)
 		summaries = append(summaries, result.Summary)
+		usages = append(usages, result.Usage)
 	}
+	items = limitReviewItems(items)
 	if len(flagged) > 0 && len(perInputErrs) == len(flagged) {
 		return reviewsvm.StartReviewPullRequestResult{}, fmt.Errorf(
 			"review two_pass: all %d flagged files failed in pass 2",
@@ -197,6 +209,7 @@ func (r *TwoPassReviewMethodService) StartReviewPullRequest(
 	return reviewsvm.StartReviewPullRequestResult{
 		Summary: buildSummaryTemplate(items, summaries...),
 		Items:   items,
+		Usage:   aggregateTokenUsage(usages...),
 	}, nil
 }
 

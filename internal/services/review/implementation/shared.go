@@ -12,6 +12,7 @@ import (
 	"github.com/miqdadyyy/reviewly/internal/constant"
 	settingrp "github.com/miqdadyyy/reviewly/internal/repository/setting"
 	settingrpm "github.com/miqdadyyy/reviewly/internal/repository/setting/models"
+	llmsm "github.com/miqdadyyy/reviewly/internal/services/llm/models"
 	reviewsvm "github.com/miqdadyyy/reviewly/internal/services/review/models"
 	"gopkg.in/guregu/null.v4"
 	"gorm.io/gorm"
@@ -27,6 +28,7 @@ type rawReviewComments struct {
 type reviewChunk struct {
 	Items   []reviewsvm.ReviewPullRequestItem
 	Summary string
+	Usage   llmsm.TokenUsage
 }
 
 type rawReviewComment struct {
@@ -120,8 +122,12 @@ func buildItemContent(c rawReviewComment) string {
 }
 
 func toReviewItems(raw rawReviewComments) []reviewsvm.ReviewPullRequestItem {
-	out := make([]reviewsvm.ReviewPullRequestItem, 0, len(raw.Comments))
-	for _, c := range raw.Comments {
+	comments := raw.Comments
+	if len(comments) > constant.ReviewDefaultMaxItemsPerLLMCall {
+		comments = comments[:constant.ReviewDefaultMaxItemsPerLLMCall]
+	}
+	out := make([]reviewsvm.ReviewPullRequestItem, 0, len(comments))
+	for _, c := range comments {
 		out = append(out, reviewsvm.ReviewPullRequestItem{
 			FilePath:  c.FilePath,
 			Content:   buildItemContent(c),
@@ -131,6 +137,23 @@ func toReviewItems(raw rawReviewComments) []reviewsvm.ReviewPullRequestItem {
 		})
 	}
 	return out
+}
+
+func aggregateTokenUsage(usages ...llmsm.TokenUsage) llmsm.TokenUsage {
+	var out llmsm.TokenUsage
+	for _, usage := range usages {
+		out.PromptTokens += usage.PromptTokens
+		out.CompletionTokens += usage.CompletionTokens
+		out.TotalTokens += usage.TotalTokens
+	}
+	return out
+}
+
+func limitReviewItems(items []reviewsvm.ReviewPullRequestItem) []reviewsvm.ReviewPullRequestItem {
+	if len(items) <= constant.ReviewDefaultMaxResultItems {
+		return items
+	}
+	return items[:constant.ReviewDefaultMaxResultItems]
 }
 
 func buildSummaryTemplate(items []reviewsvm.ReviewPullRequestItem, summaries ...string) string {

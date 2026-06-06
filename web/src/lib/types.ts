@@ -177,6 +177,7 @@ export interface ReviewListItem {
   review_method: ReviewMethod
   status: string
   summary: string
+  llm_total_tokens: number
   issue_count: number
   created_at: string | null
   updated_at: string | null
@@ -190,7 +191,7 @@ export interface ReviewResultItem {
   line_start: number
   line_end: number
   level: string
-  status: string
+  status: number
   provider_comment_id: string
   provider_thread_id: string
   provider_comment_url: string

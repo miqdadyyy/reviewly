@@ -30,7 +30,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useReviews } from "@/lib/queries/reviews"
 import type { ReviewListItem } from "@/lib/types"
 
-type QueueScreenProps = {
+type ReviewScreenProps = {
   onOpenDetail: (reviewId: number) => void
 }
 
@@ -77,7 +77,7 @@ function reviewTone(review: ReviewListItem) {
   return "passed"
 }
 
-export function QueueScreen({ onOpenDetail }: QueueScreenProps) {
+export function ReviewScreen({ onOpenDetail }: ReviewScreenProps) {
   const [search, setSearch] = useState("")
   const [provider, setProvider] = useState("all")
   const [status, setStatus] = useState("all")
@@ -87,11 +87,8 @@ export function QueueScreen({ onOpenDetail }: QueueScreenProps) {
   const repositories = useMemo(() => {
     const names = new Map<string, number>()
     for (const review of reviews) {
-      names.set(
-        review.repository.full_name || review.repository.name,
-        (names.get(review.repository.full_name || review.repository.name) ??
-          0) + 1
-      )
+      const repoName = review.repository.full_name || review.repository.name
+      names.set(repoName, (names.get(repoName) ?? 0) + 1)
     }
     return Array.from(names.entries())
   }, [reviews])
@@ -118,15 +115,15 @@ export function QueueScreen({ onOpenDetail }: QueueScreenProps) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Open pull requests</CardTitle>
+        <CardTitle>Pull request reviews</CardTitle>
         <CardDescription>
-          Search, filter, and open active reviews
+          Search, filter, and open AI review results
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex flex-wrap gap-3">
           <Input
-            placeholder="Search PRs..."
+            placeholder="Search reviews..."
             className="w-48"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
@@ -249,9 +246,7 @@ export function QueueScreen({ onOpenDetail }: QueueScreenProps) {
                     colSpan={6}
                     className="py-8 text-center text-muted-foreground"
                   >
-                    {error
-                      ? "Unable to load review queue."
-                      : "No reviews found."}
+                    {error ? "Unable to load reviews." : "No reviews found."}
                   </TableCell>
                 </TableRow>
               ) : null}

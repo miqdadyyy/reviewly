@@ -2,7 +2,7 @@ import type { LucideIcon } from "lucide-react"
 
 export type Screen =
   | "overview"
-  | "queue"
+  | "review"
   | "detail"
   | "repos"
   | "ai"
@@ -15,6 +15,7 @@ export type NavItem = {
   path: string
   label: string
   icon: LucideIcon
+  hidden?: boolean
 }
 
 export type HeaderAction = {

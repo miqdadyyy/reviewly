@@ -320,6 +320,7 @@ func (u *ReviewUsecase) AnalyzeSourceCode(
 	}
 
 	review.ReviewSummary = null.StringFrom(reviewResult.Summary)
+	review.LLMTotalTokens = reviewResult.Usage.TotalTokens
 	review.Status = constant.ReviewStatusPosting
 	if err = u.reviewRepository.Update(ctx, review); err != nil {
 		logger.Errorf("failed to update review result summary: %v", err)
@@ -552,13 +553,14 @@ func (u *ReviewUsecase) GetReviewList(
 				CreatedAt:    createdAt,
 				UpdatedAt:    updatedAt,
 			},
-			ReviewMethod: item.ReviewMethod,
-			Status:       item.Status,
-			Summary:      item.ReviewSummary.String,
-			IssueCount:   len(item.ResultItems),
-			CreatedAt:    item.CreatedAt,
-			UpdatedAt:    item.UpdatedAt,
-			CompletedAt:  completedAt,
+			ReviewMethod:   item.ReviewMethod,
+			Status:         item.Status,
+			Summary:        item.ReviewSummary.String,
+			LLMTotalTokens: item.LLMTotalTokens,
+			IssueCount:     len(item.ResultItems),
+			CreatedAt:      item.CreatedAt,
+			UpdatedAt:      item.UpdatedAt,
+			CompletedAt:    completedAt,
 		}
 
 		if item.Repository != nil {
@@ -647,13 +649,14 @@ func (u *ReviewUsecase) GetReviewDetail(
 			CreatedAt:    createdAt,
 			UpdatedAt:    updatedAt,
 		},
-		ReviewMethod: review.ReviewMethod,
-		Status:       review.Status,
-		Summary:      review.ReviewSummary.String,
-		IssueCount:   len(review.ResultItems),
-		CreatedAt:    review.CreatedAt,
-		UpdatedAt:    review.UpdatedAt,
-		CompletedAt:  completedAt,
+		ReviewMethod:   review.ReviewMethod,
+		Status:         review.Status,
+		Summary:        review.ReviewSummary.String,
+		LLMTotalTokens: review.LLMTotalTokens,
+		IssueCount:     len(review.ResultItems),
+		CreatedAt:      review.CreatedAt,
+		UpdatedAt:      review.UpdatedAt,
+		CompletedAt:    completedAt,
 	}
 
 	if review.Repository != nil {

@@ -16,14 +16,30 @@ export const navGroups: Array<{ title: string; items: NavItem[] }> = [
     title: "Workspace",
     items: [
       { screen: "overview", path: "/", label: "Overview", icon: Activity },
-      { screen: "queue", path: "/queue", label: "Review Queue", icon: TableProperties },
-      { screen: "detail", path: "/detail", label: "PR Review", icon: GitPullRequest },
+      {
+        screen: "review",
+        path: "/review",
+        label: "Reviews",
+        icon: TableProperties,
+      },
+      {
+        screen: "detail",
+        path: "/queue/:review_id",
+        label: "PR Review",
+        icon: GitPullRequest,
+        hidden: true,
+      },
     ],
   },
   {
     title: "Connections",
     items: [
-      { screen: "repos", path: "/git", label: "Repositories", icon: FolderGit2 },
+      {
+        screen: "repos",
+        path: "/git",
+        label: "Repositories",
+        icon: FolderGit2,
+      },
       { screen: "ai", path: "/ai", label: "AI Connectors", icon: Bot },
       { screen: "pm", path: "/pm", label: "Project Mgmt", icon: Link2 },
     ],
@@ -31,7 +47,12 @@ export const navGroups: Array<{ title: string; items: NavItem[] }> = [
   {
     title: "Config",
     items: [
-      { screen: "rules", path: "/rules", label: "Review Rules", icon: ShieldCheck },
+      {
+        screen: "rules",
+        path: "/rules",
+        label: "Review Rules",
+        icon: ShieldCheck,
+      },
       {
         screen: "methods",
         path: "/methods",
@@ -50,9 +71,27 @@ export const overviewStatsA = [
 ]
 
 export const activityFeed = [
-  { pr: "#478", provider: "GH", repo: "api-core", ai: "warning", ticket: "AC mismatch" },
-  { pr: "#482", provider: "GH", repo: "web-app", ai: "passed", ticket: "Ready to merge" },
-  { pr: "#514", provider: "GL", repo: "mobile", ai: "blocking", ticket: "Missing logout coverage" },
+  {
+    pr: "#478",
+    provider: "GH",
+    repo: "api-core",
+    ai: "warning",
+    ticket: "AC mismatch",
+  },
+  {
+    pr: "#482",
+    provider: "GH",
+    repo: "web-app",
+    ai: "passed",
+    ticket: "Ready to merge",
+  },
+  {
+    pr: "#514",
+    provider: "GL",
+    repo: "mobile",
+    ai: "blocking",
+    ticket: "Missing logout coverage",
+  },
 ]
 
 export const queueRows = [
