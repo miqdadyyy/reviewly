@@ -8,7 +8,7 @@ import (
 	"context"
 	"time"
 
-	pkgrepository "github.com/miqdadyyy/reviewly/internal/pkg/repository"
+	"github.com/miqdadyyy/reviewly/internal/pkg/repository"
 	"github.com/miqdadyyy/reviewly/internal/repository/prreview/models"
 	mock "github.com/stretchr/testify/mock"
 )
@@ -41,7 +41,7 @@ func (_m *MockIPRReviewRepository) EXPECT() *MockIPRReviewRepository_Expecter {
 }
 
 // CreateComment provides a mock function for the type MockIPRReviewRepository
-func (_mock *MockIPRReviewRepository) CreateComment(ctx context.Context, comment *models.PRReviewComment, opts ...pkgrepository.Options) error {
+func (_mock *MockIPRReviewRepository) CreateComment(ctx context.Context, comment *models.PRReviewComment, opts ...repository.Options) error {
 	var tmpRet mock.Arguments
 	if len(opts) > 0 {
 		tmpRet = _mock.Called(ctx, comment, opts)
@@ -55,7 +55,7 @@ func (_mock *MockIPRReviewRepository) CreateComment(ctx context.Context, comment
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *models.PRReviewComment, ...pkgrepository.Options) error); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *models.PRReviewComment, ...repository.Options) error); ok {
 		r0 = returnFunc(ctx, comment, opts...)
 	} else {
 		r0 = ret.Error(0)
@@ -71,13 +71,13 @@ type MockIPRReviewRepository_CreateComment_Call struct {
 // CreateComment is a helper method to define mock.On call
 //   - ctx context.Context
 //   - comment *models.PRReviewComment
-//   - opts ...pkgrepository.Options
+//   - opts ...repository.Options
 func (_e *MockIPRReviewRepository_Expecter) CreateComment(ctx interface{}, comment interface{}, opts ...interface{}) *MockIPRReviewRepository_CreateComment_Call {
 	return &MockIPRReviewRepository_CreateComment_Call{Call: _e.mock.On("CreateComment",
 		append([]interface{}{ctx, comment}, opts...)...)}
 }
 
-func (_c *MockIPRReviewRepository_CreateComment_Call) Run(run func(ctx context.Context, comment *models.PRReviewComment, opts ...pkgrepository.Options)) *MockIPRReviewRepository_CreateComment_Call {
+func (_c *MockIPRReviewRepository_CreateComment_Call) Run(run func(ctx context.Context, comment *models.PRReviewComment, opts ...repository.Options)) *MockIPRReviewRepository_CreateComment_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -87,10 +87,10 @@ func (_c *MockIPRReviewRepository_CreateComment_Call) Run(run func(ctx context.C
 		if args[1] != nil {
 			arg1 = args[1].(*models.PRReviewComment)
 		}
-		var arg2 []pkgrepository.Options
-		var variadicArgs []pkgrepository.Options
+		var arg2 []repository.Options
+		var variadicArgs []repository.Options
 		if len(args) > 2 {
-			variadicArgs = args[2].([]pkgrepository.Options)
+			variadicArgs = args[2].([]repository.Options)
 		}
 		arg2 = variadicArgs
 		run(
@@ -107,13 +107,13 @@ func (_c *MockIPRReviewRepository_CreateComment_Call) Return(err error) *MockIPR
 	return _c
 }
 
-func (_c *MockIPRReviewRepository_CreateComment_Call) RunAndReturn(run func(ctx context.Context, comment *models.PRReviewComment, opts ...pkgrepository.Options) error) *MockIPRReviewRepository_CreateComment_Call {
+func (_c *MockIPRReviewRepository_CreateComment_Call) RunAndReturn(run func(ctx context.Context, comment *models.PRReviewComment, opts ...repository.Options) error) *MockIPRReviewRepository_CreateComment_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // CreateReview provides a mock function for the type MockIPRReviewRepository
-func (_mock *MockIPRReviewRepository) CreateReview(ctx context.Context, review *models.PRReview, opts ...pkgrepository.Options) error {
+func (_mock *MockIPRReviewRepository) CreateReview(ctx context.Context, review *models.PRReview, opts ...repository.Options) error {
 	var tmpRet mock.Arguments
 	if len(opts) > 0 {
 		tmpRet = _mock.Called(ctx, review, opts)
@@ -127,7 +127,7 @@ func (_mock *MockIPRReviewRepository) CreateReview(ctx context.Context, review *
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *models.PRReview, ...pkgrepository.Options) error); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *models.PRReview, ...repository.Options) error); ok {
 		r0 = returnFunc(ctx, review, opts...)
 	} else {
 		r0 = ret.Error(0)
@@ -143,13 +143,13 @@ type MockIPRReviewRepository_CreateReview_Call struct {
 // CreateReview is a helper method to define mock.On call
 //   - ctx context.Context
 //   - review *models.PRReview
-//   - opts ...pkgrepository.Options
+//   - opts ...repository.Options
 func (_e *MockIPRReviewRepository_Expecter) CreateReview(ctx interface{}, review interface{}, opts ...interface{}) *MockIPRReviewRepository_CreateReview_Call {
 	return &MockIPRReviewRepository_CreateReview_Call{Call: _e.mock.On("CreateReview",
 		append([]interface{}{ctx, review}, opts...)...)}
 }
 
-func (_c *MockIPRReviewRepository_CreateReview_Call) Run(run func(ctx context.Context, review *models.PRReview, opts ...pkgrepository.Options)) *MockIPRReviewRepository_CreateReview_Call {
+func (_c *MockIPRReviewRepository_CreateReview_Call) Run(run func(ctx context.Context, review *models.PRReview, opts ...repository.Options)) *MockIPRReviewRepository_CreateReview_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -159,10 +159,10 @@ func (_c *MockIPRReviewRepository_CreateReview_Call) Run(run func(ctx context.Co
 		if args[1] != nil {
 			arg1 = args[1].(*models.PRReview)
 		}
-		var arg2 []pkgrepository.Options
-		var variadicArgs []pkgrepository.Options
+		var arg2 []repository.Options
+		var variadicArgs []repository.Options
 		if len(args) > 2 {
-			variadicArgs = args[2].([]pkgrepository.Options)
+			variadicArgs = args[2].([]repository.Options)
 		}
 		arg2 = variadicArgs
 		run(
@@ -179,13 +179,13 @@ func (_c *MockIPRReviewRepository_CreateReview_Call) Return(err error) *MockIPRR
 	return _c
 }
 
-func (_c *MockIPRReviewRepository_CreateReview_Call) RunAndReturn(run func(ctx context.Context, review *models.PRReview, opts ...pkgrepository.Options) error) *MockIPRReviewRepository_CreateReview_Call {
+func (_c *MockIPRReviewRepository_CreateReview_Call) RunAndReturn(run func(ctx context.Context, review *models.PRReview, opts ...repository.Options) error) *MockIPRReviewRepository_CreateReview_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // FindByRetryToken provides a mock function for the type MockIPRReviewRepository
-func (_mock *MockIPRReviewRepository) FindByRetryToken(ctx context.Context, token string, opts ...pkgrepository.Options) (*models.PRReview, error) {
+func (_mock *MockIPRReviewRepository) FindByRetryToken(ctx context.Context, token string, opts ...repository.Options) (*models.PRReview, error) {
 	var tmpRet mock.Arguments
 	if len(opts) > 0 {
 		tmpRet = _mock.Called(ctx, token, opts)
@@ -200,17 +200,17 @@ func (_mock *MockIPRReviewRepository) FindByRetryToken(ctx context.Context, toke
 
 	var r0 *models.PRReview
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, ...pkgrepository.Options) (*models.PRReview, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, ...repository.Options) (*models.PRReview, error)); ok {
 		return returnFunc(ctx, token, opts...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, ...pkgrepository.Options) *models.PRReview); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, ...repository.Options) *models.PRReview); ok {
 		r0 = returnFunc(ctx, token, opts...)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*models.PRReview)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, ...pkgrepository.Options) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, ...repository.Options) error); ok {
 		r1 = returnFunc(ctx, token, opts...)
 	} else {
 		r1 = ret.Error(1)
@@ -226,13 +226,13 @@ type MockIPRReviewRepository_FindByRetryToken_Call struct {
 // FindByRetryToken is a helper method to define mock.On call
 //   - ctx context.Context
 //   - token string
-//   - opts ...pkgrepository.Options
+//   - opts ...repository.Options
 func (_e *MockIPRReviewRepository_Expecter) FindByRetryToken(ctx interface{}, token interface{}, opts ...interface{}) *MockIPRReviewRepository_FindByRetryToken_Call {
 	return &MockIPRReviewRepository_FindByRetryToken_Call{Call: _e.mock.On("FindByRetryToken",
 		append([]interface{}{ctx, token}, opts...)...)}
 }
 
-func (_c *MockIPRReviewRepository_FindByRetryToken_Call) Run(run func(ctx context.Context, token string, opts ...pkgrepository.Options)) *MockIPRReviewRepository_FindByRetryToken_Call {
+func (_c *MockIPRReviewRepository_FindByRetryToken_Call) Run(run func(ctx context.Context, token string, opts ...repository.Options)) *MockIPRReviewRepository_FindByRetryToken_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -242,10 +242,10 @@ func (_c *MockIPRReviewRepository_FindByRetryToken_Call) Run(run func(ctx contex
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
-		var arg2 []pkgrepository.Options
-		var variadicArgs []pkgrepository.Options
+		var arg2 []repository.Options
+		var variadicArgs []repository.Options
 		if len(args) > 2 {
-			variadicArgs = args[2].([]pkgrepository.Options)
+			variadicArgs = args[2].([]repository.Options)
 		}
 		arg2 = variadicArgs
 		run(
@@ -262,13 +262,13 @@ func (_c *MockIPRReviewRepository_FindByRetryToken_Call) Return(pRReview *models
 	return _c
 }
 
-func (_c *MockIPRReviewRepository_FindByRetryToken_Call) RunAndReturn(run func(ctx context.Context, token string, opts ...pkgrepository.Options) (*models.PRReview, error)) *MockIPRReviewRepository_FindByRetryToken_Call {
+func (_c *MockIPRReviewRepository_FindByRetryToken_Call) RunAndReturn(run func(ctx context.Context, token string, opts ...repository.Options) (*models.PRReview, error)) *MockIPRReviewRepository_FindByRetryToken_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // FindLatestForPR provides a mock function for the type MockIPRReviewRepository
-func (_mock *MockIPRReviewRepository) FindLatestForPR(ctx context.Context, repositoryID int64, prNumber int64, opts ...pkgrepository.Options) (*models.PRReview, error) {
+func (_mock *MockIPRReviewRepository) FindLatestForPR(ctx context.Context, repositoryID int64, prNumber int64, opts ...repository.Options) (*models.PRReview, error) {
 	var tmpRet mock.Arguments
 	if len(opts) > 0 {
 		tmpRet = _mock.Called(ctx, repositoryID, prNumber, opts)
@@ -283,17 +283,17 @@ func (_mock *MockIPRReviewRepository) FindLatestForPR(ctx context.Context, repos
 
 	var r0 *models.PRReview
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, int64, int64, ...pkgrepository.Options) (*models.PRReview, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int64, int64, ...repository.Options) (*models.PRReview, error)); ok {
 		return returnFunc(ctx, repositoryID, prNumber, opts...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, int64, int64, ...pkgrepository.Options) *models.PRReview); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int64, int64, ...repository.Options) *models.PRReview); ok {
 		r0 = returnFunc(ctx, repositoryID, prNumber, opts...)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*models.PRReview)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, int64, int64, ...pkgrepository.Options) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, int64, int64, ...repository.Options) error); ok {
 		r1 = returnFunc(ctx, repositoryID, prNumber, opts...)
 	} else {
 		r1 = ret.Error(1)
@@ -310,13 +310,13 @@ type MockIPRReviewRepository_FindLatestForPR_Call struct {
 //   - ctx context.Context
 //   - repositoryID int64
 //   - prNumber int64
-//   - opts ...pkgrepository.Options
+//   - opts ...repository.Options
 func (_e *MockIPRReviewRepository_Expecter) FindLatestForPR(ctx interface{}, repositoryID interface{}, prNumber interface{}, opts ...interface{}) *MockIPRReviewRepository_FindLatestForPR_Call {
 	return &MockIPRReviewRepository_FindLatestForPR_Call{Call: _e.mock.On("FindLatestForPR",
 		append([]interface{}{ctx, repositoryID, prNumber}, opts...)...)}
 }
 
-func (_c *MockIPRReviewRepository_FindLatestForPR_Call) Run(run func(ctx context.Context, repositoryID int64, prNumber int64, opts ...pkgrepository.Options)) *MockIPRReviewRepository_FindLatestForPR_Call {
+func (_c *MockIPRReviewRepository_FindLatestForPR_Call) Run(run func(ctx context.Context, repositoryID int64, prNumber int64, opts ...repository.Options)) *MockIPRReviewRepository_FindLatestForPR_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -330,10 +330,10 @@ func (_c *MockIPRReviewRepository_FindLatestForPR_Call) Run(run func(ctx context
 		if args[2] != nil {
 			arg2 = args[2].(int64)
 		}
-		var arg3 []pkgrepository.Options
-		var variadicArgs []pkgrepository.Options
+		var arg3 []repository.Options
+		var variadicArgs []repository.Options
 		if len(args) > 3 {
-			variadicArgs = args[3].([]pkgrepository.Options)
+			variadicArgs = args[3].([]repository.Options)
 		}
 		arg3 = variadicArgs
 		run(
@@ -351,13 +351,13 @@ func (_c *MockIPRReviewRepository_FindLatestForPR_Call) Return(pRReview *models.
 	return _c
 }
 
-func (_c *MockIPRReviewRepository_FindLatestForPR_Call) RunAndReturn(run func(ctx context.Context, repositoryID int64, prNumber int64, opts ...pkgrepository.Options) (*models.PRReview, error)) *MockIPRReviewRepository_FindLatestForPR_Call {
+func (_c *MockIPRReviewRepository_FindLatestForPR_Call) RunAndReturn(run func(ctx context.Context, repositoryID int64, prNumber int64, opts ...repository.Options) (*models.PRReview, error)) *MockIPRReviewRepository_FindLatestForPR_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // FindRunningByKey provides a mock function for the type MockIPRReviewRepository
-func (_mock *MockIPRReviewRepository) FindRunningByKey(ctx context.Context, repositoryID int64, prNumber int64, headSHA string, opts ...pkgrepository.Options) (*models.PRReview, error) {
+func (_mock *MockIPRReviewRepository) FindRunningByKey(ctx context.Context, repositoryID int64, prNumber int64, headSHA string, opts ...repository.Options) (*models.PRReview, error) {
 	var tmpRet mock.Arguments
 	if len(opts) > 0 {
 		tmpRet = _mock.Called(ctx, repositoryID, prNumber, headSHA, opts)
@@ -372,17 +372,17 @@ func (_mock *MockIPRReviewRepository) FindRunningByKey(ctx context.Context, repo
 
 	var r0 *models.PRReview
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, int64, int64, string, ...pkgrepository.Options) (*models.PRReview, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int64, int64, string, ...repository.Options) (*models.PRReview, error)); ok {
 		return returnFunc(ctx, repositoryID, prNumber, headSHA, opts...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, int64, int64, string, ...pkgrepository.Options) *models.PRReview); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int64, int64, string, ...repository.Options) *models.PRReview); ok {
 		r0 = returnFunc(ctx, repositoryID, prNumber, headSHA, opts...)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*models.PRReview)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, int64, int64, string, ...pkgrepository.Options) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, int64, int64, string, ...repository.Options) error); ok {
 		r1 = returnFunc(ctx, repositoryID, prNumber, headSHA, opts...)
 	} else {
 		r1 = ret.Error(1)
@@ -400,13 +400,13 @@ type MockIPRReviewRepository_FindRunningByKey_Call struct {
 //   - repositoryID int64
 //   - prNumber int64
 //   - headSHA string
-//   - opts ...pkgrepository.Options
+//   - opts ...repository.Options
 func (_e *MockIPRReviewRepository_Expecter) FindRunningByKey(ctx interface{}, repositoryID interface{}, prNumber interface{}, headSHA interface{}, opts ...interface{}) *MockIPRReviewRepository_FindRunningByKey_Call {
 	return &MockIPRReviewRepository_FindRunningByKey_Call{Call: _e.mock.On("FindRunningByKey",
 		append([]interface{}{ctx, repositoryID, prNumber, headSHA}, opts...)...)}
 }
 
-func (_c *MockIPRReviewRepository_FindRunningByKey_Call) Run(run func(ctx context.Context, repositoryID int64, prNumber int64, headSHA string, opts ...pkgrepository.Options)) *MockIPRReviewRepository_FindRunningByKey_Call {
+func (_c *MockIPRReviewRepository_FindRunningByKey_Call) Run(run func(ctx context.Context, repositoryID int64, prNumber int64, headSHA string, opts ...repository.Options)) *MockIPRReviewRepository_FindRunningByKey_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -424,10 +424,10 @@ func (_c *MockIPRReviewRepository_FindRunningByKey_Call) Run(run func(ctx contex
 		if args[3] != nil {
 			arg3 = args[3].(string)
 		}
-		var arg4 []pkgrepository.Options
-		var variadicArgs []pkgrepository.Options
+		var arg4 []repository.Options
+		var variadicArgs []repository.Options
 		if len(args) > 4 {
-			variadicArgs = args[4].([]pkgrepository.Options)
+			variadicArgs = args[4].([]repository.Options)
 		}
 		arg4 = variadicArgs
 		run(
@@ -446,13 +446,13 @@ func (_c *MockIPRReviewRepository_FindRunningByKey_Call) Return(pRReview *models
 	return _c
 }
 
-func (_c *MockIPRReviewRepository_FindRunningByKey_Call) RunAndReturn(run func(ctx context.Context, repositoryID int64, prNumber int64, headSHA string, opts ...pkgrepository.Options) (*models.PRReview, error)) *MockIPRReviewRepository_FindRunningByKey_Call {
+func (_c *MockIPRReviewRepository_FindRunningByKey_Call) RunAndReturn(run func(ctx context.Context, repositoryID int64, prNumber int64, headSHA string, opts ...repository.Options) (*models.PRReview, error)) *MockIPRReviewRepository_FindRunningByKey_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // FindStaleRunning provides a mock function for the type MockIPRReviewRepository
-func (_mock *MockIPRReviewRepository) FindStaleRunning(ctx context.Context, olderThan time.Time, opts ...pkgrepository.Options) ([]*models.PRReview, error) {
+func (_mock *MockIPRReviewRepository) FindStaleRunning(ctx context.Context, olderThan time.Time, opts ...repository.Options) ([]*models.PRReview, error) {
 	var tmpRet mock.Arguments
 	if len(opts) > 0 {
 		tmpRet = _mock.Called(ctx, olderThan, opts)
@@ -467,17 +467,17 @@ func (_mock *MockIPRReviewRepository) FindStaleRunning(ctx context.Context, olde
 
 	var r0 []*models.PRReview
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, time.Time, ...pkgrepository.Options) ([]*models.PRReview, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, time.Time, ...repository.Options) ([]*models.PRReview, error)); ok {
 		return returnFunc(ctx, olderThan, opts...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, time.Time, ...pkgrepository.Options) []*models.PRReview); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, time.Time, ...repository.Options) []*models.PRReview); ok {
 		r0 = returnFunc(ctx, olderThan, opts...)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]*models.PRReview)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, time.Time, ...pkgrepository.Options) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, time.Time, ...repository.Options) error); ok {
 		r1 = returnFunc(ctx, olderThan, opts...)
 	} else {
 		r1 = ret.Error(1)
@@ -493,13 +493,13 @@ type MockIPRReviewRepository_FindStaleRunning_Call struct {
 // FindStaleRunning is a helper method to define mock.On call
 //   - ctx context.Context
 //   - olderThan time.Time
-//   - opts ...pkgrepository.Options
+//   - opts ...repository.Options
 func (_e *MockIPRReviewRepository_Expecter) FindStaleRunning(ctx interface{}, olderThan interface{}, opts ...interface{}) *MockIPRReviewRepository_FindStaleRunning_Call {
 	return &MockIPRReviewRepository_FindStaleRunning_Call{Call: _e.mock.On("FindStaleRunning",
 		append([]interface{}{ctx, olderThan}, opts...)...)}
 }
 
-func (_c *MockIPRReviewRepository_FindStaleRunning_Call) Run(run func(ctx context.Context, olderThan time.Time, opts ...pkgrepository.Options)) *MockIPRReviewRepository_FindStaleRunning_Call {
+func (_c *MockIPRReviewRepository_FindStaleRunning_Call) Run(run func(ctx context.Context, olderThan time.Time, opts ...repository.Options)) *MockIPRReviewRepository_FindStaleRunning_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -509,10 +509,10 @@ func (_c *MockIPRReviewRepository_FindStaleRunning_Call) Run(run func(ctx contex
 		if args[1] != nil {
 			arg1 = args[1].(time.Time)
 		}
-		var arg2 []pkgrepository.Options
-		var variadicArgs []pkgrepository.Options
+		var arg2 []repository.Options
+		var variadicArgs []repository.Options
 		if len(args) > 2 {
-			variadicArgs = args[2].([]pkgrepository.Options)
+			variadicArgs = args[2].([]repository.Options)
 		}
 		arg2 = variadicArgs
 		run(
@@ -529,13 +529,13 @@ func (_c *MockIPRReviewRepository_FindStaleRunning_Call) Return(pRReviews []*mod
 	return _c
 }
 
-func (_c *MockIPRReviewRepository_FindStaleRunning_Call) RunAndReturn(run func(ctx context.Context, olderThan time.Time, opts ...pkgrepository.Options) ([]*models.PRReview, error)) *MockIPRReviewRepository_FindStaleRunning_Call {
+func (_c *MockIPRReviewRepository_FindStaleRunning_Call) RunAndReturn(run func(ctx context.Context, olderThan time.Time, opts ...repository.Options) ([]*models.PRReview, error)) *MockIPRReviewRepository_FindStaleRunning_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetReview provides a mock function for the type MockIPRReviewRepository
-func (_mock *MockIPRReviewRepository) GetReview(ctx context.Context, id int64, opts ...pkgrepository.Options) (*models.PRReview, error) {
+func (_mock *MockIPRReviewRepository) GetReview(ctx context.Context, id int64, opts ...repository.Options) (*models.PRReview, error) {
 	var tmpRet mock.Arguments
 	if len(opts) > 0 {
 		tmpRet = _mock.Called(ctx, id, opts)
@@ -550,17 +550,17 @@ func (_mock *MockIPRReviewRepository) GetReview(ctx context.Context, id int64, o
 
 	var r0 *models.PRReview
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, int64, ...pkgrepository.Options) (*models.PRReview, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int64, ...repository.Options) (*models.PRReview, error)); ok {
 		return returnFunc(ctx, id, opts...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, int64, ...pkgrepository.Options) *models.PRReview); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int64, ...repository.Options) *models.PRReview); ok {
 		r0 = returnFunc(ctx, id, opts...)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*models.PRReview)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, int64, ...pkgrepository.Options) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, int64, ...repository.Options) error); ok {
 		r1 = returnFunc(ctx, id, opts...)
 	} else {
 		r1 = ret.Error(1)
@@ -576,13 +576,13 @@ type MockIPRReviewRepository_GetReview_Call struct {
 // GetReview is a helper method to define mock.On call
 //   - ctx context.Context
 //   - id int64
-//   - opts ...pkgrepository.Options
+//   - opts ...repository.Options
 func (_e *MockIPRReviewRepository_Expecter) GetReview(ctx interface{}, id interface{}, opts ...interface{}) *MockIPRReviewRepository_GetReview_Call {
 	return &MockIPRReviewRepository_GetReview_Call{Call: _e.mock.On("GetReview",
 		append([]interface{}{ctx, id}, opts...)...)}
 }
 
-func (_c *MockIPRReviewRepository_GetReview_Call) Run(run func(ctx context.Context, id int64, opts ...pkgrepository.Options)) *MockIPRReviewRepository_GetReview_Call {
+func (_c *MockIPRReviewRepository_GetReview_Call) Run(run func(ctx context.Context, id int64, opts ...repository.Options)) *MockIPRReviewRepository_GetReview_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -592,10 +592,10 @@ func (_c *MockIPRReviewRepository_GetReview_Call) Run(run func(ctx context.Conte
 		if args[1] != nil {
 			arg1 = args[1].(int64)
 		}
-		var arg2 []pkgrepository.Options
-		var variadicArgs []pkgrepository.Options
+		var arg2 []repository.Options
+		var variadicArgs []repository.Options
 		if len(args) > 2 {
-			variadicArgs = args[2].([]pkgrepository.Options)
+			variadicArgs = args[2].([]repository.Options)
 		}
 		arg2 = variadicArgs
 		run(
@@ -612,13 +612,13 @@ func (_c *MockIPRReviewRepository_GetReview_Call) Return(pRReview *models.PRRevi
 	return _c
 }
 
-func (_c *MockIPRReviewRepository_GetReview_Call) RunAndReturn(run func(ctx context.Context, id int64, opts ...pkgrepository.Options) (*models.PRReview, error)) *MockIPRReviewRepository_GetReview_Call {
+func (_c *MockIPRReviewRepository_GetReview_Call) RunAndReturn(run func(ctx context.Context, id int64, opts ...repository.Options) (*models.PRReview, error)) *MockIPRReviewRepository_GetReview_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ListActiveCommentsByPR provides a mock function for the type MockIPRReviewRepository
-func (_mock *MockIPRReviewRepository) ListActiveCommentsByPR(ctx context.Context, repositoryID int64, prNumber int64, opts ...pkgrepository.Options) ([]*models.PRReviewComment, error) {
+func (_mock *MockIPRReviewRepository) ListActiveCommentsByPR(ctx context.Context, repositoryID int64, prNumber int64, opts ...repository.Options) ([]*models.PRReviewComment, error) {
 	var tmpRet mock.Arguments
 	if len(opts) > 0 {
 		tmpRet = _mock.Called(ctx, repositoryID, prNumber, opts)
@@ -633,17 +633,17 @@ func (_mock *MockIPRReviewRepository) ListActiveCommentsByPR(ctx context.Context
 
 	var r0 []*models.PRReviewComment
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, int64, int64, ...pkgrepository.Options) ([]*models.PRReviewComment, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int64, int64, ...repository.Options) ([]*models.PRReviewComment, error)); ok {
 		return returnFunc(ctx, repositoryID, prNumber, opts...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, int64, int64, ...pkgrepository.Options) []*models.PRReviewComment); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int64, int64, ...repository.Options) []*models.PRReviewComment); ok {
 		r0 = returnFunc(ctx, repositoryID, prNumber, opts...)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]*models.PRReviewComment)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, int64, int64, ...pkgrepository.Options) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, int64, int64, ...repository.Options) error); ok {
 		r1 = returnFunc(ctx, repositoryID, prNumber, opts...)
 	} else {
 		r1 = ret.Error(1)
@@ -660,13 +660,13 @@ type MockIPRReviewRepository_ListActiveCommentsByPR_Call struct {
 //   - ctx context.Context
 //   - repositoryID int64
 //   - prNumber int64
-//   - opts ...pkgrepository.Options
+//   - opts ...repository.Options
 func (_e *MockIPRReviewRepository_Expecter) ListActiveCommentsByPR(ctx interface{}, repositoryID interface{}, prNumber interface{}, opts ...interface{}) *MockIPRReviewRepository_ListActiveCommentsByPR_Call {
 	return &MockIPRReviewRepository_ListActiveCommentsByPR_Call{Call: _e.mock.On("ListActiveCommentsByPR",
 		append([]interface{}{ctx, repositoryID, prNumber}, opts...)...)}
 }
 
-func (_c *MockIPRReviewRepository_ListActiveCommentsByPR_Call) Run(run func(ctx context.Context, repositoryID int64, prNumber int64, opts ...pkgrepository.Options)) *MockIPRReviewRepository_ListActiveCommentsByPR_Call {
+func (_c *MockIPRReviewRepository_ListActiveCommentsByPR_Call) Run(run func(ctx context.Context, repositoryID int64, prNumber int64, opts ...repository.Options)) *MockIPRReviewRepository_ListActiveCommentsByPR_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -680,10 +680,10 @@ func (_c *MockIPRReviewRepository_ListActiveCommentsByPR_Call) Run(run func(ctx 
 		if args[2] != nil {
 			arg2 = args[2].(int64)
 		}
-		var arg3 []pkgrepository.Options
-		var variadicArgs []pkgrepository.Options
+		var arg3 []repository.Options
+		var variadicArgs []repository.Options
 		if len(args) > 3 {
-			variadicArgs = args[3].([]pkgrepository.Options)
+			variadicArgs = args[3].([]repository.Options)
 		}
 		arg3 = variadicArgs
 		run(
@@ -701,13 +701,13 @@ func (_c *MockIPRReviewRepository_ListActiveCommentsByPR_Call) Return(pRReviewCo
 	return _c
 }
 
-func (_c *MockIPRReviewRepository_ListActiveCommentsByPR_Call) RunAndReturn(run func(ctx context.Context, repositoryID int64, prNumber int64, opts ...pkgrepository.Options) ([]*models.PRReviewComment, error)) *MockIPRReviewRepository_ListActiveCommentsByPR_Call {
+func (_c *MockIPRReviewRepository_ListActiveCommentsByPR_Call) RunAndReturn(run func(ctx context.Context, repositoryID int64, prNumber int64, opts ...repository.Options) ([]*models.PRReviewComment, error)) *MockIPRReviewRepository_ListActiveCommentsByPR_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ListActiveCommentsByReview provides a mock function for the type MockIPRReviewRepository
-func (_mock *MockIPRReviewRepository) ListActiveCommentsByReview(ctx context.Context, reviewID int64, opts ...pkgrepository.Options) ([]*models.PRReviewComment, error) {
+func (_mock *MockIPRReviewRepository) ListActiveCommentsByReview(ctx context.Context, reviewID int64, opts ...repository.Options) ([]*models.PRReviewComment, error) {
 	var tmpRet mock.Arguments
 	if len(opts) > 0 {
 		tmpRet = _mock.Called(ctx, reviewID, opts)
@@ -722,17 +722,17 @@ func (_mock *MockIPRReviewRepository) ListActiveCommentsByReview(ctx context.Con
 
 	var r0 []*models.PRReviewComment
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, int64, ...pkgrepository.Options) ([]*models.PRReviewComment, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int64, ...repository.Options) ([]*models.PRReviewComment, error)); ok {
 		return returnFunc(ctx, reviewID, opts...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, int64, ...pkgrepository.Options) []*models.PRReviewComment); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int64, ...repository.Options) []*models.PRReviewComment); ok {
 		r0 = returnFunc(ctx, reviewID, opts...)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]*models.PRReviewComment)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, int64, ...pkgrepository.Options) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, int64, ...repository.Options) error); ok {
 		r1 = returnFunc(ctx, reviewID, opts...)
 	} else {
 		r1 = ret.Error(1)
@@ -748,13 +748,13 @@ type MockIPRReviewRepository_ListActiveCommentsByReview_Call struct {
 // ListActiveCommentsByReview is a helper method to define mock.On call
 //   - ctx context.Context
 //   - reviewID int64
-//   - opts ...pkgrepository.Options
+//   - opts ...repository.Options
 func (_e *MockIPRReviewRepository_Expecter) ListActiveCommentsByReview(ctx interface{}, reviewID interface{}, opts ...interface{}) *MockIPRReviewRepository_ListActiveCommentsByReview_Call {
 	return &MockIPRReviewRepository_ListActiveCommentsByReview_Call{Call: _e.mock.On("ListActiveCommentsByReview",
 		append([]interface{}{ctx, reviewID}, opts...)...)}
 }
 
-func (_c *MockIPRReviewRepository_ListActiveCommentsByReview_Call) Run(run func(ctx context.Context, reviewID int64, opts ...pkgrepository.Options)) *MockIPRReviewRepository_ListActiveCommentsByReview_Call {
+func (_c *MockIPRReviewRepository_ListActiveCommentsByReview_Call) Run(run func(ctx context.Context, reviewID int64, opts ...repository.Options)) *MockIPRReviewRepository_ListActiveCommentsByReview_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -764,10 +764,10 @@ func (_c *MockIPRReviewRepository_ListActiveCommentsByReview_Call) Run(run func(
 		if args[1] != nil {
 			arg1 = args[1].(int64)
 		}
-		var arg2 []pkgrepository.Options
-		var variadicArgs []pkgrepository.Options
+		var arg2 []repository.Options
+		var variadicArgs []repository.Options
 		if len(args) > 2 {
-			variadicArgs = args[2].([]pkgrepository.Options)
+			variadicArgs = args[2].([]repository.Options)
 		}
 		arg2 = variadicArgs
 		run(
@@ -784,13 +784,13 @@ func (_c *MockIPRReviewRepository_ListActiveCommentsByReview_Call) Return(pRRevi
 	return _c
 }
 
-func (_c *MockIPRReviewRepository_ListActiveCommentsByReview_Call) RunAndReturn(run func(ctx context.Context, reviewID int64, opts ...pkgrepository.Options) ([]*models.PRReviewComment, error)) *MockIPRReviewRepository_ListActiveCommentsByReview_Call {
+func (_c *MockIPRReviewRepository_ListActiveCommentsByReview_Call) RunAndReturn(run func(ctx context.Context, reviewID int64, opts ...repository.Options) ([]*models.PRReviewComment, error)) *MockIPRReviewRepository_ListActiveCommentsByReview_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // MarkRetryConsumed provides a mock function for the type MockIPRReviewRepository
-func (_mock *MockIPRReviewRepository) MarkRetryConsumed(ctx context.Context, id int64, opts ...pkgrepository.Options) error {
+func (_mock *MockIPRReviewRepository) MarkRetryConsumed(ctx context.Context, id int64, opts ...repository.Options) error {
 	var tmpRet mock.Arguments
 	if len(opts) > 0 {
 		tmpRet = _mock.Called(ctx, id, opts)
@@ -804,7 +804,7 @@ func (_mock *MockIPRReviewRepository) MarkRetryConsumed(ctx context.Context, id 
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, int64, ...pkgrepository.Options) error); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int64, ...repository.Options) error); ok {
 		r0 = returnFunc(ctx, id, opts...)
 	} else {
 		r0 = ret.Error(0)
@@ -820,13 +820,13 @@ type MockIPRReviewRepository_MarkRetryConsumed_Call struct {
 // MarkRetryConsumed is a helper method to define mock.On call
 //   - ctx context.Context
 //   - id int64
-//   - opts ...pkgrepository.Options
+//   - opts ...repository.Options
 func (_e *MockIPRReviewRepository_Expecter) MarkRetryConsumed(ctx interface{}, id interface{}, opts ...interface{}) *MockIPRReviewRepository_MarkRetryConsumed_Call {
 	return &MockIPRReviewRepository_MarkRetryConsumed_Call{Call: _e.mock.On("MarkRetryConsumed",
 		append([]interface{}{ctx, id}, opts...)...)}
 }
 
-func (_c *MockIPRReviewRepository_MarkRetryConsumed_Call) Run(run func(ctx context.Context, id int64, opts ...pkgrepository.Options)) *MockIPRReviewRepository_MarkRetryConsumed_Call {
+func (_c *MockIPRReviewRepository_MarkRetryConsumed_Call) Run(run func(ctx context.Context, id int64, opts ...repository.Options)) *MockIPRReviewRepository_MarkRetryConsumed_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -836,10 +836,10 @@ func (_c *MockIPRReviewRepository_MarkRetryConsumed_Call) Run(run func(ctx conte
 		if args[1] != nil {
 			arg1 = args[1].(int64)
 		}
-		var arg2 []pkgrepository.Options
-		var variadicArgs []pkgrepository.Options
+		var arg2 []repository.Options
+		var variadicArgs []repository.Options
 		if len(args) > 2 {
-			variadicArgs = args[2].([]pkgrepository.Options)
+			variadicArgs = args[2].([]repository.Options)
 		}
 		arg2 = variadicArgs
 		run(
@@ -856,13 +856,13 @@ func (_c *MockIPRReviewRepository_MarkRetryConsumed_Call) Return(err error) *Moc
 	return _c
 }
 
-func (_c *MockIPRReviewRepository_MarkRetryConsumed_Call) RunAndReturn(run func(ctx context.Context, id int64, opts ...pkgrepository.Options) error) *MockIPRReviewRepository_MarkRetryConsumed_Call {
+func (_c *MockIPRReviewRepository_MarkRetryConsumed_Call) RunAndReturn(run func(ctx context.Context, id int64, opts ...repository.Options) error) *MockIPRReviewRepository_MarkRetryConsumed_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // UpdateCommentStatus provides a mock function for the type MockIPRReviewRepository
-func (_mock *MockIPRReviewRepository) UpdateCommentStatus(ctx context.Context, id int64, status string, opts ...pkgrepository.Options) error {
+func (_mock *MockIPRReviewRepository) UpdateCommentStatus(ctx context.Context, id int64, status string, opts ...repository.Options) error {
 	var tmpRet mock.Arguments
 	if len(opts) > 0 {
 		tmpRet = _mock.Called(ctx, id, status, opts)
@@ -876,7 +876,7 @@ func (_mock *MockIPRReviewRepository) UpdateCommentStatus(ctx context.Context, i
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, int64, string, ...pkgrepository.Options) error); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int64, string, ...repository.Options) error); ok {
 		r0 = returnFunc(ctx, id, status, opts...)
 	} else {
 		r0 = ret.Error(0)
@@ -893,13 +893,13 @@ type MockIPRReviewRepository_UpdateCommentStatus_Call struct {
 //   - ctx context.Context
 //   - id int64
 //   - status string
-//   - opts ...pkgrepository.Options
+//   - opts ...repository.Options
 func (_e *MockIPRReviewRepository_Expecter) UpdateCommentStatus(ctx interface{}, id interface{}, status interface{}, opts ...interface{}) *MockIPRReviewRepository_UpdateCommentStatus_Call {
 	return &MockIPRReviewRepository_UpdateCommentStatus_Call{Call: _e.mock.On("UpdateCommentStatus",
 		append([]interface{}{ctx, id, status}, opts...)...)}
 }
 
-func (_c *MockIPRReviewRepository_UpdateCommentStatus_Call) Run(run func(ctx context.Context, id int64, status string, opts ...pkgrepository.Options)) *MockIPRReviewRepository_UpdateCommentStatus_Call {
+func (_c *MockIPRReviewRepository_UpdateCommentStatus_Call) Run(run func(ctx context.Context, id int64, status string, opts ...repository.Options)) *MockIPRReviewRepository_UpdateCommentStatus_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -913,10 +913,10 @@ func (_c *MockIPRReviewRepository_UpdateCommentStatus_Call) Run(run func(ctx con
 		if args[2] != nil {
 			arg2 = args[2].(string)
 		}
-		var arg3 []pkgrepository.Options
-		var variadicArgs []pkgrepository.Options
+		var arg3 []repository.Options
+		var variadicArgs []repository.Options
 		if len(args) > 3 {
-			variadicArgs = args[3].([]pkgrepository.Options)
+			variadicArgs = args[3].([]repository.Options)
 		}
 		arg3 = variadicArgs
 		run(
@@ -934,13 +934,13 @@ func (_c *MockIPRReviewRepository_UpdateCommentStatus_Call) Return(err error) *M
 	return _c
 }
 
-func (_c *MockIPRReviewRepository_UpdateCommentStatus_Call) RunAndReturn(run func(ctx context.Context, id int64, status string, opts ...pkgrepository.Options) error) *MockIPRReviewRepository_UpdateCommentStatus_Call {
+func (_c *MockIPRReviewRepository_UpdateCommentStatus_Call) RunAndReturn(run func(ctx context.Context, id int64, status string, opts ...repository.Options) error) *MockIPRReviewRepository_UpdateCommentStatus_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // UpdateReview provides a mock function for the type MockIPRReviewRepository
-func (_mock *MockIPRReviewRepository) UpdateReview(ctx context.Context, review *models.PRReview, opts ...pkgrepository.Options) error {
+func (_mock *MockIPRReviewRepository) UpdateReview(ctx context.Context, review *models.PRReview, opts ...repository.Options) error {
 	var tmpRet mock.Arguments
 	if len(opts) > 0 {
 		tmpRet = _mock.Called(ctx, review, opts)
@@ -954,7 +954,7 @@ func (_mock *MockIPRReviewRepository) UpdateReview(ctx context.Context, review *
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *models.PRReview, ...pkgrepository.Options) error); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *models.PRReview, ...repository.Options) error); ok {
 		r0 = returnFunc(ctx, review, opts...)
 	} else {
 		r0 = ret.Error(0)
@@ -970,13 +970,13 @@ type MockIPRReviewRepository_UpdateReview_Call struct {
 // UpdateReview is a helper method to define mock.On call
 //   - ctx context.Context
 //   - review *models.PRReview
-//   - opts ...pkgrepository.Options
+//   - opts ...repository.Options
 func (_e *MockIPRReviewRepository_Expecter) UpdateReview(ctx interface{}, review interface{}, opts ...interface{}) *MockIPRReviewRepository_UpdateReview_Call {
 	return &MockIPRReviewRepository_UpdateReview_Call{Call: _e.mock.On("UpdateReview",
 		append([]interface{}{ctx, review}, opts...)...)}
 }
 
-func (_c *MockIPRReviewRepository_UpdateReview_Call) Run(run func(ctx context.Context, review *models.PRReview, opts ...pkgrepository.Options)) *MockIPRReviewRepository_UpdateReview_Call {
+func (_c *MockIPRReviewRepository_UpdateReview_Call) Run(run func(ctx context.Context, review *models.PRReview, opts ...repository.Options)) *MockIPRReviewRepository_UpdateReview_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -986,10 +986,10 @@ func (_c *MockIPRReviewRepository_UpdateReview_Call) Run(run func(ctx context.Co
 		if args[1] != nil {
 			arg1 = args[1].(*models.PRReview)
 		}
-		var arg2 []pkgrepository.Options
-		var variadicArgs []pkgrepository.Options
+		var arg2 []repository.Options
+		var variadicArgs []repository.Options
 		if len(args) > 2 {
-			variadicArgs = args[2].([]pkgrepository.Options)
+			variadicArgs = args[2].([]repository.Options)
 		}
 		arg2 = variadicArgs
 		run(
@@ -1006,7 +1006,7 @@ func (_c *MockIPRReviewRepository_UpdateReview_Call) Return(err error) *MockIPRR
 	return _c
 }
 
-func (_c *MockIPRReviewRepository_UpdateReview_Call) RunAndReturn(run func(ctx context.Context, review *models.PRReview, opts ...pkgrepository.Options) error) *MockIPRReviewRepository_UpdateReview_Call {
+func (_c *MockIPRReviewRepository_UpdateReview_Call) RunAndReturn(run func(ctx context.Context, review *models.PRReview, opts ...repository.Options) error) *MockIPRReviewRepository_UpdateReview_Call {
 	_c.Call.Return(run)
 	return _c
 }

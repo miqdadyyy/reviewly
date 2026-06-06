@@ -7,7 +7,7 @@ package git
 import (
 	"github.com/miqdadyyy/reviewly/internal/pkg/errors"
 	"github.com/miqdadyyy/reviewly/internal/repository/provider/models"
-	gitsvc "github.com/miqdadyyy/reviewly/internal/services/git"
+	"github.com/miqdadyyy/reviewly/internal/services/git"
 	mock "github.com/stretchr/testify/mock"
 )
 
@@ -39,26 +39,26 @@ func (_m *MockIGitFactory) EXPECT() *MockIGitFactory_Expecter {
 }
 
 // ForProvider provides a mock function for the type MockIGitFactory
-func (_mock *MockIGitFactory) ForProvider(provider *models.Provider, persist gitsvc.TokenPersister) (gitsvc.IGitService, errors.IError) {
+func (_mock *MockIGitFactory) ForProvider(provider *models.Provider, persist git.TokenPersister) (git.IGitService, errors.IError) {
 	ret := _mock.Called(provider, persist)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ForProvider")
 	}
 
-	var r0 gitsvc.IGitService
+	var r0 git.IGitService
 	var r1 errors.IError
-	if returnFunc, ok := ret.Get(0).(func(*models.Provider, gitsvc.TokenPersister) (gitsvc.IGitService, errors.IError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(*models.Provider, git.TokenPersister) (git.IGitService, errors.IError)); ok {
 		return returnFunc(provider, persist)
 	}
-	if returnFunc, ok := ret.Get(0).(func(*models.Provider, gitsvc.TokenPersister) gitsvc.IGitService); ok {
+	if returnFunc, ok := ret.Get(0).(func(*models.Provider, git.TokenPersister) git.IGitService); ok {
 		r0 = returnFunc(provider, persist)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(gitsvc.IGitService)
+			r0 = ret.Get(0).(git.IGitService)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(*models.Provider, gitsvc.TokenPersister) errors.IError); ok {
+	if returnFunc, ok := ret.Get(1).(func(*models.Provider, git.TokenPersister) errors.IError); ok {
 		r1 = returnFunc(provider, persist)
 	} else {
 		if ret.Get(1) != nil {
@@ -75,20 +75,20 @@ type MockIGitFactory_ForProvider_Call struct {
 
 // ForProvider is a helper method to define mock.On call
 //   - provider *models.Provider
-//   - persist gitsvc.TokenPersister
+//   - persist git.TokenPersister
 func (_e *MockIGitFactory_Expecter) ForProvider(provider interface{}, persist interface{}) *MockIGitFactory_ForProvider_Call {
 	return &MockIGitFactory_ForProvider_Call{Call: _e.mock.On("ForProvider", provider, persist)}
 }
 
-func (_c *MockIGitFactory_ForProvider_Call) Run(run func(provider *models.Provider, persist gitsvc.TokenPersister)) *MockIGitFactory_ForProvider_Call {
+func (_c *MockIGitFactory_ForProvider_Call) Run(run func(provider *models.Provider, persist git.TokenPersister)) *MockIGitFactory_ForProvider_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 *models.Provider
 		if args[0] != nil {
 			arg0 = args[0].(*models.Provider)
 		}
-		var arg1 gitsvc.TokenPersister
+		var arg1 git.TokenPersister
 		if args[1] != nil {
-			arg1 = args[1].(gitsvc.TokenPersister)
+			arg1 = args[1].(git.TokenPersister)
 		}
 		run(
 			arg0,
@@ -98,12 +98,65 @@ func (_c *MockIGitFactory_ForProvider_Call) Run(run func(provider *models.Provid
 	return _c
 }
 
-func (_c *MockIGitFactory_ForProvider_Call) Return(service gitsvc.IGitService, err errors.IError) *MockIGitFactory_ForProvider_Call {
-	_c.Call.Return(service, err)
+func (_c *MockIGitFactory_ForProvider_Call) Return(service git.IGitService, errs errors.IError) *MockIGitFactory_ForProvider_Call {
+	_c.Call.Return(service, errs)
 	return _c
 }
 
-func (_c *MockIGitFactory_ForProvider_Call) RunAndReturn(run func(provider *models.Provider, persist gitsvc.TokenPersister) (gitsvc.IGitService, errors.IError)) *MockIGitFactory_ForProvider_Call {
+func (_c *MockIGitFactory_ForProvider_Call) RunAndReturn(run func(provider *models.Provider, persist git.TokenPersister) (git.IGitService, errors.IError)) *MockIGitFactory_ForProvider_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// WithUpdateOAuthTokenPersist provides a mock function for the type MockIGitFactory
+func (_mock *MockIGitFactory) WithUpdateOAuthTokenPersist(provider *models.Provider) git.TokenPersister {
+	ret := _mock.Called(provider)
+
+	if len(ret) == 0 {
+		panic("no return value specified for WithUpdateOAuthTokenPersist")
+	}
+
+	var r0 git.TokenPersister
+	if returnFunc, ok := ret.Get(0).(func(*models.Provider) git.TokenPersister); ok {
+		r0 = returnFunc(provider)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(git.TokenPersister)
+		}
+	}
+	return r0
+}
+
+// MockIGitFactory_WithUpdateOAuthTokenPersist_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'WithUpdateOAuthTokenPersist'
+type MockIGitFactory_WithUpdateOAuthTokenPersist_Call struct {
+	*mock.Call
+}
+
+// WithUpdateOAuthTokenPersist is a helper method to define mock.On call
+//   - provider *models.Provider
+func (_e *MockIGitFactory_Expecter) WithUpdateOAuthTokenPersist(provider interface{}) *MockIGitFactory_WithUpdateOAuthTokenPersist_Call {
+	return &MockIGitFactory_WithUpdateOAuthTokenPersist_Call{Call: _e.mock.On("WithUpdateOAuthTokenPersist", provider)}
+}
+
+func (_c *MockIGitFactory_WithUpdateOAuthTokenPersist_Call) Run(run func(provider *models.Provider)) *MockIGitFactory_WithUpdateOAuthTokenPersist_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 *models.Provider
+		if args[0] != nil {
+			arg0 = args[0].(*models.Provider)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockIGitFactory_WithUpdateOAuthTokenPersist_Call) Return(tokenPersister git.TokenPersister) *MockIGitFactory_WithUpdateOAuthTokenPersist_Call {
+	_c.Call.Return(tokenPersister)
+	return _c
+}
+
+func (_c *MockIGitFactory_WithUpdateOAuthTokenPersist_Call) RunAndReturn(run func(provider *models.Provider) git.TokenPersister) *MockIGitFactory_WithUpdateOAuthTokenPersist_Call {
 	_c.Call.Return(run)
 	return _c
 }

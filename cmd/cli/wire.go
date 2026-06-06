@@ -15,7 +15,6 @@ import (
 	httpmiddleware "github.com/miqdadyyy/reviewly/internal/middleware/http"
 	"github.com/miqdadyyy/reviewly/internal/pkg/provider"
 	pkgrepository "github.com/miqdadyyy/reviewly/internal/pkg/repository"
-	aiprompttemplaterpi "github.com/miqdadyyy/reviewly/internal/repository/aiprompttemplate/implementation"
 	examplerpi "github.com/miqdadyyy/reviewly/internal/repository/example/implementation"
 	providerrpi "github.com/miqdadyyy/reviewly/internal/repository/provider/implementation"
 	prreviewrpi "github.com/miqdadyyy/reviewly/internal/repository/prreview/implementation"
@@ -54,7 +53,6 @@ var (
 		examplerpi.NewExampleRepository,
 		providerrpi.NewProviderRepository,
 		repositoryrpi.NewRepository,
-		aiprompttemplaterpi.NewPromptTemplateRepository,
 		prreviewrpi.NewPRReviewRepository,
 		settingrpi.NewSettingRepository,
 	)

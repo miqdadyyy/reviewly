@@ -3,7 +3,6 @@ package implementation
 import (
 	"testing"
 
-	"github.com/gofiber/fiber/v3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -30,32 +29,29 @@ func TestLLMFactory_ForProvider(t *testing.T) {
 	factory := NewLLMFactory()
 
 	tests := []struct {
-		name         string
-		provider     *providerrpm.Provider
-		wantErr      bool
-		wantHttpCode int
+		name     string
+		provider *providerrpm.Provider
+		wantErr  bool
 	}{
 		{name: "openai", provider: aiProvider(t, constant.ProviderTypeOpenAI)},
 		{name: "anthropic", provider: aiProvider(t, constant.ProviderTypeAnthropic)},
 		{name: "custom", provider: aiProvider(t, constant.ProviderTypeCustom)},
 		{
-			name:         "non-ai provider rejected",
-			provider:     &providerrpm.Provider{Type: constant.ProviderTypeGitHub},
-			wantErr:      true,
-			wantHttpCode: fiber.StatusBadRequest,
+			name:     "non-ai provider rejected",
+			provider: &providerrpm.Provider{Type: constant.ProviderTypeGitHub},
+			wantErr:  true,
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			svc, errs := factory.ForProvider(tt.provider)
+			svc, err := factory.ForProvider(tt.provider)
 			if tt.wantErr {
 				assert.Nil(t, svc)
-				require.NotNil(t, errs)
-				assert.Equal(t, tt.wantHttpCode, errs.GetHttpCode())
+				require.Error(t, err)
 				return
 			}
-			require.Nil(t, errs)
+			require.NoError(t, err)
 			assert.NotNil(t, svc)
 		})
 	}

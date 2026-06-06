@@ -16,10 +16,9 @@ import (
 	http2 "github.com/miqdadyyy/reviewly/internal/middleware/http"
 	"github.com/miqdadyyy/reviewly/internal/pkg/provider"
 	"github.com/miqdadyyy/reviewly/internal/pkg/repository"
-	implementation13 "github.com/miqdadyyy/reviewly/internal/repository/aiprompttemplate/implementation"
 	"github.com/miqdadyyy/reviewly/internal/repository/example/implementation"
 	implementation3 "github.com/miqdadyyy/reviewly/internal/repository/provider/implementation"
-	implementation14 "github.com/miqdadyyy/reviewly/internal/repository/prreview/implementation"
+	implementation13 "github.com/miqdadyyy/reviewly/internal/repository/prreview/implementation"
 	implementation5 "github.com/miqdadyyy/reviewly/internal/repository/repository/implementation"
 	implementation9 "github.com/miqdadyyy/reviewly/internal/repository/setting/implementation"
 	implementation4 "github.com/miqdadyyy/reviewly/internal/services/git/implementation"
@@ -81,7 +80,7 @@ var (
 
 	ServiceSet = wire.NewSet(implementation4.NewGitFactory, implementation7.NewLLMFactory, implementation10.NewReviewMethodFactory)
 
-	RepoSet = wire.NewSet(implementation.NewExampleRepository, implementation3.NewProviderRepository, implementation5.NewRepository, implementation13.NewPromptTemplateRepository, implementation14.NewPRReviewRepository, implementation9.NewSettingRepository)
+	RepoSet = wire.NewSet(implementation.NewExampleRepository, implementation3.NewProviderRepository, implementation5.NewRepository, implementation13.NewPRReviewRepository, implementation9.NewSettingRepository)
 
 	UsecaseSet = wire.NewSet(implementation2.NewExampleUsecase, implementation6.NewGitUsecase, implementation8.NewLLMProviderUsecase, implementation11.NewReviewUsecase, implementation12.NewSettingUsecase)
 

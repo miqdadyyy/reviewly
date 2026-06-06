@@ -1,27 +1,87 @@
 package http
 
 import (
-	"net/http/httptest"
-	"testing"
-
+	"context"
 	"github.com/gofiber/fiber/v3"
+	"github.com/google/uuid"
+	"github.com/miqdadyyy/reviewly/internal/constant"
 	"github.com/miqdadyyy/reviewly/internal/pkg/config"
 	"github.com/miqdadyyy/reviewly/internal/pkg/log"
 	"github.com/miqdadyyy/reviewly/internal/pkg/validator"
+	gitsmocks "github.com/miqdadyyy/reviewly/internal/services/git/mocks"
 	exampleucmocks "github.com/miqdadyyy/reviewly/internal/usecase/example/mocks"
-	repoucmocks "github.com/miqdadyyy/reviewly/internal/usecase/git/mocks"
-	aiconnectorucmocks "github.com/miqdadyyy/reviewly/internal/usecase/llm_provider/mocks"
-	prfetcherucmocks "github.com/miqdadyyy/reviewly/internal/usecase/prfetcher/mocks"
+	gitucmocks "github.com/miqdadyyy/reviewly/internal/usecase/git/mocks"
+	llmprovucmocks "github.com/miqdadyyy/reviewly/internal/usecase/llm_provider/mocks"
 	reviewucmocks "github.com/miqdadyyy/reviewly/internal/usecase/review/mocks"
+	settingucmocks "github.com/miqdadyyy/reviewly/internal/usecase/setting/mocks"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
 )
+
+func newTestApp(
+	t *testing.T,
+) (*fiber.App, *Handler, *exampleucmocks.MockIExampleUsecase, *gitucmocks.MockIGitUsecase) {
+	t.Helper()
+
+	exampleUsecase := exampleucmocks.NewMockIExampleUsecase(t)
+	gitUsecase := gitucmocks.NewMockIGitUsecase(t)
+
+	handler := NewHandler(
+		config.Config{},
+		&log.Logger{},
+		nil,
+		validator.NewValidator(),
+		exampleUsecase,
+		gitUsecase,
+		llmprovucmocks.NewMockILLMProviderUsecase(t),
+		reviewucmocks.NewMockIReviewUsecase(t),
+		settingucmocks.NewMockISettingUsecase(t),
+		gitsmocks.NewMockIGitFactory(t),
+	)
+
+	app := fiber.New()
+	app.Use(func(ctx fiber.Ctx) error {
+		userContext := context.Background()
+		userContext = context.WithValue(userContext, constant.ContextRequestUUID, uuid.NewString())
+		userContext = context.WithValue(userContext, constant.ContextRequestStartTime, time.Now())
+		ctx.SetContext(userContext)
+		return ctx.Next()
+	})
+
+	return app, handler, exampleUsecase, gitUsecase
+}
+
+func performRequest(
+	t *testing.T,
+	app *fiber.App,
+	method, target string,
+	body io.Reader,
+	contentType string,
+) *http.Response {
+	t.Helper()
+
+	req := httptest.NewRequest(method, target, body)
+	if contentType != "" {
+		req.Header.Set("Content-Type", contentType)
+	}
+
+	resp, err := app.Test(req)
+	require.NoError(t, err)
+	return resp
+}
 
 func TestNewHandler(t *testing.T) {
 	exampleUsecase := exampleucmocks.NewMockIExampleUsecase(t)
-	repoUsecase := repoucmocks.NewMockIRepoUsecase(t)
-	aiConnectorUsecase := aiconnectorucmocks.NewMockIAIConnectorUsecase(t)
+	gitUsecase := gitucmocks.NewMockIGitUsecase(t)
+	llmProviderUsecase := llmprovucmocks.NewMockILLMProviderUsecase(t)
 	reviewUsecase := reviewucmocks.NewMockIReviewUsecase(t)
+	settingUsecase := settingucmocks.NewMockISettingUsecase(t)
+	gitFactory := gitsmocks.NewMockIGitFactory(t)
 	cfg := config.Config{HttpApp: config.HttpAppConfig{Debug: true}}
 
 	handler := NewHandler(
@@ -30,19 +90,21 @@ func TestNewHandler(t *testing.T) {
 		nil,
 		validator.NewValidator(),
 		exampleUsecase,
-		repoUsecase,
-		prfetcherucmocks.NewMockIPRFetcherUsecase(
-			t,
-		),
-		aiConnectorUsecase,
+		gitUsecase,
+		llmProviderUsecase,
 		reviewUsecase,
-		noopProviderRepo(),
-		noopGitFactory(),
+		settingUsecase,
+		gitFactory,
 	)
 
 	require.NotNil(t, handler)
 	assert.Equal(t, cfg.HttpApp, handler.httpConfig)
 	assert.NotNil(t, handler.validator)
+	assert.Same(t, exampleUsecase, handler.exampleUsecase)
+	assert.Same(t, gitUsecase, handler.gitUsecase)
+	assert.Same(t, llmProviderUsecase, handler.llmConnectorUsecase)
+	assert.Same(t, reviewUsecase, handler.reviewUsecase)
+	assert.Same(t, settingUsecase, handler.settingUsecase)
 }
 
 func TestConfigureHttpUtility(t *testing.T) {
@@ -74,14 +136,11 @@ func TestConfigureHttpUtility(t *testing.T) {
 				nil,
 				validator.NewValidator(),
 				exampleucmocks.NewMockIExampleUsecase(t),
-				repoucmocks.NewMockIRepoUsecase(t),
-				prfetcherucmocks.NewMockIPRFetcherUsecase(
-					t,
-				),
-				aiconnectorucmocks.NewMockIAIConnectorUsecase(t),
+				gitucmocks.NewMockIGitUsecase(t),
+				llmprovucmocks.NewMockILLMProviderUsecase(t),
 				reviewucmocks.NewMockIReviewUsecase(t),
-				noopProviderRepo(),
-				noopGitFactory(),
+				settingucmocks.NewMockISettingUsecase(t),
+				gitsmocks.NewMockIGitFactory(t),
 			)
 
 			app := fiber.New()

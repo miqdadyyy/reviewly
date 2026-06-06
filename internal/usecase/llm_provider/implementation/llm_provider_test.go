@@ -15,17 +15,22 @@ import (
 	apperrors "github.com/miqdadyyy/reviewly/internal/pkg/errors"
 	providerrpmocks "github.com/miqdadyyy/reviewly/internal/repository/provider/mocks"
 	providerrpm "github.com/miqdadyyy/reviewly/internal/repository/provider/models"
-	aiconnectorucm "github.com/miqdadyyy/reviewly/internal/usecase/llm_provider/models"
+	llmmocks "github.com/miqdadyyy/reviewly/internal/services/llm/mocks"
+	llmprovucm "github.com/miqdadyyy/reviewly/internal/usecase/llm_provider/models"
 )
 
 var mockCtx = context.Background()
 
-func newAIConnectorUsecase(
+func newLLMProviderUsecase(
 	t *testing.T,
-) (*LLMProviderUsecase, *providerrpmocks.MockIProviderRepository) {
+) (*LLMProviderUsecase, *providerrpmocks.MockIProviderRepository, *llmmocks.MockILLMFactory) {
 	t.Helper()
 	providerRepository := providerrpmocks.NewMockIProviderRepository(t)
-	return &LLMProviderUsecase{providerRepository: providerRepository}, providerRepository
+	llmFactory := llmmocks.NewMockILLMFactory(t)
+	return &LLMProviderUsecase{
+		providerRepository: providerRepository,
+		llmFactory:         llmFactory,
+	}, providerRepository, llmFactory
 }
 
 func assertIError(t *testing.T, got apperrors.IError, want apperrors.IError) {
@@ -35,33 +40,46 @@ func assertIError(t *testing.T, got apperrors.IError, want apperrors.IError) {
 	assert.EqualError(t, got, want.Error())
 }
 
-func aiConnector(t *testing.T, id int64, apiKey, model string) *providerrpm.Provider {
+func aiProvider(t *testing.T, id int64, name, apiKey, model string) *providerrpm.Provider {
 	t.Helper()
 	provider := &providerrpm.Provider{
 		ID:       id,
 		Category: constant.ProviderCategoryAI,
 		Type:     constant.ProviderTypeOpenAI,
-		Name:     "openai",
+		Name:     name,
 	}
 	require.NoError(t, provider.SetMetadata(providerrpm.ProviderAIMetadata{
 		AuthMode: constant.ProviderAuthModeAPIKey,
 		APIKey:   apiKey,
 		Model:    model,
+		BaseURL:  "https://api.openai.com",
 	}))
 	return provider
 }
 
-func TestAIConnectorUsecase_Create(t *testing.T) {
+func TestNewLLMProviderUsecase(t *testing.T) {
+	providerRepository := providerrpmocks.NewMockIProviderRepository(t)
+	llmFactory := llmmocks.NewMockILLMFactory(t)
+
+	got := NewLLMProviderUsecase(providerRepository, llmFactory)
+
+	usecase, ok := got.(*LLMProviderUsecase)
+	require.True(t, ok)
+	assert.Same(t, providerRepository, usecase.providerRepository)
+	assert.Same(t, llmFactory, usecase.llmFactory)
+}
+
+func TestLLMProviderUsecase_CreateLLMProvider(t *testing.T) {
 	tests := []struct {
 		name         string
-		req          aiconnectorucm.CreateLLMProviderRequest
+		req          llmprovucm.CreateLLMProviderRequest
 		mock         func(*providerrpmocks.MockIProviderRepository)
-		wantResponse *aiconnectorucm.CreateLLMProviderResponse
+		wantResponse llmprovucm.CreateLLMProviderResponse
 		wantErr      apperrors.IError
 	}{
 		{
-			name: "[success-1] creates openai connector",
-			req: aiconnectorucm.CreateLLMProviderRequest{
+			name: "[success-1] creates openai provider",
+			req: llmprovucm.CreateLLMProviderRequest{
 				ProviderType: constant.ProviderTypeOpenAI,
 				Name:         null.StringFrom("Primary"),
 				APIKey:       "sk-secret-key",
@@ -83,7 +101,7 @@ func TestAIConnectorUsecase_Create(t *testing.T) {
 						provider.ID = 7
 					}).Return(nil)
 			},
-			wantResponse: &aiconnectorucm.CreateLLMProviderResponse{
+			wantResponse: llmprovucm.CreateLLMProviderResponse{
 				ID:           7,
 				ProviderType: "openai",
 				Name:         "Primary",
@@ -92,7 +110,7 @@ func TestAIConnectorUsecase_Create(t *testing.T) {
 		},
 		{
 			name: "[failed-1] create failure is wrapped",
-			req: aiconnectorucm.CreateLLMProviderRequest{
+			req: llmprovucm.CreateLLMProviderRequest{
 				ProviderType: constant.ProviderTypeAnthropic,
 				APIKey:       "sk-anthropic",
 				Model:        "claude-3-5-sonnet-latest",
@@ -107,13 +125,12 @@ func TestAIConnectorUsecase_Create(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			u, providerRepository := newAIConnectorUsecase(t)
+			usecase, providerRepository, _ := newLLMProviderUsecase(t)
 			tt.mock(providerRepository)
 
-			resp, errs := u.Create(mockCtx, tt.req)
+			resp, errs := usecase.CreateLLMProvider(mockCtx, tt.req)
 
 			if tt.wantErr != nil {
-				assert.Nil(t, resp)
 				assertIError(t, errs, tt.wantErr)
 				return
 			}
@@ -123,32 +140,81 @@ func TestAIConnectorUsecase_Create(t *testing.T) {
 	}
 }
 
-func TestAIConnectorUsecase_Get(t *testing.T) {
+func TestLLMProviderUsecase_GetLLMProviderList(t *testing.T) {
 	tests := []struct {
 		name         string
-		id           int64
 		mock         func(*providerrpmocks.MockIProviderRepository)
-		wantResponse *aiconnectorucm.ConnectorResponse
+		assertResult func(*testing.T, llmprovucm.GetLLMProviderListResponse)
 		wantErr      apperrors.IError
 	}{
 		{
-			name: "[success-1] masks api key in response",
-			id:   3,
+			name: "[success-1] masks every provider api key",
 			mock: func(providerRepository *providerrpmocks.MockIProviderRepository) {
-				providerRepository.On("First", mockCtx, mock.AnythingOfType("models.FindByPayload")).
-					Return(aiConnector(t, 3, "sk-supersecret1234", "gpt-4o-mini"), nil)
+				providerRepository.On("FindByPayload", mockCtx, mock.AnythingOfType("models.FindByPayload")).
+					Return([]*providerrpm.Provider{
+						aiProvider(t, 1, "primary", "sk-aaaa1111", "gpt-4o-mini"),
+						aiProvider(t, 2, "secondary", "sk-bbbb2222", "gpt-4o"),
+					}, nil)
 			},
-			wantResponse: &aiconnectorucm.ConnectorResponse{
-				ID:           3,
-				ProviderType: "openai",
-				Name:         "openai",
-				Model:        "gpt-4o-mini",
-				APIKey:       "******1234",
+			assertResult: func(t *testing.T, resp llmprovucm.GetLLMProviderListResponse) {
+				require.Len(t, resp.Items, 2)
+				assert.Equal(t, int64(2), resp.Total)
+				assert.Equal(t, "******1111", resp.Items[0].APIKey)
+				assert.Equal(t, "******2222", resp.Items[1].APIKey)
 			},
 		},
 		{
-			name: "[failed-1] connector not found",
-			id:   404,
+			name: "[failed-1] find failure is wrapped",
+			mock: func(providerRepository *providerrpmocks.MockIProviderRepository) {
+				providerRepository.On("FindByPayload", mockCtx, mock.AnythingOfType("models.FindByPayload")).
+					Return(nil, stderrors.New("db down"))
+			},
+			wantErr: apperrors.New(fiber.StatusInternalServerError, stderrors.New("db down")),
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			usecase, providerRepository, _ := newLLMProviderUsecase(t)
+			tt.mock(providerRepository)
+
+			resp, errs := usecase.GetLLMProviderList(mockCtx)
+
+			if tt.wantErr != nil {
+				assertIError(t, errs, tt.wantErr)
+				return
+			}
+			require.Nil(t, errs)
+			tt.assertResult(t, resp)
+		})
+	}
+}
+
+func TestLLMProviderUsecase_GetLLMProviderDetail(t *testing.T) {
+	tests := []struct {
+		name         string
+		req          llmprovucm.GetLLMProviderDetailRequest
+		mock         func(*providerrpmocks.MockIProviderRepository)
+		assertResult func(*testing.T, llmprovucm.GetLLMProviderDetailResponse)
+		wantErr      apperrors.IError
+	}{
+		{
+			name: "[success-1] masks api key in detail response",
+			req:  llmprovucm.GetLLMProviderDetailRequest{ID: 3},
+			mock: func(providerRepository *providerrpmocks.MockIProviderRepository) {
+				providerRepository.On("First", mockCtx, mock.AnythingOfType("models.FindByPayload")).
+					Return(aiProvider(t, 3, "openai", "sk-supersecret1234", "gpt-4o-mini"), nil)
+			},
+			assertResult: func(t *testing.T, resp llmprovucm.GetLLMProviderDetailResponse) {
+				assert.Equal(t, int64(3), resp.Provider.ID)
+				assert.Equal(t, "openai", resp.Provider.ProviderType)
+				assert.Equal(t, "gpt-4o-mini", resp.Provider.Model)
+				assert.Equal(t, "******1234", resp.Provider.APIKey)
+			},
+		},
+		{
+			name: "[failed-1] provider not found",
+			req:  llmprovucm.GetLLMProviderDetailRequest{ID: 404},
 			mock: func(providerRepository *providerrpmocks.MockIProviderRepository) {
 				providerRepository.On("First", mockCtx, mock.AnythingOfType("models.FindByPayload")).
 					Return(nil, stderrors.New("record not found"))
@@ -159,122 +225,202 @@ func TestAIConnectorUsecase_Get(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			u, providerRepository := newAIConnectorUsecase(t)
+			usecase, providerRepository, _ := newLLMProviderUsecase(t)
 			tt.mock(providerRepository)
 
-			resp, errs := u.Get(mockCtx, tt.id)
+			resp, errs := usecase.GetLLMProviderDetail(mockCtx, tt.req)
 
 			if tt.wantErr != nil {
-				assert.Nil(t, resp)
 				assertIError(t, errs, tt.wantErr)
 				return
 			}
 			require.Nil(t, errs)
-			assert.Equal(t, tt.wantResponse, resp)
+			tt.assertResult(t, resp)
 		})
 	}
 }
 
-func TestAIConnectorUsecase_ListAndUpdate(t *testing.T) {
-	t.Run("[success-1] list masks every connector key", func(t *testing.T) {
-		u, providerRepository := newAIConnectorUsecase(t)
-		providerRepository.On("FindByPayload", mockCtx, mock.AnythingOfType("models.FindByPayload")).
-			Return([]*providerrpm.Provider{
-				aiConnector(t, 1, "sk-aaaa1111", "gpt-4o-mini"),
-				aiConnector(t, 2, "sk-bbbb2222", "gpt-4o"),
-			}, nil)
+func TestLLMProviderUsecase_UpdateLLMProvider(t *testing.T) {
+	tests := []struct {
+		name         string
+		req          llmprovucm.UpdateLLMProviderRequest
+		mock         func(*providerrpmocks.MockIProviderRepository)
+		assertResult func(*testing.T, llmprovucm.UpdateLLMProviderResponse)
+		wantErr      apperrors.IError
+	}{
+		{
+			name: "[success-1] updates model and masks key",
+			req: llmprovucm.UpdateLLMProviderRequest{
+				ID:    9,
+				Model: null.StringFrom("gpt-4o"),
+			},
+			mock: func(providerRepository *providerrpmocks.MockIProviderRepository) {
+				providerRepository.On("First", mockCtx, mock.AnythingOfType("models.FindByPayload")).
+					Return(aiProvider(t, 9, "openai", "sk-original9999", "gpt-4o-mini"), nil)
+				providerRepository.On("Update", mockCtx, mock.AnythingOfType("*models.Provider")).
+					Run(func(args mock.Arguments) {
+						provider := args.Get(1).(*providerrpm.Provider)
+						meta, err := provider.AIMetadata()
+						require.NoError(t, err)
+						assert.Equal(t, "gpt-4o", meta.Model)
+					}).Return(nil)
+			},
+			assertResult: func(t *testing.T, resp llmprovucm.UpdateLLMProviderResponse) {
+				assert.Equal(t, "gpt-4o", resp.Provider.Model)
+				assert.Equal(t, "******9999", resp.Provider.APIKey)
+			},
+		},
+		{
+			name: "[failed-1] provider not found",
+			req:  llmprovucm.UpdateLLMProviderRequest{ID: 9},
+			mock: func(providerRepository *providerrpmocks.MockIProviderRepository) {
+				providerRepository.On("First", mockCtx, mock.AnythingOfType("models.FindByPayload")).
+					Return(nil, stderrors.New("record not found"))
+			},
+			wantErr: apperrors.New(fiber.StatusNotFound, apperrors.ErrConnectorNotFound),
+		},
+		{
+			name: "[failed-2] update failure is wrapped",
+			req: llmprovucm.UpdateLLMProviderRequest{
+				ID:     9,
+				Name:   null.StringFrom("renamed"),
+				APIKey: null.StringFrom("sk-new-key"),
+			},
+			mock: func(providerRepository *providerrpmocks.MockIProviderRepository) {
+				providerRepository.On("First", mockCtx, mock.AnythingOfType("models.FindByPayload")).
+					Return(aiProvider(t, 9, "openai", "sk-original", "gpt-4o-mini"), nil)
+				providerRepository.On("Update", mockCtx, mock.AnythingOfType("*models.Provider")).
+					Return(stderrors.New("update failed"))
+			},
+			wantErr: apperrors.New(fiber.StatusInternalServerError, stderrors.New("update failed")),
+		},
+	}
 
-		resp, errs := u.List(mockCtx)
-		require.Nil(t, errs)
-		require.Len(t, resp, 2)
-		assert.Equal(t, "******1111", resp[0].APIKey)
-		assert.Equal(t, "******2222", resp[1].APIKey)
-	})
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			usecase, providerRepository, _ := newLLMProviderUsecase(t)
+			tt.mock(providerRepository)
 
-	t.Run("[failed-1] list git error is wrapped", func(t *testing.T) {
-		u, providerRepository := newAIConnectorUsecase(t)
-		providerRepository.On("FindByPayload", mockCtx, mock.AnythingOfType("models.FindByPayload")).
-			Return(nil, stderrors.New("db down"))
+			resp, errs := usecase.UpdateLLMProvider(mockCtx, tt.req)
 
-		resp, errs := u.List(mockCtx)
-		assert.Nil(t, resp)
-		assertIError(
-			t,
-			errs,
-			apperrors.New(fiber.StatusInternalServerError, stderrors.New("db down")),
-		)
-	})
-
-	t.Run("[success-2] update changes model and masks key", func(t *testing.T) {
-		u, providerRepository := newAIConnectorUsecase(t)
-		providerRepository.On("First", mockCtx, mock.AnythingOfType("models.FindByPayload")).
-			Return(aiConnector(t, 9, "sk-original9999", "gpt-4o-mini"), nil)
-		providerRepository.On("Update", mockCtx, mock.AnythingOfType("*models.Provider")).
-			Run(func(args mock.Arguments) {
-				provider := args.Get(1).(*providerrpm.Provider)
-				meta, err := provider.AIMetadata()
-				require.NoError(t, err)
-				assert.Equal(t, "gpt-4o", meta.Model)
-			}).Return(nil)
-
-		resp, errs := u.Update(mockCtx, 9, aiconnectorucm.UpdateLLMProviderRequest{
-			Model: null.StringFrom("gpt-4o"),
+			if tt.wantErr != nil {
+				assertIError(t, errs, tt.wantErr)
+				return
+			}
+			require.Nil(t, errs)
+			tt.assertResult(t, resp)
 		})
-		require.Nil(t, errs)
-		assert.Equal(t, "gpt-4o", resp.Model)
-		assert.Equal(t, "******9999", resp.APIKey)
-	})
-
-	t.Run("[failed-2] update missing connector", func(t *testing.T) {
-		u, providerRepository := newAIConnectorUsecase(t)
-		providerRepository.On("First", mockCtx, mock.AnythingOfType("models.FindByPayload")).
-			Return(nil, stderrors.New("record not found"))
-
-		resp, errs := u.Update(mockCtx, 9, aiconnectorucm.UpdateLLMProviderRequest{})
-		assert.Nil(t, resp)
-		assertIError(t, errs, apperrors.New(fiber.StatusNotFound, apperrors.ErrConnectorNotFound))
-	})
+	}
 }
 
-func TestAIConnectorUsecase_Delete(t *testing.T) {
+func TestLLMProviderUsecase_DeleteLLMProvider(t *testing.T) {
 	tests := []struct {
 		name    string
-		id      int64
+		req     llmprovucm.DeleteLLMProviderRequest
 		mock    func(*providerrpmocks.MockIProviderRepository)
 		wantErr apperrors.IError
 	}{
 		{
-			name: "[success-1] deletes existing connector",
-			id:   5,
+			name: "[success-1] deletes provider",
+			req:  llmprovucm.DeleteLLMProviderRequest{ID: 5},
 			mock: func(providerRepository *providerrpmocks.MockIProviderRepository) {
-				providerRepository.On("First", mockCtx, mock.AnythingOfType("models.FindByPayload")).
-					Return(aiConnector(t, 5, "sk-key", "gpt-4o-mini"), nil)
 				providerRepository.On("Delete", mockCtx, int64(5)).Return(nil)
 			},
 		},
 		{
-			name: "[failed-1] missing connector is rejected",
-			id:   6,
+			name: "[failed-1] delete failure is wrapped",
+			req:  llmprovucm.DeleteLLMProviderRequest{ID: 6},
 			mock: func(providerRepository *providerrpmocks.MockIProviderRepository) {
-				providerRepository.On("First", mockCtx, mock.AnythingOfType("models.FindByPayload")).
-					Return(nil, stderrors.New("record not found"))
+				providerRepository.On("Delete", mockCtx, int64(6)).
+					Return(stderrors.New("delete failed"))
 			},
-			wantErr: apperrors.New(fiber.StatusNotFound, apperrors.ErrConnectorNotFound),
+			wantErr: apperrors.New(fiber.StatusInternalServerError, stderrors.New("delete failed")),
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			u, providerRepository := newAIConnectorUsecase(t)
+			usecase, providerRepository, _ := newLLMProviderUsecase(t)
 			tt.mock(providerRepository)
 
-			errs := u.Delete(mockCtx, tt.id)
+			errs := usecase.DeleteLLMProvider(mockCtx, tt.req)
 
 			if tt.wantErr != nil {
 				assertIError(t, errs, tt.wantErr)
 				return
 			}
 			require.Nil(t, errs)
+		})
+	}
+}
+
+func TestLLMProviderUsecase_TestLLMProvider(t *testing.T) {
+	tests := []struct {
+		name       string
+		req        llmprovucm.TestLLMProviderRequest
+		mock       func(*llmmocks.MockILLMFactory)
+		wantModels []string
+		wantErr    apperrors.IError
+	}{
+		{
+			name: "[success-1] returns models from llm service",
+			req: llmprovucm.TestLLMProviderRequest{
+				ProviderType: constant.ProviderTypeOpenAI,
+				APIKey:       "sk-key",
+			},
+			mock: func(llmFactory *llmmocks.MockILLMFactory) {
+				service := llmmocks.NewMockILLMService(t)
+				service.On("ListModels", mockCtx).Return([]string{"gpt-4o", "gpt-4o-mini"}, nil)
+				llmFactory.On("ForProvider", mock.AnythingOfType("*models.Provider")).
+					Return(service, nil)
+			},
+			wantModels: []string{"gpt-4o", "gpt-4o-mini"},
+		},
+		{
+			name: "[failed-1] factory failure is wrapped",
+			req: llmprovucm.TestLLMProviderRequest{
+				ProviderType: constant.ProviderTypeOpenAI,
+				APIKey:       "sk-key",
+			},
+			mock: func(llmFactory *llmmocks.MockILLMFactory) {
+				llmFactory.On("ForProvider", mock.AnythingOfType("*models.Provider")).
+					Return(nil, stderrors.New("factory failed"))
+			},
+			wantErr: apperrors.New(
+				fiber.StatusInternalServerError,
+				stderrors.New("factory failed"),
+			),
+		},
+		{
+			name: "[failed-2] list models failure is propagated",
+			req: llmprovucm.TestLLMProviderRequest{
+				ProviderType: constant.ProviderTypeOpenAI,
+				APIKey:       "sk-key",
+			},
+			mock: func(llmFactory *llmmocks.MockILLMFactory) {
+				service := llmmocks.NewMockILLMService(t)
+				service.On("ListModels", mockCtx).
+					Return(nil, apperrors.New(fiber.StatusBadGateway, stderrors.New("upstream error")))
+				llmFactory.On("ForProvider", mock.AnythingOfType("*models.Provider")).
+					Return(service, nil)
+			},
+			wantErr: apperrors.New(fiber.StatusBadGateway, stderrors.New("upstream error")),
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			usecase, _, llmFactory := newLLMProviderUsecase(t)
+			tt.mock(llmFactory)
+
+			resp, errs := usecase.TestLLMProvider(mockCtx, tt.req)
+
+			if tt.wantErr != nil {
+				assertIError(t, errs, tt.wantErr)
+				return
+			}
+			require.Nil(t, errs)
+			assert.Equal(t, tt.wantModels, resp.Models)
 		})
 	}
 }

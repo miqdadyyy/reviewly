@@ -175,3 +175,58 @@ func TestSettingRepository_Delete(t *testing.T) {
 	require.Error(t, err)
 	assert.Nil(t, got)
 }
+
+func TestSettingRepository_Upsert(t *testing.T) {
+	tests := []struct {
+		name      string
+		seed      func(*testing.T, *SettingRepository)
+		input     *settingrpm.Setting
+		wantValue string
+		wantCount int64
+	}{
+		{
+			name:      "[success-1] inserts when no conflict",
+			seed:      func(*testing.T, *SettingRepository) {},
+			input:     newSetting(constant.SettingTypeReviewMethod, "selected", `"diff_only"`),
+			wantValue: `"diff_only"`,
+			wantCount: 1,
+		},
+		{
+			name: "[success-2] updates value on conflict",
+			seed: func(t *testing.T, repo *SettingRepository) {
+				createSetting(
+					t,
+					repo,
+					newSetting(constant.SettingTypeReviewMethod, "selected", `"file_by_file"`),
+				)
+			},
+			input:     newSetting(constant.SettingTypeReviewMethod, "selected", `"two_pass"`),
+			wantValue: `"two_pass"`,
+			wantCount: 1,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo, _ := newSettingRepository(t)
+			tt.seed(t, repo)
+
+			err := repo.Upsert(settingCtx, tt.input)
+			require.NoError(t, err)
+
+			got, err := repo.First(settingCtx, settingrpm.FindByPayload{
+				Type: null.StringFrom(string(constant.SettingTypeReviewMethod)),
+				Key:  null.StringFrom("selected"),
+			})
+			require.NoError(t, err)
+			assert.Equal(t, tt.wantValue, got.Value)
+
+			count, err := repo.CountByPayload(settingCtx, settingrpm.FindByPayload{
+				Type: null.StringFrom(string(constant.SettingTypeReviewMethod)),
+				Key:  null.StringFrom("selected"),
+			})
+			require.NoError(t, err)
+			assert.Equal(t, tt.wantCount, count)
+		})
+	}
+}

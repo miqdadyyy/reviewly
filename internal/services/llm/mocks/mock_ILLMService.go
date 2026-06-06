@@ -100,8 +100,8 @@ func (_c *MockILLMService_Complete_Call) Run(run func(ctx context.Context, req m
 	return _c
 }
 
-func (_c *MockILLMService_Complete_Call) Return(result *models.CompletionResult, err errors.IError) *MockILLMService_Complete_Call {
-	_c.Call.Return(result, err)
+func (_c *MockILLMService_Complete_Call) Return(result *models.CompletionResult, errs errors.IError) *MockILLMService_Complete_Call {
+	_c.Call.Return(result, errs)
 	return _c
 }
 
@@ -164,8 +164,8 @@ func (_c *MockILLMService_ListModels_Call) Run(run func(ctx context.Context)) *M
 	return _c
 }
 
-func (_c *MockILLMService_ListModels_Call) Return(models1 []string, err errors.IError) *MockILLMService_ListModels_Call {
-	_c.Call.Return(models1, err)
+func (_c *MockILLMService_ListModels_Call) Return(models1 []string, errs errors.IError) *MockILLMService_ListModels_Call {
+	_c.Call.Return(models1, errs)
 	return _c
 }
 
@@ -240,8 +240,8 @@ func (_c *MockILLMService_StreamComplete_Call) Run(run func(ctx context.Context,
 	return _c
 }
 
-func (_c *MockILLMService_StreamComplete_Call) Return(result *models.CompletionResult, err errors.IError) *MockILLMService_StreamComplete_Call {
-	_c.Call.Return(result, err)
+func (_c *MockILLMService_StreamComplete_Call) Return(result *models.CompletionResult, errs errors.IError) *MockILLMService_StreamComplete_Call {
+	_c.Call.Return(result, errs)
 	return _c
 }
 
