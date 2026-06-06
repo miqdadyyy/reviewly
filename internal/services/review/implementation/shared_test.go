@@ -90,6 +90,21 @@ func TestParseLLMReviewJSON_Malformed(t *testing.T) {
 	assert.Error(t, err)
 }
 
+func TestComposeSystemPrompt_EmptyRuleReturnsBase(t *testing.T) {
+	assert.Equal(t, "BASE", composeSystemPrompt("BASE", ""))
+}
+
+func TestComposeSystemPrompt_WhitespaceRuleReturnsBase(t *testing.T) {
+	assert.Equal(t, "BASE", composeSystemPrompt("BASE", "   \n\t  "))
+}
+
+func TestComposeSystemPrompt_AppendsRule(t *testing.T) {
+	got := composeSystemPrompt("BASE", "no direct sql")
+	assert.Contains(t, got, "BASE")
+	assert.Contains(t, got, "Repository-Specific Review Rules")
+	assert.Contains(t, got, "no direct sql")
+}
+
 func TestMapSeverityToLevel(t *testing.T) {
 	cases := map[string]constant.ReviewIssueLevel{
 		"info":    constant.ReviewIssueLevelLow,

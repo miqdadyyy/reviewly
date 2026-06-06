@@ -272,3 +272,131 @@ func TestSettingUsecase_UpdateReviewMethodSetting(t *testing.T) {
 		})
 	}
 }
+
+func TestSettingUsecase_GetRepositoryRule(t *testing.T) {
+	tests := []struct {
+		name     string
+		request  settingucm.GetRepositoryRuleRequest
+		mock     func(*settingmocks.MockISettingRepository)
+		wantRule *settingucm.RepositoryRuleItem
+		wantErr  apperrors.IError
+	}{
+		{
+			name:    "[success-1] returns existing rule",
+			request: settingucm.GetRepositoryRuleRequest{RepositoryID: 7},
+			mock: func(settingRepository *settingmocks.MockISettingRepository) {
+				settingRepository.On("First", settingCtx, mock.MatchedBy(func(p settingrpm.FindByPayload) bool {
+					return p.Type.String == string(constant.SettingTypeRepositoryRule) &&
+						p.Key.String == "7"
+				})).
+					Return(&settingrpm.Setting{
+						Type:  constant.SettingTypeRepositoryRule,
+						Key:   "7",
+						Value: `{"content":"no direct sql","is_enabled":true}`,
+					}, nil)
+			},
+			wantRule: &settingucm.RepositoryRuleItem{
+				RepositoryID: 7,
+				Content:      "no direct sql",
+				IsEnabled:    true,
+			},
+		},
+		{
+			name:    "[success-2] returns nil rule when not found",
+			request: settingucm.GetRepositoryRuleRequest{RepositoryID: 8},
+			mock: func(settingRepository *settingmocks.MockISettingRepository) {
+				settingRepository.On("First", settingCtx, mock.Anything).
+					Return(nil, gorm.ErrRecordNotFound)
+			},
+			wantRule: nil,
+		},
+		{
+			name:    "[failed-1] repo error is wrapped",
+			request: settingucm.GetRepositoryRuleRequest{RepositoryID: 9},
+			mock: func(settingRepository *settingmocks.MockISettingRepository) {
+				settingRepository.On("First", settingCtx, mock.Anything).
+					Return(nil, stderrors.New("db down"))
+			},
+			wantErr: apperrors.New(fiber.StatusInternalServerError, stderrors.New("db down")),
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			usecase, settingRepository, _ := newSettingUsecase(t)
+			tt.mock(settingRepository)
+
+			resp, errs := usecase.GetRepositoryRule(settingCtx, tt.request)
+
+			if tt.wantErr != nil {
+				assertIError(t, errs, tt.wantErr)
+				return
+			}
+			require.Nil(t, errs)
+			assert.Equal(t, tt.wantRule, resp.Rule)
+		})
+	}
+}
+
+func TestSettingUsecase_UpsertRepositoryRule(t *testing.T) {
+	tests := []struct {
+		name    string
+		request settingucm.UpsertRepositoryRuleRequest
+		mock    func(*settingmocks.MockISettingRepository)
+		wantErr apperrors.IError
+	}{
+		{
+			name: "[success-1] upserts rule with default enabled",
+			request: settingucm.UpsertRepositoryRuleRequest{
+				RepositoryID: 7,
+				Content:      "no direct sql",
+			},
+			mock: func(settingRepository *settingmocks.MockISettingRepository) {
+				settingRepository.On("Upsert", settingCtx, mock.MatchedBy(func(s *settingrpm.Setting) bool {
+					return s.Type == constant.SettingTypeRepositoryRule &&
+						s.Key == "7" &&
+						s.Value == `{"content":"no direct sql","is_enabled":true}`
+				})).
+					Return(nil)
+			},
+		},
+		{
+			name: "[failed-1] empty content rejected",
+			request: settingucm.UpsertRepositoryRuleRequest{
+				RepositoryID: 7,
+				Content:      "   ",
+			},
+			mock:    func(*settingmocks.MockISettingRepository) {},
+			wantErr: apperrors.New(fiber.StatusBadRequest, apperrors.ErrRepositoryRuleEmpty),
+		},
+		{
+			name: "[failed-2] upsert error is wrapped",
+			request: settingucm.UpsertRepositoryRuleRequest{
+				RepositoryID: 7,
+				Content:      "no direct sql",
+			},
+			mock: func(settingRepository *settingmocks.MockISettingRepository) {
+				settingRepository.On("Upsert", settingCtx, mock.Anything).
+					Return(stderrors.New("upsert failed"))
+			},
+			wantErr: apperrors.New(fiber.StatusInternalServerError, stderrors.New("upsert failed")),
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			usecase, settingRepository, _ := newSettingUsecase(t)
+			tt.mock(settingRepository)
+
+			resp, errs := usecase.UpsertRepositoryRule(settingCtx, tt.request)
+
+			if tt.wantErr != nil {
+				assertIError(t, errs, tt.wantErr)
+				return
+			}
+			require.Nil(t, errs)
+			assert.Equal(t, tt.request.Content, resp.Rule.Content)
+			assert.True(t, resp.Rule.IsEnabled)
+		})
+	}
+}

@@ -89,6 +89,36 @@ func TestDiffOnly_NoPatchSkipped(t *testing.T) {
 	llmSvc.AssertNotCalled(t, "Complete", mock.Anything, mock.Anything)
 }
 
+func TestDiffOnly_AppendsRepositoryRule(t *testing.T) {
+	ctx := context.Background()
+	repo := settingmocks.NewMockISettingRepository(t)
+	gitSvc := gitmocks.NewMockIGitService(t)
+	llmSvc := llmmocks.NewMockILLMService(t)
+
+	repo.On("First", ctx, mock.Anything).Return(nil, gorm.ErrRecordNotFound)
+	gitSvc.On("GetChangedFiles", ctx, mock.Anything).Return([]*gitsm.ChangedFile{
+		{Path: "a.go", Patch: null.StringFrom("@@ -1 +1 @@\n-foo\n+bar")},
+	}, pkgerr.IError(nil))
+
+	captured := ""
+	llmSvc.On("Complete", ctx, mock.MatchedBy(func(req llmsm.CompletionRequest) bool {
+		captured = req.System
+		return true
+	})).Return(
+		&llmsm.CompletionResult{Content: `{"comments":[]}`},
+		pkgerr.IError(nil),
+	)
+
+	payload := newDiffOnlyPayload(gitSvc, llmSvc)
+	payload.RepositoryRule = "ALWAYS prefer fiber status constants"
+
+	svc := NewDiffOnlyReviewMethodService(repo)
+	_, err := svc.StartReviewPullRequest(ctx, payload)
+	assert.NoError(t, err)
+	assert.Contains(t, captured, "Repository-Specific Review Rules")
+	assert.Contains(t, captured, "ALWAYS prefer fiber status constants")
+}
+
 func TestDiffOnly_AllFilesFailReturnsError(t *testing.T) {
 	ctx := context.Background()
 	repo := settingmocks.NewMockISettingRepository(t)
