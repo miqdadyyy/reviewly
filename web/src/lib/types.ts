@@ -137,3 +137,76 @@ export interface UpdateReviewMethodConfigRequest {
   selected_method: ReviewMethod
   settings: Partial<Record<ReviewMethod, ReviewMethodSettings>>
 }
+
+export interface ReviewRepositoryInfo {
+  id: number
+  provider_id: number
+  provider_type: string
+  provider_name: string
+  name: string
+  full_name: string
+  owner: string
+  html_url: string
+}
+
+export interface ReviewLLMProviderInfo {
+  id: number
+  type: string
+  name: string
+  model: string
+}
+
+export interface ReviewPullRequestInfo {
+  number: number
+  title: string
+  state: string
+  author: string
+  url: string
+  source_branch: string
+  target_branch: string
+  head_sha: string
+  created_at: string | null
+  updated_at: string | null
+}
+
+export interface ReviewListItem {
+  id: number
+  repository: ReviewRepositoryInfo
+  llm_provider: ReviewLLMProviderInfo
+  pull_request: ReviewPullRequestInfo
+  review_method: ReviewMethod
+  status: string
+  summary: string
+  issue_count: number
+  created_at: string | null
+  updated_at: string | null
+  completed_at: string | null
+}
+
+export interface ReviewResultItem {
+  id: number
+  file_path: string
+  content: string
+  line_start: number
+  line_end: number
+  level: string
+  status: string
+  provider_comment_id: string
+  provider_thread_id: string
+  provider_comment_url: string
+  created_at: string | null
+  updated_at: string | null
+}
+
+export interface ReviewDetail extends ReviewListItem {
+  items: ReviewResultItem[]
+}
+
+export interface GetReviewListResponse {
+  items: ReviewListItem[]
+  total: number
+}
+
+export interface GetReviewDetailResponse {
+  review: ReviewDetail
+}

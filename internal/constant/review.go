@@ -14,7 +14,8 @@ const (
 		"recommended next actions, and testing focus. " +
 		"Respond ONLY with a JSON object of the form " +
 		`{"summary":string,"comments":[{"file_path":string,"line":number,"severity":"info"|"warning"|"error","title":string,"body":string,"suggestion":string}]}. ` +
-		"Do not include any prose outside the JSON."
+		"Do not include any prose outside the JSON." +
+		"Do not add backtick as json formatting, just return the raw json without backticks."
 
 	ReviewDefaultUserPromptHeader = "Review the following diff and report issues as JSON. Return suggestion as code only, not a description."
 
@@ -32,8 +33,6 @@ const (
 	ReviewTriageVerdictFlag     = "FLAG"
 	ReviewTriageVerdictCritical = "CRITICAL"
 
-	ReviewJobStatusQueued = "queued"
-
 	ReviewMethodFileByFile      ReviewMethod = "file_by_file"
 	ReviewMethodDiffOnly        ReviewMethod = "diff_only"
 	ReviewMethodDependencyAware ReviewMethod = "dependency_aware"
@@ -45,6 +44,31 @@ const (
 	ReviewIssueLevelMedium   ReviewIssueLevel = "medium"
 	ReviewIssueLevelHigh     ReviewIssueLevel = "high"
 	ReviewIssueLevelCritical ReviewIssueLevel = "critical"
-
-	ReviewCheckName = ""
 )
+
+const (
+	ReviewStatusQueued    = "queued"
+	ReviewStatusAnalyzing = "analyzing"
+	ReviewStatusPosting   = "posting"
+	ReviewStatusSucceeded = "succeeded"
+	ReviewStatusFailed    = "failed"
+	ReviewStatusCancelled = "cancelled"
+
+	ReviewResultItemStatusPending      = "pending"
+	ReviewResultItemStatusPosted       = "posted"
+	ReviewResultItemStatusFailedToPost = "failed_to_post"
+)
+
+var ReviewIssueSeverityLevelLabelMap = map[ReviewIssueLevel]string{
+	ReviewIssueLevelCritical: "Critical",
+	ReviewIssueLevelHigh:     "High",
+	ReviewIssueLevelMedium:   "Medium",
+	ReviewIssueLevelLow:      "Low",
+}
+
+var ReviewIssueSeverityLevelColorMap = map[ReviewIssueLevel]string{
+	ReviewIssueLevelCritical: "darkred",
+	ReviewIssueLevelHigh:     "red",
+	ReviewIssueLevelMedium:   "orange",
+	ReviewIssueLevelLow:      "yellow",
+}

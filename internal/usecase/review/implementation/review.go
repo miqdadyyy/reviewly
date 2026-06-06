@@ -2,8 +2,11 @@ package implementation
 
 import (
 	"context"
+	"encoding/json"
+	stderrors "errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/miqdadyyy/reviewly/internal/constant"
@@ -12,6 +15,10 @@ import (
 	"github.com/miqdadyyy/reviewly/internal/pkg/pubsub"
 	providerrp "github.com/miqdadyyy/reviewly/internal/repository/provider"
 	providerrpm "github.com/miqdadyyy/reviewly/internal/repository/provider/models"
+	repositoryrp "github.com/miqdadyyy/reviewly/internal/repository/repository"
+	repositoryrpm "github.com/miqdadyyy/reviewly/internal/repository/repository/models"
+	reviewrp "github.com/miqdadyyy/reviewly/internal/repository/review"
+	reviewrpm "github.com/miqdadyyy/reviewly/internal/repository/review/models"
 	"github.com/miqdadyyy/reviewly/internal/services/git"
 	gitsvm "github.com/miqdadyyy/reviewly/internal/services/git/models"
 	"github.com/miqdadyyy/reviewly/internal/services/llm"
@@ -21,11 +28,15 @@ import (
 	reviewucm "github.com/miqdadyyy/reviewly/internal/usecase/review/models"
 	"github.com/miqdadyyy/reviewly/internal/util"
 	"gopkg.in/guregu/null.v4"
+	"gorm.io/gorm"
 )
 
 type ReviewUsecase struct {
 	pubSubClient               pubsub.IPubSub
 	providerRepository         providerrp.IProviderRepository
+	gitRepository              repositoryrp.IRepository
+	reviewRepository           reviewrp.IReviewRepository
+	reviewResultItemRepository reviewrp.IReviewResultItemRepository
 	reviewMethodServiceFactory review_methodsv.IReviewMethodServiceFactory
 	gitHostServiceFactory      git.IGitFactory
 	llmServiceFactory          llm.ILLMFactory
@@ -36,24 +47,207 @@ func (u *ReviewUsecase) ProcessReview(
 	request reviewucm.ProcessReviewRequest,
 ) (response reviewucm.ProcessReviewResponse, errs errors.IError) {
 	logger := log.WithContext(ctx)
-	provider, err := u.providerRepository.First(
-		ctx,
-		providerrpm.FindByPayload{ID: null.IntFrom(request.ProviderID)},
-	)
+	provider, errs := u.loadProvider(ctx, request.ProviderID)
+	if errs != nil {
+		return response, errs
+	}
+
+	gitHostService, errs := u.gitHostServiceFactory.ForProvider(provider, nil)
+	if errs != nil {
+		logger.Errorf("failed to create git host service: %v", errs)
+		return response, errs
+	}
+
+	pr, errs := gitHostService.GetPullRequest(ctx, request.Ref)
+	if errs != nil {
+		logger.Errorf("failed to get pull request: %v", errs)
+		return response, errors.New(fiber.StatusInternalServerError, errs)
+	}
+	if pr == nil {
+		logger.Errorf("pull request not found: %+v", request.Ref)
+		return response, errors.New(fiber.StatusNotFound, errors.ErrPullRequestNotFound)
+	}
+
+	search := request.Ref.Repo
+	if request.Ref.Owner != "" && request.Ref.Repo != "" {
+		search = fmt.Sprintf("%s/%s", request.Ref.Owner, request.Ref.Repo)
+	}
+	gitRepository, err := u.gitRepository.First(ctx, repositoryrpm.FindByPayload{
+		ProviderID: null.IntFrom(provider.ID),
+		Search:     null.StringFrom(search),
+	})
 	if err != nil {
-		logger.Errorf("failed to find provider by id: %v", err)
+		logger.Errorf(
+			"failed to find repository for provider_id=%d ref=%+v: %v",
+			provider.ID,
+			request.Ref,
+			err,
+		)
 		return response, errors.New(fiber.StatusInternalServerError, err)
 	}
-	if provider == nil {
-		logger.Errorf("provider not found by id: %d", request.ProviderID)
+	if gitRepository == nil {
+		logger.Errorf("repository not found for provider_id=%d ref=%+v", provider.ID, request.Ref)
+		return response, errors.New(fiber.StatusNotFound, errors.ErrRepositoryNotFound)
+	}
+	if !gitRepository.AIConnectorID.Valid {
+		logger.Errorf("repository %d does not have ai connector", gitRepository.ID)
 		return response, errors.New(fiber.StatusNotFound, errors.ErrProviderNotFound)
+	}
+
+	if runningReview, err := u.reviewRepository.FindRunningByPullRequest(
+		ctx,
+		gitRepository.ID,
+		request.Ref,
+		pr.HeadSHA,
+	); err == nil && runningReview != nil {
+		response.ReviewID = runningReview.ID
+		return response, nil
+	}
+
+	pullRequestRef, err := json.Marshal(request.Ref)
+	if err != nil {
+		logger.Errorf("failed to marshal pull request ref: %v", err)
+		return response, errors.New(fiber.StatusInternalServerError, err)
+	}
+	pullRequestMetadata, err := json.Marshal(pr)
+	if err != nil {
+		logger.Errorf("failed to marshal pull request metadata: %v", err)
+		return response, errors.New(fiber.StatusInternalServerError, err)
+	}
+
+	review := &reviewrpm.Review{
+		RepositoryID:        gitRepository.ID,
+		ReviewMethod:        constant.ReviewMethodDiffOnly,
+		LLMProviderID:       gitRepository.AIConnectorID.Int64,
+		PullRequestRef:      pullRequestRef,
+		PullRequestMetadata: pullRequestMetadata,
+		GitCheckRef:         []byte("{}"),
+		Status:              constant.ReviewStatusQueued,
+		Metadata:            []byte("{}"),
+	}
+	if err = u.reviewRepository.Create(ctx, review); err != nil {
+		logger.Errorf("failed to create review: %v", err)
+		return response, errors.New(fiber.StatusInternalServerError, err)
+	}
+
+	checkRef, errs := gitHostService.CreateCheck(ctx, gitsvm.CreateCheckRequest{
+		Ref:     request.Ref,
+		HeadSHA: util.FirstNonEmpty(pr.HeadSHA, "unknown"),
+		Name:    constant.PRReviewCheckName,
+		Status:  constant.GitCheckStatusQueued,
+	})
+	if errs != nil {
+		logger.Errorf("failed to create check: %v", errs)
+		return response, errors.New(fiber.StatusInternalServerError, errs)
+	}
+
+	gitCheckRef, err := json.Marshal(checkRef)
+	if err != nil {
+		logger.Errorf("failed to marshal check ref: %v", err)
+		return response, errors.New(fiber.StatusInternalServerError, err)
+	}
+	review.GitCheckRef = gitCheckRef
+	if err = u.reviewRepository.Update(ctx, review); err != nil {
+		logger.Errorf("failed to update review check ref: %v", err)
+		return response, errors.New(fiber.StatusInternalServerError, err)
+	}
+
+	if err := u.pubSubClient.Publish(
+		ctx,
+		constant.PubSubTopicAnalyzeSourceCode,
+		reviewucm.AnalyzeSourceCodeRequest{
+			ReviewID: review.ID,
+		},
+	); err != nil {
+		logger.Errorf("failed to publish analysis source code: %v", err)
+		return response, errors.New(fiber.StatusInternalServerError, err)
+	}
+
+	response.ReviewID = review.ID
+	return response, nil
+}
+
+func (u *ReviewUsecase) UpdateCheckStatus(
+	ctx context.Context,
+	request reviewucm.UpdateCheckStatusRequest,
+) (response reviewucm.UpdateCheckStatusResponse, errs errors.IError) {
+	logger := log.WithContext(ctx)
+
+	provider, errs := u.loadProvider(ctx, request.ProviderID)
+	if errs != nil {
+		return response, errs
+	}
+
+	gitHostService, err := u.gitHostServiceFactory.ForProvider(provider, nil)
+	if err != nil {
+		logger.Errorf("failed to create git host service: %v", err)
+		return response, errors.New(fiber.StatusInternalServerError, err)
+	}
+
+	logger.Infof(
+		"updating review status for provider_id=%d to status: %s",
+		request.ProviderID,
+		request.Status,
+	)
+
+	var conclusion null.String
+	if request.Conclusion != "" {
+		conclusion = null.StringFrom(string(request.Conclusion))
+	}
+
+	if errs := gitHostService.UpdateCheck(ctx, request.CheckRef, gitsvm.UpdateCheckRequest{
+		Status:     request.Status,
+		Title:      null.StringFrom(constant.GitCheckTitleMap[request.Status]),
+		Summary:    null.StringFrom(constant.GitCheckDescriptionMap[request.Status]),
+		Conclusion: conclusion,
+	}); errs != nil {
+		logger.Errorf("failed to update check to in progress: %v", errs)
+		return response, errors.New(fiber.StatusInternalServerError, errs)
+	}
+
+	return response, nil
+}
+
+func (u *ReviewUsecase) AnalyzeSourceCode(
+	ctx context.Context,
+	request reviewucm.AnalyzeSourceCodeRequest,
+) (response reviewucm.AnalyzeSourceCodeResponse, errs errors.IError) {
+	logger := log.WithContext(ctx)
+
+	review, err := u.reviewRepository.GetByID(ctx, request.ReviewID)
+	if err != nil {
+		logger.Errorf("failed to load review %d: %v", request.ReviewID, err)
+		return response, errors.New(fiber.StatusInternalServerError, err)
+	}
+	provider, errs := u.loadProvider(ctx, review.Repository.ProviderID)
+	if errs != nil {
+		return response, errs
+	}
+	gitHostService, errs := u.gitHostServiceFactory.ForProvider(provider, nil)
+	if errs != nil {
+		logger.Errorf("failed to create git host service: %v", errs)
+		return response, errs
+	}
+	var pullRequestRef gitsvm.PullRequestRef
+	if err = json.Unmarshal(review.PullRequestRef, &pullRequestRef); err != nil {
+		logger.Errorf("failed to decode pull request ref for review %d: %v", review.ID, err)
+		return response, errors.New(fiber.StatusInternalServerError, err)
+	}
+	var pullRequest gitsvm.PullRequest
+	if err = json.Unmarshal(review.PullRequestMetadata, &pullRequest); err != nil {
+		logger.Errorf("failed to decode pull request metadata for review %d: %v", review.ID, err)
+		return response, errors.New(fiber.StatusInternalServerError, err)
+	}
+	var checkRef gitsvm.CheckRef
+	if err = json.Unmarshal(review.GitCheckRef, &checkRef); err != nil {
+		logger.Errorf("failed to decode check ref for review %d: %v", review.ID, err)
+		return response, errors.New(fiber.StatusInternalServerError, err)
 	}
 
 	llmProvider, err := u.providerRepository.First(
 		ctx,
 		providerrpm.FindByPayload{
-			Category: null.StringFrom(string(constant.ProviderCategoryAI)),
-			Limit:    1,
+			ID: null.IntFrom(review.LLMProviderID),
 		},
 	)
 	if err != nil {
@@ -71,45 +265,25 @@ func (u *ReviewUsecase) ProcessReview(
 		return response, errors.New(fiber.StatusInternalServerError, err)
 	}
 
-	gitHostService, err := u.gitHostServiceFactory.ForProvider(provider, nil)
-	if err != nil {
-		logger.Errorf("failed to create git host service: %v", err)
-		return response, errors.New(fiber.StatusInternalServerError, err)
-	}
-
-	pr, errs := gitHostService.GetPullRequest(ctx, request.Ref)
-	if errs != nil {
-		logger.Errorf("failed to get pull request: %v", errs)
-		return response, errors.New(fiber.StatusInternalServerError, errs)
-	}
-	if pr == nil {
-		logger.Errorf("pull request not found: %+v", request.Ref)
-		return response, errors.New(fiber.StatusNotFound, errors.ErrPullRequestNotFound)
-	}
-
-	checkRef, errs := gitHostService.CreateCheck(ctx, gitsvm.CreateCheckRequest{
-		Ref:     request.Ref,
-		HeadSHA: util.FirstNonEmpty(pr.HeadSHA, "unknown"),
-		Name:    constant.PRReviewCheckName,
-		Status:  constant.GitCheckStatusQueued,
-	})
-	if errs != nil {
-		logger.Errorf("failed to create check: %v", errs)
-		return response, errors.New(fiber.StatusInternalServerError, errs)
-	}
-
 	if errs = gitHostService.UpdateCheck(ctx, checkRef, gitsvm.UpdateCheckRequest{
-		Status:  constant.GitCheckStatusInProgress,
-		Title:   null.StringFrom("Review in progress"),
-		Summary: null.StringFrom("Reviewly is analyzing this pull request."),
+		Status: constant.GitCheckStatusInProgress,
+		Title:  null.StringFrom(constant.GitCheckTitleMap[constant.GitCheckStatusInProgress]),
+		Summary: null.StringFrom(
+			constant.GitCheckDescriptionMap[constant.GitCheckStatusInProgress],
+		),
 	}); errs != nil {
 		logger.Errorf("failed to update check to in progress: %v", errs)
 		return response, errors.New(fiber.StatusInternalServerError, errs)
 	}
+	review.Status = constant.ReviewStatusAnalyzing
+	if err = u.reviewRepository.Update(ctx, review); err != nil {
+		logger.Errorf("failed to update review to analyzing: %v", err)
+		return response, errors.New(fiber.StatusInternalServerError, err)
+	}
 
-	reviewMethod := u.reviewMethodServiceFactory.ForMethod(constant.ReviewMethodDiffOnly)
+	reviewMethod := u.reviewMethodServiceFactory.ForMethod(review.ReviewMethod)
 	if reviewMethod == nil {
-		logger.Errorf("unsupported review method: %s", constant.ReviewMethodDiffOnly)
+		logger.Errorf("unsupported review method: %s", review.ReviewMethod)
 		if updateErrs := gitHostService.UpdateCheck(ctx, checkRef, gitsvm.UpdateCheckRequest{
 			Status:     constant.GitCheckStatusCompleted,
 			Conclusion: null.StringFrom(string(constant.GitCheckConclusionFailure)),
@@ -126,8 +300,8 @@ func (u *ReviewUsecase) ProcessReview(
 		reviewsvm.StartReviewPullRequestPayload{
 			GitProvider:    provider,
 			LLMProvider:    llmProvider,
-			PullRequest:    pr,
-			PullRequestRef: request.Ref,
+			PullRequest:    &pullRequest,
+			PullRequestRef: pullRequestRef,
 			GitService:     gitHostService,
 			LLMService:     llmService,
 		},
@@ -145,8 +319,79 @@ func (u *ReviewUsecase) ProcessReview(
 		return response, errors.New(fiber.StatusInternalServerError, err)
 	}
 
-	postedInlineComments := 0
+	review.ReviewSummary = null.StringFrom(reviewResult.Summary)
+	review.Status = constant.ReviewStatusPosting
+	if err = u.reviewRepository.Update(ctx, review); err != nil {
+		logger.Errorf("failed to update review result summary: %v", err)
+		return response, errors.New(fiber.StatusInternalServerError, err)
+	}
+
+	items := make([]*reviewrpm.ReviewResultItem, 0, len(reviewResult.Items))
 	for _, item := range reviewResult.Items {
+		items = append(items, &reviewrpm.ReviewResultItem{
+			ReviewID:  review.ID,
+			FilePath:  item.FilePath,
+			Content:   item.Content,
+			LineStart: item.LineStart,
+			LineEnd:   item.LineEnd,
+			Level:     item.Level,
+			Status:    constant.ReviewResultItemStatusPending,
+			Metadata:  []byte("{}"),
+		})
+	}
+	if err = u.reviewResultItemRepository.CreateBulk(ctx, items); err != nil {
+		logger.Errorf("failed to create review result items: %v", err)
+		return response, errors.New(fiber.StatusInternalServerError, err)
+	}
+
+	if err = u.pubSubClient.Publish(
+		ctx,
+		constant.PubSubTopicPostAnalyze,
+		reviewucm.PostAnalyzedSourceCodeResultRequest{ReviewID: review.ID},
+	); err != nil {
+		logger.Errorf("failed to publish analyzed source code result: %v", err)
+		return response, errors.New(fiber.StatusInternalServerError, err)
+	}
+
+	return response, nil
+}
+
+func (u *ReviewUsecase) PostAnalyzedSourceCodeResult(
+	ctx context.Context,
+	request reviewucm.PostAnalyzedSourceCodeResultRequest,
+) (response reviewucm.PostAnalyzedSourceCodeResultResponse, errs errors.IError) {
+	logger := log.WithContext(ctx)
+	review, err := u.reviewRepository.GetByID(ctx, request.ReviewID)
+	if err != nil {
+		logger.Errorf("failed to load review %d: %v", request.ReviewID, err)
+		return response, errors.New(fiber.StatusInternalServerError, err)
+	}
+	provider, errs := u.loadProvider(ctx, review.Repository.ProviderID)
+	if errs != nil {
+		return response, errs
+	}
+	gitHostService, errs := u.gitHostServiceFactory.ForProvider(provider, nil)
+	if errs != nil {
+		logger.Errorf("failed to create git host service: %v", errs)
+		return response, errs
+	}
+	var pullRequestRef gitsvm.PullRequestRef
+	if err = json.Unmarshal(review.PullRequestRef, &pullRequestRef); err != nil {
+		logger.Errorf("failed to decode pull request ref for review %d: %v", review.ID, err)
+		return response, errors.New(fiber.StatusInternalServerError, err)
+	}
+	var pullRequest gitsvm.PullRequest
+	if err = json.Unmarshal(review.PullRequestMetadata, &pullRequest); err != nil {
+		logger.Errorf("failed to decode pull request metadata for review %d: %v", review.ID, err)
+		return response, errors.New(fiber.StatusInternalServerError, err)
+	}
+	var checkRef gitsvm.CheckRef
+	if err = json.Unmarshal(review.GitCheckRef, &checkRef); err != nil {
+		logger.Errorf("failed to decode check ref for review %d: %v", review.ID, err)
+		return response, errors.New(fiber.StatusInternalServerError, err)
+	}
+	postedInlineComments := 0
+	for _, item := range review.ResultItems {
 		body := strings.TrimSpace(item.Content)
 		if body == "" || strings.TrimSpace(item.FilePath) == "" {
 			continue
@@ -161,34 +406,18 @@ func (u *ReviewUsecase) ProcessReview(
 			continue
 		}
 
-		severityLabel := "Low"
-		severityColor := "lightgrey"
-		switch item.Level {
-		case constant.ReviewIssueLevelCritical:
-			severityLabel = "Critical"
-			severityColor = "darkred"
-		case constant.ReviewIssueLevelHigh:
-			severityLabel = "High"
-			severityColor = "red"
-		case constant.ReviewIssueLevelMedium:
-			severityLabel = "Medium"
-			severityColor = "orange"
-		case constant.ReviewIssueLevelLow:
-			severityLabel = "Low"
-			severityColor = "yellow"
-		}
 		if item.Level != "" {
 			body = fmt.Sprintf(
 				"![](https://img.shields.io/badge/Severity-%s-%s)\n\n%s",
-				severityLabel,
-				severityColor,
+				constant.ReviewIssueSeverityLevelLabelMap[item.Level],
+				constant.ReviewIssueSeverityLevelColorMap[item.Level],
 				body,
 			)
 		}
 
 		if _, errs = gitHostService.PostInlineComment(ctx, gitsvm.InlineCommentRequest{
-			Ref:      request.Ref,
-			HeadSHA:  util.FirstNonEmpty(pr.HeadSHA, "unknown"),
+			Ref:      pullRequestRef,
+			HeadSHA:  util.FirstNonEmpty(pullRequest.HeadSHA, "unknown"),
 			FilePath: item.FilePath,
 			Line:     line,
 			Body:     body,
@@ -201,15 +430,20 @@ func (u *ReviewUsecase) ProcessReview(
 			)
 			return response, errors.New(fiber.StatusInternalServerError, errs)
 		}
+		item.Status = constant.ReviewResultItemStatusPosted
+		if err = u.reviewResultItemRepository.Update(ctx, item); err != nil {
+			logger.Errorf("failed to update review result item %d: %v", item.ID, err)
+			return response, errors.New(fiber.StatusInternalServerError, err)
+		}
 		postedInlineComments++
 	}
 
-	summary := strings.TrimSpace(reviewResult.Summary)
+	summary := strings.TrimSpace(review.ReviewSummary.String)
 	if summary == "" {
-		summary = fmt.Sprintf("Review completed with %d issue(s).", len(reviewResult.Items))
+		summary = fmt.Sprintf("Review completed with %d issue(s).", len(review.ResultItems))
 	}
 	if _, errs = gitHostService.PostSummaryComment(ctx, gitsvm.SummaryCommentRequest{
-		Ref:  request.Ref,
+		Ref:  pullRequestRef,
 		Body: summary,
 	}); errs != nil {
 		logger.Errorf("failed to post review summary comment: %v", errs)
@@ -217,7 +451,7 @@ func (u *ReviewUsecase) ProcessReview(
 	}
 
 	conclusion := constant.GitCheckConclusionSuccess
-	for _, item := range reviewResult.Items {
+	for _, item := range review.ResultItems {
 		if item.Level == constant.ReviewIssueLevelHigh ||
 			item.Level == constant.ReviewIssueLevelCritical {
 			conclusion = constant.GitCheckConclusionFailure
@@ -231,68 +465,251 @@ func (u *ReviewUsecase) ProcessReview(
 		Title:      null.StringFrom("Review completed"),
 		Summary: null.StringFrom(fmt.Sprintf(
 			"Review completed with %d issue(s), %d inline comment(s) posted.",
-			len(reviewResult.Items),
+			len(review.ResultItems),
 			postedInlineComments,
 		)),
 	}); errs != nil {
 		logger.Errorf("failed to complete review check: %v", errs)
 		return response, errors.New(fiber.StatusInternalServerError, errs)
 	}
-
-	logger.Infof(
-		"review completed for provider_id=%d pr=%d items=%d inline_comments=%d conclusion=%s",
-		request.ProviderID,
-		request.Ref.Number,
-		len(reviewResult.Items),
-		postedInlineComments,
-		conclusion,
-	)
+	review.Status = constant.ReviewStatusSucceeded
+	review.CompletedAt = null.TimeFrom(time.Now())
+	if err = u.reviewRepository.Update(ctx, review); err != nil {
+		logger.Errorf("failed to complete review %d: %v", review.ID, err)
+		return response, errors.New(fiber.StatusInternalServerError, err)
+	}
 
 	return response, nil
-}
-
-func (u *ReviewUsecase) UpdateCheckStatus(
-	ctx context.Context,
-	request reviewucm.UpdateCheckStatusRequest,
-) (response reviewucm.UpdateCheckStatusResponse, err error) {
-	//TODO implement me
-	panic("implement me")
-}
-
-func (u *ReviewUsecase) AnalyzeSourceCode(
-	ctx context.Context,
-	request reviewucm.AnalyzeSourceCodeRequest,
-) (response reviewucm.AnalyzeSourceCodeResponse, errs errors.IError) {
-	panic("implement me")
-}
-
-func (u *ReviewUsecase) PostAnalyzedSourceCodeResult(
-	ctx context.Context,
-	request reviewucm.PostAnalyzedSourceCodeResultRequest,
-) (response reviewucm.PostAnalyzedSourceCodeResultResponse, errs errors.IError) {
-	//TODO implement me
-	panic("implement me")
 }
 
 func (u *ReviewUsecase) GetReviewList(
 	ctx context.Context,
 	request reviewucm.GetReviewListRequest,
 ) (response reviewucm.GetReviewListResponse, errs errors.IError) {
-	//TODO implement me
-	panic("implement me")
+	logger := log.WithContext(ctx)
+	if request.Limit <= 0 {
+		request.Limit = 50
+	}
+	if request.Page <= 0 {
+		request.Page = 1
+	}
+
+	payload := reviewrpm.FindByPayload{
+		RepositoryID: null.NewInt(request.RepositoryID, request.RepositoryID > 0),
+		Status:       null.NewString(request.Status, strings.TrimSpace(request.Status) != ""),
+		Limit:        request.Limit,
+		Page:         request.Page,
+	}
+	items, err := u.reviewRepository.FindByPayload(ctx, payload)
+	if err != nil {
+		logger.Errorf("failed to list reviews: %v", err)
+		return response, errors.New(fiber.StatusInternalServerError, err)
+	}
+	total, err := u.reviewRepository.CountByPayload(ctx, payload)
+	if err != nil {
+		logger.Errorf("failed to count reviews: %v", err)
+		return response, errors.New(fiber.StatusInternalServerError, err)
+	}
+
+	response.Items = make([]reviewucm.ReviewListItem, 0, len(items))
+	for _, item := range items {
+		var pullRequest gitsvm.PullRequest
+		if len(item.PullRequestMetadata) > 0 {
+			if err = json.Unmarshal(item.PullRequestMetadata, &pullRequest); err != nil {
+				logger.Errorf(
+					"failed to decode pull request metadata for review %d: %v",
+					item.ID,
+					err,
+				)
+				return response, errors.New(fiber.StatusInternalServerError, err)
+			}
+		}
+
+		var createdAt *time.Time
+		if pullRequest.CreatedAt.Valid {
+			createdAt = &pullRequest.CreatedAt.Time
+		}
+		var updatedAt *time.Time
+		if pullRequest.UpdatedAt.Valid {
+			updatedAt = &pullRequest.UpdatedAt.Time
+		}
+		var completedAt *time.Time
+		if item.CompletedAt.Valid {
+			completedAt = &item.CompletedAt.Time
+		}
+
+		listItem := reviewucm.ReviewListItem{
+			ID: item.ID,
+			PullRequest: reviewucm.ReviewPullRequestInfo{
+				Number:       pullRequest.Number,
+				Title:        pullRequest.Title,
+				State:        string(pullRequest.State),
+				Author:       pullRequest.Author,
+				URL:          pullRequest.URL,
+				SourceBranch: pullRequest.SourceBranch,
+				TargetBranch: pullRequest.TargetBranch,
+				HeadSHA:      pullRequest.HeadSHA,
+				CreatedAt:    createdAt,
+				UpdatedAt:    updatedAt,
+			},
+			ReviewMethod: item.ReviewMethod,
+			Status:       item.Status,
+			Summary:      item.ReviewSummary.String,
+			IssueCount:   len(item.ResultItems),
+			CreatedAt:    item.CreatedAt,
+			UpdatedAt:    item.UpdatedAt,
+			CompletedAt:  completedAt,
+		}
+
+		if item.Repository != nil {
+			listItem.Repository = reviewucm.ReviewRepositoryInfo{
+				ID:         item.Repository.ID,
+				ProviderID: item.Repository.ProviderID,
+				Name:       item.Repository.Name,
+				FullName:   item.Repository.FullName,
+				Owner:      item.Repository.Owner,
+				HTMLURL:    item.Repository.HTMLURL,
+			}
+			if item.Repository.Provider != nil {
+				listItem.Repository.ProviderType = string(item.Repository.Provider.Type)
+				listItem.Repository.ProviderName = item.Repository.Provider.Name
+			}
+		}
+
+		if item.LLMProvider != nil {
+			listItem.LLMProvider = reviewucm.ReviewLLMProviderInfo{
+				ID:   item.LLMProvider.ID,
+				Type: string(item.LLMProvider.Type),
+				Name: item.LLMProvider.Name,
+			}
+			var metadata providerrpm.ProviderAIMetadata
+			if err = item.LLMProvider.GetMetadata(&metadata); err == nil {
+				listItem.LLMProvider.Model = metadata.Model
+			}
+		}
+
+		response.Items = append(response.Items, listItem)
+	}
+	response.Total = int(total)
+	return response, nil
 }
 
 func (u *ReviewUsecase) GetReviewDetail(
 	ctx context.Context,
 	request reviewucm.GetReviewDetailRequest,
 ) (response reviewucm.GetReviewDetailResponse, errs errors.IError) {
-	//TODO implement me
-	panic("implement me")
+	logger := log.WithContext(ctx)
+	review, err := u.reviewRepository.GetByID(ctx, request.ID)
+	if err != nil {
+		logger.Errorf("failed to load review %d: %v", request.ID, err)
+		if stderrors.Is(err, gorm.ErrRecordNotFound) {
+			return response, errors.New(fiber.StatusNotFound, errors.ErrPRReviewNotFound)
+		}
+		return response, errors.New(fiber.StatusInternalServerError, err)
+	}
+
+	var pullRequest gitsvm.PullRequest
+	if len(review.PullRequestMetadata) > 0 {
+		if err = json.Unmarshal(review.PullRequestMetadata, &pullRequest); err != nil {
+			logger.Errorf(
+				"failed to decode pull request metadata for review %d: %v",
+				review.ID,
+				err,
+			)
+			return response, errors.New(fiber.StatusInternalServerError, err)
+		}
+	}
+
+	var createdAt *time.Time
+	if pullRequest.CreatedAt.Valid {
+		createdAt = &pullRequest.CreatedAt.Time
+	}
+	var updatedAt *time.Time
+	if pullRequest.UpdatedAt.Valid {
+		updatedAt = &pullRequest.UpdatedAt.Time
+	}
+	var completedAt *time.Time
+	if review.CompletedAt.Valid {
+		completedAt = &review.CompletedAt.Time
+	}
+
+	response.Review.ReviewListItem = reviewucm.ReviewListItem{
+		ID: review.ID,
+		PullRequest: reviewucm.ReviewPullRequestInfo{
+			Number:       pullRequest.Number,
+			Title:        pullRequest.Title,
+			State:        string(pullRequest.State),
+			Author:       pullRequest.Author,
+			URL:          pullRequest.URL,
+			SourceBranch: pullRequest.SourceBranch,
+			TargetBranch: pullRequest.TargetBranch,
+			HeadSHA:      pullRequest.HeadSHA,
+			CreatedAt:    createdAt,
+			UpdatedAt:    updatedAt,
+		},
+		ReviewMethod: review.ReviewMethod,
+		Status:       review.Status,
+		Summary:      review.ReviewSummary.String,
+		IssueCount:   len(review.ResultItems),
+		CreatedAt:    review.CreatedAt,
+		UpdatedAt:    review.UpdatedAt,
+		CompletedAt:  completedAt,
+	}
+
+	if review.Repository != nil {
+		response.Review.Repository = reviewucm.ReviewRepositoryInfo{
+			ID:         review.Repository.ID,
+			ProviderID: review.Repository.ProviderID,
+			Name:       review.Repository.Name,
+			FullName:   review.Repository.FullName,
+			Owner:      review.Repository.Owner,
+			HTMLURL:    review.Repository.HTMLURL,
+		}
+		if review.Repository.Provider != nil {
+			response.Review.Repository.ProviderType = string(review.Repository.Provider.Type)
+			response.Review.Repository.ProviderName = review.Repository.Provider.Name
+		}
+	}
+
+	if review.LLMProvider != nil {
+		response.Review.LLMProvider = reviewucm.ReviewLLMProviderInfo{
+			ID:   review.LLMProvider.ID,
+			Type: string(review.LLMProvider.Type),
+			Name: review.LLMProvider.Name,
+		}
+		var metadata providerrpm.ProviderAIMetadata
+		if err = review.LLMProvider.GetMetadata(&metadata); err == nil {
+			response.Review.LLMProvider.Model = metadata.Model
+		}
+	}
+
+	response.Review.Items = make([]reviewucm.ReviewResultItem, 0, len(review.ResultItems))
+	for _, item := range review.ResultItems {
+		response.Review.Items = append(response.Review.Items, reviewucm.ReviewResultItem{
+			ID:                 item.ID,
+			FilePath:           item.FilePath,
+			Content:            item.Content,
+			LineStart:          item.LineStart,
+			LineEnd:            item.LineEnd,
+			Level:              item.Level,
+			Status:             item.Status,
+			ProviderCommentID:  item.ProviderCommentID.String,
+			ProviderThreadID:   item.ProviderThreadID.String,
+			ProviderCommentURL: item.ProviderCommentURL.String,
+			CreatedAt:          item.CreatedAt,
+			UpdatedAt:          item.UpdatedAt,
+		})
+	}
+
+	return response, nil
 }
 
 func NewReviewUsecase(
 	pubSubClient pubsub.IPubSub,
 	providerRepository providerrp.IProviderRepository,
+	gitRepository repositoryrp.IRepository,
+	reviewRepository reviewrp.IReviewRepository,
+	reviewResultItemRepository reviewrp.IReviewResultItemRepository,
 	reviewMethodServiceFactory review_methodsv.IReviewMethodServiceFactory,
 	gitHostServiceFactory git.IGitFactory,
 	llmServiceFactory llm.ILLMFactory,
@@ -300,8 +717,32 @@ func NewReviewUsecase(
 	return &ReviewUsecase{
 		pubSubClient:               pubSubClient,
 		providerRepository:         providerRepository,
+		gitRepository:              gitRepository,
+		reviewRepository:           reviewRepository,
+		reviewResultItemRepository: reviewResultItemRepository,
 		reviewMethodServiceFactory: reviewMethodServiceFactory,
 		gitHostServiceFactory:      gitHostServiceFactory,
 		llmServiceFactory:          llmServiceFactory,
 	}
+}
+
+func (u *ReviewUsecase) loadProvider(
+	ctx context.Context,
+	providerID int64,
+) (provider *providerrpm.Provider, errs errors.IError) {
+	logger := log.WithContext(ctx)
+	provider, err := u.providerRepository.First(
+		ctx,
+		providerrpm.FindByPayload{ID: null.IntFrom(providerID)},
+	)
+	if err != nil {
+		logger.Errorf("failed to find provider by id: %v", err)
+		return provider, errors.New(fiber.StatusInternalServerError, err)
+	}
+	if provider == nil {
+		logger.Errorf("provider not found by id: %d", providerID)
+		return provider, errors.New(fiber.StatusNotFound, errors.ErrProviderNotFound)
+	}
+
+	return provider, nil
 }

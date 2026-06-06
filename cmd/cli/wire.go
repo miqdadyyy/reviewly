@@ -17,8 +17,8 @@ import (
 	pkgrepository "github.com/miqdadyyy/reviewly/internal/pkg/repository"
 	examplerpi "github.com/miqdadyyy/reviewly/internal/repository/example/implementation"
 	providerrpi "github.com/miqdadyyy/reviewly/internal/repository/provider/implementation"
-	prreviewrpi "github.com/miqdadyyy/reviewly/internal/repository/prreview/implementation"
 	repositoryrpi "github.com/miqdadyyy/reviewly/internal/repository/repository/implementation"
+	reviewrpi "github.com/miqdadyyy/reviewly/internal/repository/review/implementation"
 	settingrpi "github.com/miqdadyyy/reviewly/internal/repository/setting/implementation"
 	gitsvi "github.com/miqdadyyy/reviewly/internal/services/git/implementation"
 	llmsvi "github.com/miqdadyyy/reviewly/internal/services/llm/implementation"
@@ -53,7 +53,8 @@ var (
 		examplerpi.NewExampleRepository,
 		providerrpi.NewProviderRepository,
 		repositoryrpi.NewRepository,
-		prreviewrpi.NewPRReviewRepository,
+		reviewrpi.NewReviewRepository,
+		reviewrpi.NewReviewResultItemRepository,
 		settingrpi.NewSettingRepository,
 	)
 

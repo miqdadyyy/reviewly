@@ -1,14 +1,14 @@
 package constant
 
 const (
-	PubSubTopicTest       = "test_topic"
-	PubSubTopicReviewDiff = "review_diff_topic"
-	PubSubTopicPRReview   = "pr_review_topic"
-	PubSubTopicReview     = "review_topic"
+	PubSubTopicTest              = "test_topic"
+	PubSubTopicReview            = "review_topic"
+	PubSubTopicAnalyzeSourceCode = "analyze_code"
+	PubSubTopicGitCheckTopic     = "git_checks_topic"
+	PubSubTopicPostAnalyze       = "post_analyze_topic"
 
-	PubSubChannelTest              = "test_channel"
-	PubSubChannelReviewDiff        = "review_diff_channel"
-	PubSubChannelPRReview          = "pr_review_channel"
-	PubSubChannelUpdateCheckStatus = "update_check_status"
-	PubSubChannelAnalyzeSourceCode = "analyze_source_code"
+	PubSubChannelTest                     = "test_channel"
+	PubSubChannelProcessAnalyzeSourceCode = "process_analyze_source_code"
+	PubSubChannelUpdateGitCheck           = "process_update_git_check"
+	PubSubChannelProcessPostAnalyzeResult = "process_post_analyze_result"
 )

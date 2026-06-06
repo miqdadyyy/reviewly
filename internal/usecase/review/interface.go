@@ -15,7 +15,7 @@ type IReviewUsecase interface {
 	UpdateCheckStatus(
 		ctx context.Context,
 		request reviewucm.UpdateCheckStatusRequest,
-	) (response reviewucm.UpdateCheckStatusResponse, err error)
+	) (response reviewucm.UpdateCheckStatusResponse, errs errors.IError)
 	AnalyzeSourceCode(
 		ctx context.Context,
 		request reviewucm.AnalyzeSourceCodeRequest,

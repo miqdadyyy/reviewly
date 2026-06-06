@@ -64,3 +64,15 @@ const (
 	GitCheckConclusionFailure   GitCheckConclusion = "failure"
 	GitCheckConclusionCancelled GitCheckConclusion = "cancelled"
 )
+
+var GitCheckTitleMap = map[GitCheckStatus]string{
+	GitCheckStatusQueued:     "Review in queue",
+	GitCheckStatusInProgress: "Review in progress",
+	GitCheckStatusCompleted:  "Review completed",
+}
+
+var GitCheckDescriptionMap = map[GitCheckStatus]string{
+	GitCheckStatusQueued:     "Review in queue, waiting for service ready",
+	GitCheckStatusInProgress: "Reviewly is analyzing this pull request.",
+	GitCheckStatusCompleted:  "Review completed",
+}

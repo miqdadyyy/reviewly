@@ -18,17 +18,17 @@ import (
 	"github.com/miqdadyyy/reviewly/internal/pkg/repository"
 	"github.com/miqdadyyy/reviewly/internal/repository/example/implementation"
 	implementation3 "github.com/miqdadyyy/reviewly/internal/repository/provider/implementation"
-	implementation13 "github.com/miqdadyyy/reviewly/internal/repository/prreview/implementation"
 	implementation5 "github.com/miqdadyyy/reviewly/internal/repository/repository/implementation"
-	implementation6 "github.com/miqdadyyy/reviewly/internal/repository/setting/implementation"
+	implementation6 "github.com/miqdadyyy/reviewly/internal/repository/review/implementation"
+	implementation7 "github.com/miqdadyyy/reviewly/internal/repository/setting/implementation"
 	implementation4 "github.com/miqdadyyy/reviewly/internal/services/git/implementation"
-	implementation8 "github.com/miqdadyyy/reviewly/internal/services/llm/implementation"
-	implementation7 "github.com/miqdadyyy/reviewly/internal/services/review/implementation"
+	implementation9 "github.com/miqdadyyy/reviewly/internal/services/llm/implementation"
+	implementation8 "github.com/miqdadyyy/reviewly/internal/services/review/implementation"
 	implementation2 "github.com/miqdadyyy/reviewly/internal/usecase/example/implementation"
-	implementation10 "github.com/miqdadyyy/reviewly/internal/usecase/git/implementation"
-	implementation11 "github.com/miqdadyyy/reviewly/internal/usecase/llm_provider/implementation"
-	implementation9 "github.com/miqdadyyy/reviewly/internal/usecase/review/implementation"
-	implementation12 "github.com/miqdadyyy/reviewly/internal/usecase/setting/implementation"
+	implementation11 "github.com/miqdadyyy/reviewly/internal/usecase/git/implementation"
+	implementation12 "github.com/miqdadyyy/reviewly/internal/usecase/llm_provider/implementation"
+	implementation10 "github.com/miqdadyyy/reviewly/internal/usecase/review/implementation"
+	implementation13 "github.com/miqdadyyy/reviewly/internal/usecase/setting/implementation"
 )
 
 // Injectors from wire.go:
@@ -48,13 +48,15 @@ func InitApp() *runner.App {
 	iProviderRepository := implementation3.NewProviderRepository(baseRepository)
 	iGitFactory := implementation4.NewGitFactory(iProviderRepository)
 	iRepository := implementation5.NewRepository(baseRepository)
-	iSettingRepository := implementation6.NewSettingRepository(baseRepository)
-	iReviewMethodServiceFactory := implementation7.NewReviewMethodFactory(iPubSub, iSettingRepository)
-	illmFactory := implementation8.NewLLMFactory()
-	iReviewUsecase := implementation9.NewReviewUsecase(iPubSub, iProviderRepository, iReviewMethodServiceFactory, iGitFactory, illmFactory)
-	iGitUsecase := implementation10.NewGitUsecase(config, ijwtClient, iGitFactory, iProviderRepository, iRepository, iReviewUsecase)
-	illmProviderUsecase := implementation11.NewLLMProviderUsecase(iProviderRepository, illmFactory)
-	iSettingUsecase := implementation12.NewSettingUsecase(db, iSettingRepository)
+	iReviewRepository := implementation6.NewReviewRepository(baseRepository)
+	iReviewResultItemRepository := implementation6.NewReviewResultItemRepository(baseRepository)
+	iSettingRepository := implementation7.NewSettingRepository(baseRepository)
+	iReviewMethodServiceFactory := implementation8.NewReviewMethodFactory(iPubSub, iSettingRepository)
+	illmFactory := implementation9.NewLLMFactory()
+	iReviewUsecase := implementation10.NewReviewUsecase(iPubSub, iProviderRepository, iRepository, iReviewRepository, iReviewResultItemRepository, iReviewMethodServiceFactory, iGitFactory, illmFactory)
+	iGitUsecase := implementation11.NewGitUsecase(config, ijwtClient, iGitFactory, iProviderRepository, iRepository, iReviewUsecase)
+	illmProviderUsecase := implementation12.NewLLMProviderUsecase(iProviderRepository, illmFactory)
+	iSettingUsecase := implementation13.NewSettingUsecase(db, iSettingRepository)
 	handler := http.NewHandler(config, logger, flaggo, validator, iExampleUsecase, iGitUsecase, illmProviderUsecase, iReviewUsecase, iSettingUsecase, iGitFactory)
 	workerHandler := worker.NewHandler(logger, iExampleUsecase, iReviewUsecase)
 	cronHandler := cron.NewHandler(logger, iExampleUsecase, iReviewUsecase)
@@ -78,11 +80,11 @@ func InitApp() *runner.App {
 var (
 	PkgSet = wire.NewSet(provider.ProvideConfig, provider.ProvideValidator, provider.ProvideDatabase, provider.ProvidePubSub, provider.ProvideAppLogger, provider.ProvideEncryptionProvider, provider.ProvideJWTClient, provider.ProvideFlaggo, provider.ProvideCache, repository.NewBaseRepository)
 
-	ServiceSet = wire.NewSet(implementation4.NewGitFactory, implementation8.NewLLMFactory, implementation7.NewReviewMethodFactory)
+	ServiceSet = wire.NewSet(implementation4.NewGitFactory, implementation9.NewLLMFactory, implementation8.NewReviewMethodFactory)
 
-	RepoSet = wire.NewSet(implementation.NewExampleRepository, implementation3.NewProviderRepository, implementation5.NewRepository, implementation13.NewPRReviewRepository, implementation6.NewSettingRepository)
+	RepoSet = wire.NewSet(implementation.NewExampleRepository, implementation3.NewProviderRepository, implementation5.NewRepository, implementation6.NewReviewRepository, implementation6.NewReviewResultItemRepository, implementation7.NewSettingRepository)
 
-	UsecaseSet = wire.NewSet(implementation2.NewExampleUsecase, implementation10.NewGitUsecase, implementation11.NewLLMProviderUsecase, implementation9.NewReviewUsecase, implementation12.NewSettingUsecase)
+	UsecaseSet = wire.NewSet(implementation2.NewExampleUsecase, implementation11.NewGitUsecase, implementation12.NewLLMProviderUsecase, implementation10.NewReviewUsecase, implementation13.NewSettingUsecase)
 
 	AllSet = wire.NewSet(
 		PkgSet,

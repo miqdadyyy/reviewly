@@ -1,5 +1,11 @@
 import { useMemo, useState } from "react"
-import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom"
+import {
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from "react-router-dom"
 
 import { AppHeader } from "@/components/app-header"
 import { AppSidebar } from "@/components/app-sidebar"
@@ -89,7 +95,8 @@ function App() {
         return {
           crumb: ["Config", "Review Methods"],
           title: "Review Methods",
-          subtitle: "Choose the AI review strategy and tune its runtime settings",
+          subtitle:
+            "Choose the AI review strategy and tune its runtime settings",
         }
     }
   }, [screen, navigate])
@@ -99,7 +106,7 @@ function App() {
       navGroups
         .flatMap((group) => group.items)
         .find((item) => item.screen === screen),
-    [screen],
+    [screen]
   )
 
   return (
@@ -115,13 +122,14 @@ function App() {
               <Route path="/" element={<OverviewScreen />} />
               <Route
                 path="/queue"
-                element={<QueueScreen onOpenDetail={() => navigate("/detail")} />}
+                element={
+                  <QueueScreen
+                    onOpenDetail={(id) => navigate(`/detail?id=${id}`)}
+                  />
+                }
               />
               <Route path="/detail" element={<DetailScreen />} />
-              <Route
-                path="/git"
-                element={<RepositoriesScreen />}
-              />
+              <Route path="/git" element={<RepositoriesScreen />} />
               <Route path="/ai" element={<AiConnectorsScreen />} />
               <Route
                 path="/pm"

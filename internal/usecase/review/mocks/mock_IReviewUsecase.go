@@ -380,7 +380,7 @@ func (_c *MockIReviewUsecase_ProcessReview_Call) RunAndReturn(run func(ctx conte
 }
 
 // UpdateCheckStatus provides a mock function for the type MockIReviewUsecase
-func (_mock *MockIReviewUsecase) UpdateCheckStatus(ctx context.Context, request models.UpdateCheckStatusRequest) (models.UpdateCheckStatusResponse, error) {
+func (_mock *MockIReviewUsecase) UpdateCheckStatus(ctx context.Context, request models.UpdateCheckStatusRequest) (models.UpdateCheckStatusResponse, errors.IError) {
 	ret := _mock.Called(ctx, request)
 
 	if len(ret) == 0 {
@@ -388,8 +388,8 @@ func (_mock *MockIReviewUsecase) UpdateCheckStatus(ctx context.Context, request 
 	}
 
 	var r0 models.UpdateCheckStatusResponse
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, models.UpdateCheckStatusRequest) (models.UpdateCheckStatusResponse, error)); ok {
+	var r1 errors.IError
+	if returnFunc, ok := ret.Get(0).(func(context.Context, models.UpdateCheckStatusRequest) (models.UpdateCheckStatusResponse, errors.IError)); ok {
 		return returnFunc(ctx, request)
 	}
 	if returnFunc, ok := ret.Get(0).(func(context.Context, models.UpdateCheckStatusRequest) models.UpdateCheckStatusResponse); ok {
@@ -397,10 +397,12 @@ func (_mock *MockIReviewUsecase) UpdateCheckStatus(ctx context.Context, request 
 	} else {
 		r0 = ret.Get(0).(models.UpdateCheckStatusResponse)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, models.UpdateCheckStatusRequest) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, models.UpdateCheckStatusRequest) errors.IError); ok {
 		r1 = returnFunc(ctx, request)
 	} else {
-		r1 = ret.Error(1)
+		if ret.Get(1) != nil {
+			r1 = ret.Get(1).(errors.IError)
+		}
 	}
 	return r0, r1
 }
@@ -435,12 +437,12 @@ func (_c *MockIReviewUsecase_UpdateCheckStatus_Call) Run(run func(ctx context.Co
 	return _c
 }
 
-func (_c *MockIReviewUsecase_UpdateCheckStatus_Call) Return(response models.UpdateCheckStatusResponse, err error) *MockIReviewUsecase_UpdateCheckStatus_Call {
-	_c.Call.Return(response, err)
+func (_c *MockIReviewUsecase_UpdateCheckStatus_Call) Return(response models.UpdateCheckStatusResponse, errs errors.IError) *MockIReviewUsecase_UpdateCheckStatus_Call {
+	_c.Call.Return(response, errs)
 	return _c
 }
 
-func (_c *MockIReviewUsecase_UpdateCheckStatus_Call) RunAndReturn(run func(ctx context.Context, request models.UpdateCheckStatusRequest) (models.UpdateCheckStatusResponse, error)) *MockIReviewUsecase_UpdateCheckStatus_Call {
+func (_c *MockIReviewUsecase_UpdateCheckStatus_Call) RunAndReturn(run func(ctx context.Context, request models.UpdateCheckStatusRequest) (models.UpdateCheckStatusResponse, errors.IError)) *MockIReviewUsecase_UpdateCheckStatus_Call {
 	_c.Call.Return(run)
 	return _c
 }

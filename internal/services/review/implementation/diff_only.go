@@ -83,7 +83,7 @@ func (r *DiffOnlyReviewMethodService) StartReviewPullRequest(
 					),
 				}},
 				Model:       cfg.Model,
-				MaxTokens:   cfg.MaxTokens,
+				MaxTokens:   cfg.MaxTokens + 100000,
 				Temperature: cfg.Temperature,
 			}
 

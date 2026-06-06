@@ -71,6 +71,9 @@ func RunHTTP(ctx context.Context, app *App) error {
 	settingRouter := apiV1.Group("/setting")
 	routes.InitSettingRouter(settingRouter, app.HTTPHandler)
 
+	reviewRouter := apiV1.Group("/reviews")
+	routes.InitReviewRouter(reviewRouter, app.HTTPHandler)
+
 	addr := fmt.Sprintf("%s:%d", app.Config.HttpApp.Host, app.Config.HttpApp.Port)
 	errCh := make(chan error, 1)
 	go func() {
