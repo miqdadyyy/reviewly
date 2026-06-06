@@ -19,8 +19,8 @@ import (
 	"github.com/miqdadyyy/reviewly/internal/repository/example/implementation"
 	implementation3 "github.com/miqdadyyy/reviewly/internal/repository/provider/implementation"
 	implementation5 "github.com/miqdadyyy/reviewly/internal/repository/repository/implementation"
-	implementation6 "github.com/miqdadyyy/reviewly/internal/repository/review/implementation"
-	implementation7 "github.com/miqdadyyy/reviewly/internal/repository/setting/implementation"
+	implementation7 "github.com/miqdadyyy/reviewly/internal/repository/review/implementation"
+	implementation6 "github.com/miqdadyyy/reviewly/internal/repository/setting/implementation"
 	implementation4 "github.com/miqdadyyy/reviewly/internal/services/git/implementation"
 	implementation9 "github.com/miqdadyyy/reviewly/internal/services/llm/implementation"
 	implementation8 "github.com/miqdadyyy/reviewly/internal/services/review/implementation"
@@ -48,14 +48,14 @@ func InitApp() *runner.App {
 	iProviderRepository := implementation3.NewProviderRepository(baseRepository)
 	iGitFactory := implementation4.NewGitFactory(iProviderRepository)
 	iRepository := implementation5.NewRepository(baseRepository)
-	iReviewRepository := implementation6.NewReviewRepository(baseRepository)
-	iReviewResultItemRepository := implementation6.NewReviewResultItemRepository(baseRepository)
-	iSettingRepository := implementation7.NewSettingRepository(baseRepository)
+	iSettingRepository := implementation6.NewSettingRepository(baseRepository)
+	iReviewRepository := implementation7.NewReviewRepository(baseRepository)
+	iReviewResultItemRepository := implementation7.NewReviewResultItemRepository(baseRepository)
 	iReviewMethodServiceFactory := implementation8.NewReviewMethodFactory(iPubSub, iSettingRepository)
 	illmFactory := implementation9.NewLLMFactory()
-	iReviewUsecase := implementation10.NewReviewUsecase(iPubSub, iProviderRepository, iRepository, iReviewRepository, iReviewResultItemRepository, iReviewMethodServiceFactory, iGitFactory, illmFactory)
-	iGitUsecase := implementation11.NewGitUsecase(config, ijwtClient, iGitFactory, iProviderRepository, iRepository, iReviewUsecase)
-	illmProviderUsecase := implementation12.NewLLMProviderUsecase(iProviderRepository, illmFactory)
+	iReviewUsecase := implementation10.NewReviewUsecase(config, iPubSub, iProviderRepository, iRepository, iSettingRepository, iReviewRepository, iReviewResultItemRepository, iReviewMethodServiceFactory, iGitFactory, illmFactory)
+	iGitUsecase := implementation11.NewGitUsecase(config, ijwtClient, iGitFactory, iProviderRepository, iRepository, iSettingRepository, iReviewUsecase)
+	illmProviderUsecase := implementation12.NewLLMProviderUsecase(iProviderRepository, iSettingRepository, illmFactory)
 	iSettingUsecase := implementation13.NewSettingUsecase(db, iSettingRepository)
 	handler := http.NewHandler(config, logger, flaggo, validator, iExampleUsecase, iGitUsecase, illmProviderUsecase, iReviewUsecase, iSettingUsecase, iGitFactory)
 	workerHandler := worker.NewHandler(logger, iExampleUsecase, iReviewUsecase)
@@ -82,7 +82,7 @@ var (
 
 	ServiceSet = wire.NewSet(implementation4.NewGitFactory, implementation9.NewLLMFactory, implementation8.NewReviewMethodFactory)
 
-	RepoSet = wire.NewSet(implementation.NewExampleRepository, implementation3.NewProviderRepository, implementation5.NewRepository, implementation6.NewReviewRepository, implementation6.NewReviewResultItemRepository, implementation7.NewSettingRepository)
+	RepoSet = wire.NewSet(implementation.NewExampleRepository, implementation3.NewProviderRepository, implementation5.NewRepository, implementation7.NewReviewRepository, implementation7.NewReviewResultItemRepository, implementation6.NewSettingRepository)
 
 	UsecaseSet = wire.NewSet(implementation2.NewExampleUsecase, implementation11.NewGitUsecase, implementation12.NewLLMProviderUsecase, implementation10.NewReviewUsecase, implementation13.NewSettingUsecase)
 
