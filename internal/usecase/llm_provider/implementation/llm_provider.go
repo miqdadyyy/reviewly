@@ -52,12 +52,22 @@ func (u *LLMProviderUsecase) CreateLLMProvider(
 		return response, errors.New(fiber.StatusInternalServerError, err)
 	}
 
+	existingCount, err := u.providerRepository.CountByPayload(ctx, providerrpm.FindByPayload{
+		Category: null.StringFrom(string(constant.ProviderCategoryAI)),
+	})
+	if err != nil {
+		logger.Errorf("failed to count llm providers: %s", err.Error())
+		return response, errors.New(fiber.StatusInternalServerError, err)
+	}
+
 	if err := u.providerRepository.Create(ctx, provider); err != nil {
 		logger.Errorf("failed to create llm provider: %s", err.Error())
 		return response, errors.New(fiber.StatusInternalServerError, err)
 	}
 
-	if request.IsDefault.ValueOrZero() {
+	// The first LLM provider is automatically promoted to the default connector
+	// so the system has a usable default without any configuration.
+	if request.IsDefault.ValueOrZero() || existingCount == 0 {
 		if errs := u.setDefaultConnector(ctx, provider.ID); errs != nil {
 			return response, errs
 		}

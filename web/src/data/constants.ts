@@ -41,7 +41,13 @@ export const navGroups: Array<{ title: string; items: NavItem[] }> = [
         icon: FolderGit2,
       },
       { screen: "ai", path: "/ai", label: "AI Connectors", icon: Bot },
-      { screen: "pm", path: "/pm", label: "Project Mgmt", icon: Link2 },
+      {
+        screen: "pm",
+        path: "/pm",
+        label: "Project Mgmt",
+        icon: Link2,
+        hidden: true,
+      },
     ],
   },
   {

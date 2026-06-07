@@ -140,15 +140,6 @@ func RenderStatus(status runner.ProcessStatus) string {
 	)
 
 	rows = append(rows, separator())
-	rows = append(
-		rows,
-		lipgloss.JoinHorizontal(
-			lipgloss.Center,
-			serviceBadge(status.Cron.State),
-			" ",
-			sectionTitleStyle.Render("Cron service"),
-		),
-	)
 	rows = append(rows, renderField(Field{Label: "State", Value: status.Cron.State}))
 	rows = append(
 		rows,

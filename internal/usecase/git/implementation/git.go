@@ -743,14 +743,9 @@ func (u *GitUsecase) loadDefaultAIConnector(
 		// Configured default no longer exists; fall through to type-based default.
 	}
 
-	payload := providerrpm.FindByPayload{
+	provider, err := u.providerRepository.First(ctx, providerrpm.FindByPayload{
 		Category: null.StringFrom(string(constant.ProviderCategoryAI)),
-	}
-	if u.cfg.LLM.DefaultProvider != "" {
-		payload.Type = null.StringFrom(u.cfg.LLM.DefaultProvider)
-	}
-
-	provider, err := u.providerRepository.First(ctx, payload)
+	})
 	if err != nil {
 		if stderrors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil

@@ -46,12 +46,6 @@ func GetStatus(cfg config.Config) (ProcessStatus, error) {
 			Port:     cfg.HttpApp.Port,
 			State:    "stopped",
 		},
-		Cron: ServiceStatus{
-			Name:     "Cron",
-			BindHost: cfg.CronApp.Host,
-			Port:     cfg.CronApp.Port,
-			State:    "stopped",
-		},
 		Worker: ServiceStatus{
 			Name:    "Worker",
 			State:   "stopped",
@@ -128,7 +122,11 @@ func isPortReachable(host string, port int) bool {
 		targetHost = "127.0.0.1"
 	}
 
-	connection, err := net.DialTimeout("tcp", fmt.Sprintf("%s:%d", targetHost, port), 500*time.Millisecond)
+	connection, err := net.DialTimeout(
+		"tcp",
+		fmt.Sprintf("%s:%d", targetHost, port),
+		500*time.Millisecond,
+	)
 	if err != nil {
 		return false
 	}

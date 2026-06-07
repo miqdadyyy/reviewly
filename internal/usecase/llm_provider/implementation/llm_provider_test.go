@@ -100,6 +100,9 @@ func TestLLMProviderUsecase_CreateLLMProvider(t *testing.T) {
 				Model:        "gpt-4o-mini",
 			},
 			mock: func(providerRepository *providerrpmocks.MockIProviderRepository, _ *settingrpmocks.MockISettingRepository) {
+				providerRepository.On("CountByPayload", mockCtx, providerrpm.FindByPayload{
+					Category: null.StringFrom(string(constant.ProviderCategoryAI)),
+				}).Return(int64(1), nil)
 				providerRepository.On("Create", mockCtx, mock.AnythingOfType("*models.Provider")).
 					Run(func(args mock.Arguments) {
 						provider := args.Get(1).(*providerrpm.Provider)
@@ -132,6 +135,40 @@ func TestLLMProviderUsecase_CreateLLMProvider(t *testing.T) {
 				IsDefault:    null.BoolFrom(true),
 			},
 			mock: func(providerRepository *providerrpmocks.MockIProviderRepository, settingRepository *settingrpmocks.MockISettingRepository) {
+				providerRepository.On("CountByPayload", mockCtx, providerrpm.FindByPayload{
+					Category: null.StringFrom(string(constant.ProviderCategoryAI)),
+				}).Return(int64(1), nil)
+				providerRepository.On("Create", mockCtx, mock.AnythingOfType("*models.Provider")).
+					Run(func(args mock.Arguments) {
+						provider := args.Get(1).(*providerrpm.Provider)
+						provider.ID = 7
+					}).Return(nil)
+				settingRepository.On("Upsert", mockCtx, mock.MatchedBy(func(s *settingrpm.Setting) bool {
+					return s.Type == constant.SettingTypeLLM &&
+						s.Key == constant.SettingKeyLLMDefaultConnector &&
+						s.Value == "7"
+				})).
+					Return(nil)
+			},
+			wantResponse: llmprovucm.CreateLLMProviderResponse{
+				ID:           7,
+				ProviderType: "openai",
+				Name:         "Primary",
+				Model:        "gpt-4o-mini",
+			},
+		},
+		{
+			name: "[success-3] first provider auto-set as default",
+			req: llmprovucm.CreateLLMProviderRequest{
+				ProviderType: constant.ProviderTypeOpenAI,
+				Name:         null.StringFrom("Primary"),
+				APIKey:       "sk-secret-key",
+				Model:        "gpt-4o-mini",
+			},
+			mock: func(providerRepository *providerrpmocks.MockIProviderRepository, settingRepository *settingrpmocks.MockISettingRepository) {
+				providerRepository.On("CountByPayload", mockCtx, providerrpm.FindByPayload{
+					Category: null.StringFrom(string(constant.ProviderCategoryAI)),
+				}).Return(int64(0), nil)
 				providerRepository.On("Create", mockCtx, mock.AnythingOfType("*models.Provider")).
 					Run(func(args mock.Arguments) {
 						provider := args.Get(1).(*providerrpm.Provider)
@@ -159,6 +196,9 @@ func TestLLMProviderUsecase_CreateLLMProvider(t *testing.T) {
 				Model:        "claude-3-5-sonnet-latest",
 			},
 			mock: func(providerRepository *providerrpmocks.MockIProviderRepository, _ *settingrpmocks.MockISettingRepository) {
+				providerRepository.On("CountByPayload", mockCtx, providerrpm.FindByPayload{
+					Category: null.StringFrom(string(constant.ProviderCategoryAI)),
+				}).Return(int64(0), nil)
 				providerRepository.On("Create", mockCtx, mock.AnythingOfType("*models.Provider")).
 					Return(stderrors.New("insert failed"))
 			},

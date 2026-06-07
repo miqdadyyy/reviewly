@@ -4,7 +4,6 @@ import (
 	"github.com/miqdadyyy/flaggo"
 
 	clihandler "github.com/miqdadyyy/reviewly/internal/handler/cli"
-	cronhandler "github.com/miqdadyyy/reviewly/internal/handler/cron"
 	httphandler "github.com/miqdadyyy/reviewly/internal/handler/http"
 	workerhandler "github.com/miqdadyyy/reviewly/internal/handler/worker"
 	httpmiddleware "github.com/miqdadyyy/reviewly/internal/middleware/http"
@@ -20,7 +19,6 @@ type App struct {
 	Flaggo         *flaggo.Flaggo
 	HTTPHandler    *httphandler.Handler
 	WorkerHandler  *workerhandler.Handler
-	CronHandler    *cronhandler.Handler
 	CLIHandler     *clihandler.Handler
 	HTTPMiddleware *httpmiddleware.HttpMiddleware
 }

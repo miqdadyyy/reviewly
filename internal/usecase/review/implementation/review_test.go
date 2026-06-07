@@ -116,17 +116,15 @@ func TestReviewUsecase_resolveRepositoryLLMProviderID(t *testing.T) {
 		assert.Equal(t, int64(15), got)
 	})
 
-	t.Run("[success-3] falls back to configured default provider", func(t *testing.T) {
+	t.Run("[success-3] falls back to first ai provider", func(t *testing.T) {
 		providerRepository := providerrpmocks.NewMockIProviderRepository(t)
 		settingRepository := settingrpmocks.NewMockISettingRepository(t)
 		settingRepository.On("First", reviewCtx, defaultConnectorPayload).
 			Return(nil, gorm.ErrRecordNotFound)
 		providerRepository.On("First", reviewCtx, providerrpm.FindByPayload{
 			Category: aiCategory,
-			Type:     null.StringFrom("openai"),
 		}).Return(&providerrpm.Provider{ID: 9}, nil)
 		usecase := &ReviewUsecase{
-			cfg:                config.Config{LLM: config.LLMConfig{DefaultProvider: "openai"}},
 			providerRepository: providerRepository,
 			settingRepository:  settingRepository,
 		}

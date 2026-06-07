@@ -9,7 +9,6 @@ import (
 	gituci "github.com/miqdadyyy/reviewly/internal/usecase/git/implementation"
 
 	clihandler "github.com/miqdadyyy/reviewly/internal/handler/cli"
-	cronhandler "github.com/miqdadyyy/reviewly/internal/handler/cron"
 	httphandler "github.com/miqdadyyy/reviewly/internal/handler/http"
 	workerhandler "github.com/miqdadyyy/reviewly/internal/handler/worker"
 	httpmiddleware "github.com/miqdadyyy/reviewly/internal/middleware/http"
@@ -77,7 +76,6 @@ var (
 		UsecaseSet,
 		httphandler.NewHandler,
 		workerhandler.NewHandler,
-		cronhandler.NewHandler,
 		clihandler.NewHandler,
 		httpmiddleware.NewHttpMiddleware,
 		wire.Struct(new(runner.App), "*"),

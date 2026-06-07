@@ -3,7 +3,6 @@ package provider
 import (
 	"fmt"
 
-	"github.com/miqdadyyy/reviewly/internal/constant"
 	settingrpm "github.com/miqdadyyy/reviewly/internal/repository/setting/models"
 	"gorm.io/driver/postgres"
 	"gorm.io/driver/sqlite"
@@ -18,8 +17,6 @@ import (
 )
 
 func autoMigrate(db *gorm.DB) {
-	migrateReviewResultItemStatus(db)
-
 	if err := db.AutoMigrate(
 		&providerrpm.Provider{},
 		&repositoryrpm.Repository{},
@@ -31,68 +28,9 @@ func autoMigrate(db *gorm.DB) {
 	}
 }
 
-func migrateReviewResultItemStatus(db *gorm.DB) {
-	if !db.Migrator().HasTable(&reviewrpm.ReviewResultItem{}) ||
-		!db.Migrator().HasColumn(&reviewrpm.ReviewResultItem{}, "status") {
-		return
-	}
-
-	var err error
-	switch db.Dialector.Name() {
-	case "postgres":
-		var dataType string
-		if typeErr := db.Raw(
-			`SELECT data_type
-			FROM information_schema.columns
-			WHERE table_name = 'review_result_items' AND column_name = 'status'
-			LIMIT 1`,
-		).Scan(&dataType).Error; typeErr != nil {
-			panic(fmt.Sprintf("failed to inspect review result item status type: %v", typeErr))
-		}
-		if dataType == "integer" {
-			return
-		}
-		err = db.Exec(
-			`ALTER TABLE review_result_items ALTER COLUMN status DROP DEFAULT;
-			ALTER TABLE review_result_items ALTER COLUMN status TYPE integer USING CASE
-				WHEN status = 'pending' THEN ?
-				WHEN status = 'posted' THEN ?
-				WHEN status = 'failed_to_post' THEN ?
-				WHEN status ~ '^[0-9]+$' THEN status::integer
-				ELSE ?
-			END;
-			ALTER TABLE review_result_items ALTER COLUMN status SET DEFAULT ?;
-			ALTER TABLE review_result_items ALTER COLUMN status SET NOT NULL;`,
-			constant.ReviewResultItemStatusPending,
-			constant.ReviewResultItemStatusPosted,
-			constant.ReviewResultItemStatusFailedToPost,
-			constant.ReviewResultItemStatusPending,
-			constant.ReviewResultItemStatusPending,
-		).Error
-	default:
-		err = db.Exec(
-			`UPDATE review_result_items
-			SET status = CASE
-				WHEN status = 'pending' THEN ?
-				WHEN status = 'posted' THEN ?
-				WHEN status = 'failed_to_post' THEN ?
-				WHEN status IN ('1', '2', '3') THEN status
-				ELSE ?
-			END`,
-			constant.ReviewResultItemStatusPending,
-			constant.ReviewResultItemStatusPosted,
-			constant.ReviewResultItemStatusFailedToPost,
-			constant.ReviewResultItemStatusPending,
-		).Error
-	}
-	if err != nil {
-		panic(fmt.Sprintf("failed to migrate review result item status: %v", err))
-	}
-}
-
 func ProvideDatabase(cfg config.Config) *gorm.DB {
 	if cfg.Database.Driver == "sqlite" {
-		return ProvideSqliteDatabase()
+		return ProvideSqliteDatabase(cfg)
 	}
 
 	// Build new DSN from environment variables if not provided
@@ -143,8 +81,8 @@ func ProvideDatabase(cfg config.Config) *gorm.DB {
 	return db
 }
 
-func ProvideSqliteDatabase() *gorm.DB {
-	db, err := gorm.Open(sqlite.Open("storage/project.db"), &gorm.Config{
+func ProvideSqliteDatabase(cfg config.Config) *gorm.DB {
+	db, err := gorm.Open(sqlite.Open(cfg.Database.SQLitePath), &gorm.Config{
 		Logger: logger.Default.LogMode(logger.Error),
 	})
 	if err != nil {

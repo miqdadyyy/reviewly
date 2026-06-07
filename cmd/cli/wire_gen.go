@@ -10,7 +10,6 @@ import (
 	"github.com/google/wire"
 	"github.com/miqdadyyy/reviewly/cmd/cli/runner"
 	"github.com/miqdadyyy/reviewly/internal/handler/cli"
-	"github.com/miqdadyyy/reviewly/internal/handler/cron"
 	"github.com/miqdadyyy/reviewly/internal/handler/http"
 	"github.com/miqdadyyy/reviewly/internal/handler/worker"
 	http2 "github.com/miqdadyyy/reviewly/internal/middleware/http"
@@ -63,7 +62,6 @@ func InitApp() *runner.App {
 	iOverviewUsecase := implementation15.NewOverviewUsecase(iOverviewRepository, iProviderRepository, iRepository, iReviewRepository, iSettingRepository)
 	handler := http.NewHandler(config, logger, flaggo, validator, iExampleUsecase, iGitUsecase, illmProviderUsecase, iReviewUsecase, iSettingUsecase, iOverviewUsecase, iGitFactory)
 	workerHandler := worker.NewHandler(logger, iExampleUsecase, iReviewUsecase)
-	cronHandler := cron.NewHandler(logger, iExampleUsecase, iReviewUsecase)
 	cliHandler := cli.NewHandler(logger, iExampleUsecase)
 	httpMiddleware := http2.NewHttpMiddleware(ijwtClient)
 	app := &runner.App{
@@ -72,7 +70,6 @@ func InitApp() *runner.App {
 		Flaggo:         flaggo,
 		HTTPHandler:    handler,
 		WorkerHandler:  workerHandler,
-		CronHandler:    cronHandler,
 		CLIHandler:     cliHandler,
 		HTTPMiddleware: httpMiddleware,
 	}
@@ -94,6 +91,6 @@ var (
 		PkgSet,
 		ServiceSet,
 		RepoSet,
-		UsecaseSet, http.NewHandler, worker.NewHandler, cron.NewHandler, cli.NewHandler, http2.NewHttpMiddleware, wire.Struct(new(runner.App), "*"),
+		UsecaseSet, http.NewHandler, worker.NewHandler, cli.NewHandler, http2.NewHttpMiddleware, wire.Struct(new(runner.App), "*"),
 	)
 )

@@ -9,19 +9,11 @@ import {
 
 import { AppHeader } from "@/components/app-header"
 import { AppSidebar } from "@/components/app-sidebar"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { navGroups } from "@/data/constants"
 import type { HeaderMeta, Screen } from "@/data/types"
 import { AiConnectorsScreen } from "@/screens/ai-connectors-screen"
 import { DetailScreen } from "@/screens/detail-screen"
 import { OverviewScreen } from "@/screens/overview-screen"
-import { ProjectManagementScreen } from "@/screens/project-management-screen"
 import { ReviewScreen } from "@/screens/review-screen"
 import { RepositoriesScreen } from "@/screens/repositories-screen"
 import { ReviewMethodsScreen } from "@/screens/review-methods-screen"
@@ -42,7 +34,6 @@ function App() {
   const navigate = useNavigate()
   const screen = pathToScreen(location.pathname)
 
-  const [pmModal, setPmModal] = useState<null | "connect" | "manage">(null)
   const [customHeader, setCustomHeader] = useState<{
     pathname: string
     header: HeaderMeta
@@ -157,10 +148,6 @@ function App() {
               <Route path="/git" element={<RepositoriesScreen />} />
               <Route path="/ai" element={<AiConnectorsScreen />} />
               <Route
-                path="/pm"
-                element={<ProjectManagementScreen onOpenFlow={setPmModal} />}
-              />
-              <Route
                 path="/rules"
                 element={<RulesScreen />}
               />
@@ -170,56 +157,6 @@ function App() {
           </div>
         </main>
       </div>
-
-      <Dialog
-        open={pmModal !== null}
-        onOpenChange={(open) => !open && setPmModal(null)}
-      >
-        <DialogContent className="sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>
-              {pmModal === "connect"
-                ? "ConnectWizard · 5 steps"
-                : "ManagePanel · Connection / Projects / Field mapping"}
-            </DialogTitle>
-            <DialogDescription>
-              Low-fi flow represented as a shadcn-styled overlay.
-            </DialogDescription>
-          </DialogHeader>
-          <OverlayBody
-            lines={
-              pmModal === "connect"
-                ? [
-                    "1. Method",
-                    "2. Authorize",
-                    "3. Projects",
-                    "4. Map reqs",
-                    "5. Done",
-                  ]
-                : [
-                    "Jira + Linear connected",
-                    "Synced projects toggles",
-                    "Acceptance-criteria field mapping",
-                  ]
-            }
-          />
-        </DialogContent>
-      </Dialog>
-    </div>
-  )
-}
-
-function OverlayBody({ lines }: { lines: string[] }) {
-  return (
-    <div className="space-y-3">
-      {lines.map((line) => (
-        <div
-          key={line}
-          className="rounded-lg border border-border/80 bg-muted/20 p-4 text-sm text-muted-foreground"
-        >
-          {line}
-        </div>
-      ))}
     </div>
   )
 }
