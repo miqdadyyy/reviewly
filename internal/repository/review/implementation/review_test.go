@@ -3,6 +3,7 @@ package implementation
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -89,6 +90,24 @@ func seedReviewRepositoryRow(
 		ExternalID: "repo-1",
 		Name:       "reviewly",
 		FullName:   "miqdadyyy/reviewly",
+		Owner:      "miqdadyyy",
+	}
+	require.NoError(t, db.Create(repo).Error)
+	return repo
+}
+
+func seedReviewRepositoryRowWithExternalID(
+	t *testing.T,
+	db *gorm.DB,
+	providerID int64,
+	externalID string,
+) *repositoryrpm.Repository {
+	t.Helper()
+	repo := &repositoryrpm.Repository{
+		ProviderID: providerID,
+		ExternalID: externalID,
+		Name:       fmt.Sprintf("repo-%s", externalID),
+		FullName:   fmt.Sprintf("miqdadyyy/repo-%s", externalID),
 		Owner:      "miqdadyyy",
 	}
 	require.NoError(t, db.Create(repo).Error)
@@ -207,6 +226,247 @@ func TestReviewResultItemRepository_Update(t *testing.T) {
 	require.Len(t, items, 1)
 	assert.Equal(t, constant.ReviewResultItemStatusPosted, items[0].Status)
 	assert.Equal(t, "comment-1", items[0].ProviderCommentID.String)
+}
+
+func TestNewReviewRepository(t *testing.T) {
+	baseRepository := pkgrepository.NewBaseRepository(nil, nil)
+
+	got := NewReviewRepository(baseRepository)
+
+	repo, ok := got.(*ReviewRepository)
+	assert.True(t, ok)
+	assert.Same(t, baseRepository, repo.BaseRepository)
+}
+
+func TestNewReviewResultItemRepository(t *testing.T) {
+	baseRepository := pkgrepository.NewBaseRepository(nil, nil)
+
+	got := NewReviewResultItemRepository(baseRepository)
+
+	repo, ok := got.(*ReviewResultItemRepository)
+	assert.True(t, ok)
+	assert.Same(t, baseRepository, repo.BaseRepository)
+}
+
+func TestReviewRepository_Create_DefaultJSONBranches(t *testing.T) {
+	repo, db := newReviewRepository(t)
+	gitProvider := seedReviewProvider(
+		t,
+		db,
+		constant.ProviderCategoryVCS,
+		constant.ProviderTypeGitHub,
+		"GitHub",
+	)
+	llmProvider := seedReviewProvider(
+		t,
+		db,
+		constant.ProviderCategoryAI,
+		constant.ProviderTypeOpenAI,
+		"OpenAI",
+	)
+	gitRepo := seedReviewRepositoryRow(t, db, gitProvider.ID)
+
+	review := &reviewrpm.Review{
+		RepositoryID:   gitRepo.ID,
+		ReviewMethod:   constant.ReviewMethodDiffOnly,
+		LLMProviderID:  llmProvider.ID,
+		PullRequestRef: json.RawMessage(`{"owner":"o","repo":"r","number":1}`),
+		Status:         constant.ReviewStatusQueued,
+	}
+
+	err := repo.Create(reviewRepoCtx, review)
+	require.NoError(t, err)
+	require.NotZero(t, review.ID)
+
+	var stored reviewrpm.Review
+	require.NoError(t, db.First(&stored, review.ID).Error)
+	assert.JSONEq(t, "{}", string(stored.PullRequestMetadata))
+	assert.JSONEq(t, "{}", string(stored.GitCheckRef))
+	assert.JSONEq(t, "{}", string(stored.Metadata))
+}
+
+func seedReview(
+	t *testing.T,
+	db *gorm.DB,
+	repositoryID int64,
+	llmProviderID int64,
+	status string,
+) *reviewrpm.Review {
+	t.Helper()
+	review := &reviewrpm.Review{
+		RepositoryID:        repositoryID,
+		ReviewMethod:        constant.ReviewMethodDiffOnly,
+		LLMProviderID:       llmProviderID,
+		PullRequestRef:      json.RawMessage(`{"owner":"o","repo":"r","number":1}`),
+		PullRequestMetadata: json.RawMessage(`{}`),
+		GitCheckRef:         json.RawMessage(`{}`),
+		Status:              status,
+		Metadata:            json.RawMessage(`{}`),
+	}
+	require.NoError(t, db.Create(review).Error)
+	return review
+}
+
+func TestReviewRepository_FindByPayload(t *testing.T) {
+	repo, db := newReviewRepository(t)
+	gitProvider := seedReviewProvider(
+		t,
+		db,
+		constant.ProviderCategoryVCS,
+		constant.ProviderTypeGitHub,
+		"GitHub",
+	)
+	llmProvider := seedReviewProvider(
+		t,
+		db,
+		constant.ProviderCategoryAI,
+		constant.ProviderTypeOpenAI,
+		"OpenAI",
+	)
+	gitRepo1 := seedReviewRepositoryRowWithExternalID(t, db, gitProvider.ID, "repo-find-1")
+	gitRepo2 := seedReviewRepositoryRowWithExternalID(t, db, gitProvider.ID, "repo-find-2")
+
+	r1 := seedReview(t, db, gitRepo1.ID, llmProvider.ID, constant.ReviewStatusQueued)
+	r2 := seedReview(t, db, gitRepo1.ID, llmProvider.ID, constant.ReviewStatusAnalyzing)
+	seedReview(t, db, gitRepo2.ID, llmProvider.ID, constant.ReviewStatusQueued)
+
+	t.Run(
+		"[success-1] filter by RepositoryID returns only that repo's reviews",
+		func(t *testing.T) {
+			results, err := repo.FindByPayload(reviewRepoCtx, reviewrpm.FindByPayload{
+				RepositoryID: null.IntFrom(gitRepo1.ID),
+			})
+			require.NoError(t, err)
+			assert.Len(t, results, 2)
+			for _, rv := range results {
+				assert.Equal(t, gitRepo1.ID, rv.RepositoryID)
+			}
+		},
+	)
+
+	t.Run("[success-2] filter by Status returns matching reviews only", func(t *testing.T) {
+		results, err := repo.FindByPayload(reviewRepoCtx, reviewrpm.FindByPayload{
+			Status: null.StringFrom(constant.ReviewStatusQueued),
+		})
+		require.NoError(t, err)
+		assert.Len(t, results, 2)
+		for _, rv := range results {
+			assert.Equal(t, constant.ReviewStatusQueued, rv.Status)
+		}
+	})
+
+	t.Run("[success-3] filter by ID returns single review", func(t *testing.T) {
+		results, err := repo.FindByPayload(reviewRepoCtx, reviewrpm.FindByPayload{
+			ID: null.IntFrom(r1.ID),
+		})
+		require.NoError(t, err)
+		require.Len(t, results, 1)
+		assert.Equal(t, r1.ID, results[0].ID)
+	})
+
+	t.Run("[success-4] pagination limits results", func(t *testing.T) {
+		results, err := repo.FindByPayload(reviewRepoCtx, reviewrpm.FindByPayload{
+			Limit: 2,
+			Page:  1,
+		})
+		require.NoError(t, err)
+		assert.Len(t, results, 2)
+	})
+
+	t.Run("[success-5] page 2 returns remaining results", func(t *testing.T) {
+		results, err := repo.FindByPayload(reviewRepoCtx, reviewrpm.FindByPayload{
+			Limit: 2,
+			Page:  2,
+		})
+		require.NoError(t, err)
+		assert.Len(t, results, 1)
+	})
+
+	t.Run("[success-6] results are ordered DESC by created_at", func(t *testing.T) {
+		results, err := repo.FindByPayload(reviewRepoCtx, reviewrpm.FindByPayload{
+			RepositoryID: null.IntFrom(gitRepo1.ID),
+		})
+		require.NoError(t, err)
+		require.Len(t, results, 2)
+		assert.Equal(t, r2.ID, results[0].ID)
+		assert.Equal(t, r1.ID, results[1].ID)
+	})
+
+	t.Run("[success-7] preloads Repository, LLMProvider and ResultItems", func(t *testing.T) {
+		results, err := repo.FindByPayload(reviewRepoCtx, reviewrpm.FindByPayload{
+			ID: null.IntFrom(r1.ID),
+		})
+		require.NoError(t, err)
+		require.Len(t, results, 1)
+		rv := results[0]
+		assert.NotNil(t, rv.Repository)
+		assert.NotNil(t, rv.Repository.Provider)
+		assert.NotNil(t, rv.LLMProvider)
+		assert.NotNil(t, rv.ResultItems)
+	})
+}
+
+func TestReviewRepository_CountByPayload(t *testing.T) {
+	repo, db := newReviewRepository(t)
+	gitProvider := seedReviewProvider(
+		t,
+		db,
+		constant.ProviderCategoryVCS,
+		constant.ProviderTypeGitHub,
+		"GitHub",
+	)
+	llmProvider := seedReviewProvider(
+		t,
+		db,
+		constant.ProviderCategoryAI,
+		constant.ProviderTypeOpenAI,
+		"OpenAI",
+	)
+	gitRepo1 := seedReviewRepositoryRowWithExternalID(t, db, gitProvider.ID, "repo-count-1")
+	gitRepo2 := seedReviewRepositoryRowWithExternalID(t, db, gitProvider.ID, "repo-count-2")
+
+	r1 := seedReview(t, db, gitRepo1.ID, llmProvider.ID, constant.ReviewStatusQueued)
+	seedReview(t, db, gitRepo1.ID, llmProvider.ID, constant.ReviewStatusAnalyzing)
+	seedReview(t, db, gitRepo2.ID, llmProvider.ID, constant.ReviewStatusQueued)
+
+	t.Run("[success-1] total count without filters", func(t *testing.T) {
+		count, err := repo.CountByPayload(reviewRepoCtx, reviewrpm.FindByPayload{})
+		require.NoError(t, err)
+		assert.Equal(t, int64(3), count)
+	})
+
+	t.Run("[success-2] count filtered by RepositoryID", func(t *testing.T) {
+		count, err := repo.CountByPayload(reviewRepoCtx, reviewrpm.FindByPayload{
+			RepositoryID: null.IntFrom(gitRepo1.ID),
+		})
+		require.NoError(t, err)
+		assert.Equal(t, int64(2), count)
+	})
+
+	t.Run("[success-3] count filtered by Status", func(t *testing.T) {
+		count, err := repo.CountByPayload(reviewRepoCtx, reviewrpm.FindByPayload{
+			Status: null.StringFrom(constant.ReviewStatusQueued),
+		})
+		require.NoError(t, err)
+		assert.Equal(t, int64(2), count)
+	})
+
+	t.Run("[success-4] count filtered by ID returns 1", func(t *testing.T) {
+		count, err := repo.CountByPayload(reviewRepoCtx, reviewrpm.FindByPayload{
+			ID: null.IntFrom(r1.ID),
+		})
+		require.NoError(t, err)
+		assert.Equal(t, int64(1), count)
+	})
+
+	t.Run("[success-5] count filtered by RepositoryID and Status", func(t *testing.T) {
+		count, err := repo.CountByPayload(reviewRepoCtx, reviewrpm.FindByPayload{
+			RepositoryID: null.IntFrom(gitRepo1.ID),
+			Status:       null.StringFrom(constant.ReviewStatusAnalyzing),
+		})
+		require.NoError(t, err)
+		assert.Equal(t, int64(1), count)
+	})
 }
 
 func TestReviewRepository_FindRunningByPullRequest(t *testing.T) {

@@ -222,9 +222,9 @@ func (h *Handler) HandleProcessWebhook(ctx fiber.Ctx) error {
 	req.Provider = ctx.Params("provider")
 	req.Content = ctx.Body()
 	req.Headers = make(map[string]string)
-	ctx.Request().Header.VisitAll(func(k, v []byte) {
+	for k, v := range ctx.Request().Header.All() {
 		req.Headers[strings.ToLower(string(k))] = string(v)
-	})
+	}
 
 	if err := h.validator.ValidateStruct(req); err != nil {
 		return response.New(fiber.StatusUnprocessableEntity, fiber.ErrUnprocessableEntity.Error(), err).

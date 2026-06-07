@@ -24,13 +24,26 @@ import (
 	"time"
 )
 
-func newTestApp(
-	t *testing.T,
-) (*fiber.App, *Handler, *exampleucmocks.MockIExampleUsecase, *gitucmocks.MockIGitUsecase) {
+type testApp struct {
+	app                *fiber.App
+	handler            *Handler
+	exampleUsecase     *exampleucmocks.MockIExampleUsecase
+	gitUsecase         *gitucmocks.MockIGitUsecase
+	reviewUsecase      *reviewucmocks.MockIReviewUsecase
+	settingUsecase     *settingucmocks.MockISettingUsecase
+	overviewUsecase    *overviewucmocks.MockIOverviewUsecase
+	llmProviderUsecase *llmprovucmocks.MockILLMProviderUsecase
+}
+
+func newTestApp(t *testing.T) testApp {
 	t.Helper()
 
 	exampleUsecase := exampleucmocks.NewMockIExampleUsecase(t)
 	gitUsecase := gitucmocks.NewMockIGitUsecase(t)
+	reviewUsecase := reviewucmocks.NewMockIReviewUsecase(t)
+	settingUsecase := settingucmocks.NewMockISettingUsecase(t)
+	overviewUsecase := overviewucmocks.NewMockIOverviewUsecase(t)
+	llmProviderUsecase := llmprovucmocks.NewMockILLMProviderUsecase(t)
 
 	handler := NewHandler(
 		config.Config{},
@@ -39,10 +52,10 @@ func newTestApp(
 		validator.NewValidator(),
 		exampleUsecase,
 		gitUsecase,
-		llmprovucmocks.NewMockILLMProviderUsecase(t),
-		reviewucmocks.NewMockIReviewUsecase(t),
-		settingucmocks.NewMockISettingUsecase(t),
-		overviewucmocks.NewMockIOverviewUsecase(t),
+		llmProviderUsecase,
+		reviewUsecase,
+		settingUsecase,
+		overviewUsecase,
 		gitsmocks.NewMockIGitFactory(t),
 	)
 
@@ -55,7 +68,16 @@ func newTestApp(
 		return ctx.Next()
 	})
 
-	return app, handler, exampleUsecase, gitUsecase
+	return testApp{
+		app:                app,
+		handler:            handler,
+		exampleUsecase:     exampleUsecase,
+		gitUsecase:         gitUsecase,
+		reviewUsecase:      reviewUsecase,
+		settingUsecase:     settingUsecase,
+		overviewUsecase:    overviewUsecase,
+		llmProviderUsecase: llmProviderUsecase,
+	}
 }
 
 func performRequest(

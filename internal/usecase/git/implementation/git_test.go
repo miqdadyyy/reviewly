@@ -821,6 +821,736 @@ func TestGitUsecase_DisconnectGitRepository(t *testing.T) {
 	}
 }
 
+func TestGithubAppSlugFromHTMLURL(t *testing.T) {
+	tests := []struct {
+		name string
+		raw  string
+		want string
+	}{
+		{
+			name: "[success-1] standard github app url",
+			raw:  "https://github.com/apps/my-app-slug",
+			want: "my-app-slug",
+		},
+		{
+			name: "[success-2] app url with trailing slash returns slug",
+			raw:  "https://github.com/apps/reviewly-app/",
+			want: "reviewly-app",
+		},
+		{
+			name: "[failed-1] not an apps path",
+			raw:  "https://github.com/miqdadyyy/reviewly",
+			want: "",
+		},
+		{
+			name: "[failed-2] empty string",
+			raw:  "",
+			want: "",
+		},
+		{
+			name: "[failed-3] only apps prefix with no slug",
+			raw:  "https://github.com/apps/",
+			want: "",
+		},
+		{
+			name: "[failed-4] invalid url",
+			raw:  "://bad url",
+			want: "",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := githubAppSlugFromHTMLURL(tt.raw)
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
+func TestGitUsecase_BuildGithubAppManifest(t *testing.T) {
+	u, _ := newGitUsecase(t)
+
+	manifest, errs := u.buildGithubAppManifest(mockCtx)
+
+	require.Nil(t, errs)
+	assert.NotEmpty(t, manifest)
+	assert.Contains(t, manifest, "redirect_url")
+	assert.Contains(t, manifest, "hook_attributes")
+	assert.Contains(t, manifest, "default_permissions")
+	assert.Contains(t, manifest, "https://reviewly.test")
+}
+
+func TestGitUsecase_GenerateGithubAppManifest(t *testing.T) {
+	tests := []struct {
+		name         string
+		req          gitucm.GithubAppManifestRequest
+		mock         func(gitMocks)
+		assertResult func(*testing.T, gitucm.GithubAppManifestResponse)
+		wantErr      apperrors.IError
+	}{
+		{
+			name: "[failed-1] sign state fails",
+			req:  gitucm.GithubAppManifestRequest{Organization: false},
+			mock: func(m gitMocks) {
+				m.jwtClient.On("SignGithubAppState", mockCtx, mock.AnythingOfType("models.SignGithubAppStatePayload")).
+					Return("", stderrors.New("sign failed"))
+			},
+			wantErr: apperrors.New(fiber.StatusInternalServerError, stderrors.New("sign failed")),
+		},
+		{
+			name: "[success-1] returns manifest and action url for user app",
+			req:  gitucm.GithubAppManifestRequest{Organization: false},
+			mock: func(m gitMocks) {
+				m.jwtClient.On("SignGithubAppState", mockCtx, mock.AnythingOfType("models.SignGithubAppStatePayload")).
+					Return("state-token", nil)
+			},
+			assertResult: func(t *testing.T, resp gitucm.GithubAppManifestResponse) {
+				assert.Contains(t, resp.ActionURL, "https://github.com/settings/apps/new")
+				assert.Contains(t, resp.ActionURL, "state=state-token")
+				assert.NotEmpty(t, resp.Manifest)
+				assert.Equal(t, "state-token", resp.State)
+			},
+		},
+		{
+			name: "[success-2] returns org action url when organization is true",
+			req: gitucm.GithubAppManifestRequest{
+				Organization:     true,
+				OrganizationName: null.StringFrom("myorg"),
+			},
+			mock: func(m gitMocks) {
+				m.jwtClient.On("SignGithubAppState", mockCtx, mock.AnythingOfType("models.SignGithubAppStatePayload")).
+					Return("state-token", nil)
+			},
+			assertResult: func(t *testing.T, resp gitucm.GithubAppManifestResponse) {
+				assert.Contains(
+					t,
+					resp.ActionURL,
+					"https://github.com/organizations/myorg/settings/apps/new",
+				)
+				assert.Contains(t, resp.ActionURL, "state=state-token")
+				assert.NotEmpty(t, resp.Manifest)
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			u, m := newGitUsecase(t)
+			tt.mock(m)
+
+			resp, errs := u.GenerateGithubAppManifest(mockCtx, tt.req)
+
+			if tt.wantErr != nil {
+				assertIError(t, errs, tt.wantErr)
+				return
+			}
+			require.Nil(t, errs)
+			tt.assertResult(t, resp)
+		})
+	}
+}
+
+func TestGitUsecase_ProcessGithubAppSetup(t *testing.T) {
+	tests := []struct {
+		name    string
+		req     gitucm.ProcessGithubAppSetupRequest
+		mock    func(gitMocks)
+		wantErr apperrors.IError
+	}{
+		{
+			name: "[failed-1] verify state fails",
+			req:  gitucm.ProcessGithubAppSetupRequest{Code: "code", State: "bad-state"},
+			mock: func(m gitMocks) {
+				m.jwtClient.On("VerifyGithubAppState", mockCtx, mock.AnythingOfType("models.VerifyGithubAppStatePayload")).
+					Return(jwtpkgm.GithubAppStateClaims{}, stderrors.New("verify failed"))
+			},
+			wantErr: apperrors.New(fiber.StatusInternalServerError, stderrors.New("verify failed")),
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			u, m := newGitUsecase(t)
+			tt.mock(m)
+
+			_, errs := u.ProcessGithubAppSetup(mockCtx, tt.req)
+
+			if tt.wantErr != nil {
+				assertIError(t, errs, tt.wantErr)
+				return
+			}
+			require.Nil(t, errs)
+		})
+	}
+}
+
+func TestGitUsecase_GetGithubAppInstallURL(t *testing.T) {
+	githubAppProvider := func(t *testing.T) *providerrpm.Provider {
+		t.Helper()
+		p := &providerrpm.Provider{
+			ID:       mockProviderID,
+			Category: constant.ProviderCategoryVCS,
+			Type:     constant.ProviderTypeGitHub,
+			Name:     "my-github-app",
+		}
+		require.NoError(t, p.SetMetadata(providerrpm.ProviderGithubMetadata{
+			AuthMode: constant.ProviderAuthModeGithubApp,
+			AppSlug:  "my-app-slug",
+		}))
+		return p
+	}
+
+	tests := []struct {
+		name         string
+		req          gitucm.GetGithubAppInstallURLRequest
+		mock         func(gitMocks)
+		assertResult func(*testing.T, gitucm.GetGithubAppInstallURLResponse)
+		wantErr      apperrors.IError
+	}{
+		{
+			name: "[failed-1] provider not found",
+			req:  gitucm.GetGithubAppInstallURLRequest{ProviderID: mockProviderID},
+			mock: func(m gitMocks) {
+				m.providerRepository.On("First", mockCtx, providerrpm.FindByPayload{ID: null.IntFrom(mockProviderID)}).
+					Return(nil, stderrors.New("not found"))
+			},
+			wantErr: apperrors.New(fiber.StatusNotFound, apperrors.ErrProviderNotFound),
+		},
+		{
+			name: "[failed-2] provider is not github type",
+			req:  gitucm.GetGithubAppInstallURLRequest{ProviderID: mockProviderID},
+			mock: func(m gitMocks) {
+				provider := providerWithMetadata(t, mockProviderID, constant.ProviderTypeGitLab)
+				m.providerRepository.On("First", mockCtx, providerrpm.FindByPayload{ID: null.IntFrom(mockProviderID)}).
+					Return(provider, nil)
+			},
+			wantErr: apperrors.New(fiber.StatusBadRequest, apperrors.ErrUnsupportedProvider),
+		},
+		{
+			name: "[failed-3] provider is github oauth not github app",
+			req:  gitucm.GetGithubAppInstallURLRequest{ProviderID: mockProviderID},
+			mock: func(m gitMocks) {
+				provider := providerWithMetadata(t, mockProviderID, constant.ProviderTypeGitHub)
+				m.providerRepository.On("First", mockCtx, providerrpm.FindByPayload{ID: null.IntFrom(mockProviderID)}).
+					Return(provider, nil)
+			},
+			wantErr: apperrors.New(fiber.StatusBadRequest, apperrors.ErrUnsupportedProvider),
+		},
+		{
+			name: "[failed-4] sign state fails",
+			req:  gitucm.GetGithubAppInstallURLRequest{ProviderID: mockProviderID},
+			mock: func(m gitMocks) {
+				m.providerRepository.On("First", mockCtx, providerrpm.FindByPayload{ID: null.IntFrom(mockProviderID)}).
+					Return(githubAppProvider(t), nil)
+				m.jwtClient.On("SignGithubAppState", mockCtx, mock.AnythingOfType("models.SignGithubAppStatePayload")).
+					Return("", stderrors.New("sign failed"))
+			},
+			wantErr: apperrors.New(fiber.StatusInternalServerError, stderrors.New("sign failed")),
+		},
+		{
+			name: "[success-1] returns installation url",
+			req:  gitucm.GetGithubAppInstallURLRequest{ProviderID: mockProviderID},
+			mock: func(m gitMocks) {
+				m.providerRepository.On("First", mockCtx, providerrpm.FindByPayload{ID: null.IntFrom(mockProviderID)}).
+					Return(githubAppProvider(t), nil)
+				m.jwtClient.On("SignGithubAppState", mockCtx, mock.AnythingOfType("models.SignGithubAppStatePayload")).
+					Return("state-token", nil)
+			},
+			assertResult: func(t *testing.T, resp gitucm.GetGithubAppInstallURLResponse) {
+				assert.Contains(
+					t,
+					resp.InstallationURL,
+					"https://github.com/apps/my-app-slug/installations/new",
+				)
+				assert.Contains(t, resp.InstallationURL, "state=state-token")
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			u, m := newGitUsecase(t)
+			tt.mock(m)
+
+			resp, errs := u.GetGithubAppInstallURL(mockCtx, tt.req)
+
+			if tt.wantErr != nil {
+				assertIError(t, errs, tt.wantErr)
+				return
+			}
+			require.Nil(t, errs)
+			tt.assertResult(t, resp)
+		})
+	}
+}
+
+func TestGitUsecase_ProcessGithubAppInstall(t *testing.T) {
+	githubAppProvider := func(t *testing.T) *providerrpm.Provider {
+		t.Helper()
+		p := &providerrpm.Provider{
+			ID:       mockProviderID,
+			Category: constant.ProviderCategoryVCS,
+			Type:     constant.ProviderTypeGitHub,
+			Name:     "my-github-app",
+		}
+		require.NoError(t, p.SetMetadata(providerrpm.ProviderGithubMetadata{
+			AuthMode: constant.ProviderAuthModeGithubApp,
+			AppSlug:  "my-app-slug",
+		}))
+		return p
+	}
+
+	validClaims := jwtpkgm.GithubAppStateClaims{ID: null.IntFrom(mockProviderID)}
+
+	repos := []*gitsm.Repository{
+		{ExternalID: "ext-1", Name: "repo1", FullName: "org/repo1", Owner: "org"},
+	}
+
+	tests := []struct {
+		name         string
+		req          gitucm.ProcessGithubAppInstallRequest
+		mock         func(gitMocks)
+		assertResult func(*testing.T, gitucm.ProcessGithubAppInstallResponse)
+		wantErr      apperrors.IError
+	}{
+		{
+			name: "[failed-1] verify state fails",
+			req: gitucm.ProcessGithubAppInstallRequest{
+				State:          "bad",
+				InstallationID: "123",
+				SetupAction:    "install",
+			},
+			mock: func(m gitMocks) {
+				m.jwtClient.On("VerifyGithubAppState", mockCtx, mock.AnythingOfType("models.VerifyGithubAppStatePayload")).
+					Return(jwtpkgm.GithubAppStateClaims{}, stderrors.New("verify failed"))
+			},
+			wantErr: apperrors.New(fiber.StatusInternalServerError, stderrors.New("verify failed")),
+		},
+		{
+			name: "[failed-2] claims missing provider id",
+			req: gitucm.ProcessGithubAppInstallRequest{
+				State:          "state",
+				InstallationID: "123",
+				SetupAction:    "install",
+			},
+			mock: func(m gitMocks) {
+				m.jwtClient.On("VerifyGithubAppState", mockCtx, mock.AnythingOfType("models.VerifyGithubAppStatePayload")).
+					Return(jwtpkgm.GithubAppStateClaims{}, nil)
+			},
+			wantErr: apperrors.New(fiber.StatusBadRequest, apperrors.ErrInvalidOAuthState),
+		},
+		{
+			name: "[failed-3] provider not found",
+			req: gitucm.ProcessGithubAppInstallRequest{
+				State:          "state",
+				InstallationID: "123",
+				SetupAction:    "install",
+			},
+			mock: func(m gitMocks) {
+				m.jwtClient.On("VerifyGithubAppState", mockCtx, mock.AnythingOfType("models.VerifyGithubAppStatePayload")).
+					Return(validClaims, nil)
+				m.providerRepository.On("First", mockCtx, providerrpm.FindByPayload{ID: null.IntFrom(mockProviderID)}).
+					Return(nil, stderrors.New("not found"))
+			},
+			wantErr: apperrors.New(fiber.StatusNotFound, apperrors.ErrProviderNotFound),
+		},
+		{
+			name: "[failed-4] update provider fails",
+			req: gitucm.ProcessGithubAppInstallRequest{
+				State:          "state",
+				InstallationID: "inst-456",
+				SetupAction:    "install",
+			},
+			mock: func(m gitMocks) {
+				provider := githubAppProvider(t)
+				m.jwtClient.On("VerifyGithubAppState", mockCtx, mock.AnythingOfType("models.VerifyGithubAppStatePayload")).
+					Return(validClaims, nil)
+				m.providerRepository.On("First", mockCtx, providerrpm.FindByPayload{ID: null.IntFrom(mockProviderID)}).
+					Return(provider, nil)
+				m.providerRepository.On("Update", mockCtx, mock.AnythingOfType("*models.Provider")).
+					Return(stderrors.New("db error"))
+			},
+			wantErr: apperrors.New(fiber.StatusInternalServerError, stderrors.New("db error")),
+		},
+		{
+			name: "[success-1] installs app and syncs repos",
+			req: gitucm.ProcessGithubAppInstallRequest{
+				State:          "state",
+				InstallationID: "inst-789",
+				SetupAction:    "install",
+			},
+			mock: func(m gitMocks) {
+				provider := githubAppProvider(t)
+				refreshed := githubAppProvider(t)
+				syncService := gitsmocks.NewMockIGitService(t)
+
+				m.jwtClient.On("VerifyGithubAppState", mockCtx, mock.AnythingOfType("models.VerifyGithubAppStatePayload")).
+					Return(validClaims, nil)
+				m.providerRepository.On("First", mockCtx, providerrpm.FindByPayload{ID: null.IntFrom(mockProviderID)}).
+					Return(provider, nil).
+					Once()
+				m.providerRepository.On("Update", mockCtx, mock.AnythingOfType("*models.Provider")).
+					Return(nil)
+				m.providerRepository.On("First", mockCtx, providerrpm.FindByPayload{ID: null.IntFrom(mockProviderID)}).
+					Return(refreshed, nil).
+					Once()
+				m.gitHostFactory.On("WithUpdateOAuthTokenPersist", refreshed).
+					Return(gitsvc.TokenPersister(nil))
+				m.gitHostFactory.On("ForProvider", refreshed, mock.Anything).
+					Return(syncService, nil)
+				syncService.On("ListRepos", mockCtx).Return(repos, nil)
+				m.gitRepository.On("BulkUpsert", mockCtx, mock.AnythingOfType("[]*models.Repository")).
+					Return(nil)
+			},
+			assertResult: func(t *testing.T, resp gitucm.ProcessGithubAppInstallResponse) {
+				assert.Equal(t, "https://reviewly.test/web/git?connected=1", resp.RedirectURL)
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			u, m := newGitUsecase(t)
+			tt.mock(m)
+
+			resp, errs := u.ProcessGithubAppInstall(mockCtx, tt.req)
+
+			if tt.wantErr != nil {
+				assertIError(t, errs, tt.wantErr)
+				return
+			}
+			require.Nil(t, errs)
+			tt.assertResult(t, resp)
+		})
+	}
+}
+
+func TestGitUsecase_DefaultConnectorID(t *testing.T) {
+	tests := []struct {
+		name    string
+		mock    func(*settingrpmocks.MockISettingRepository)
+		want    null.Int
+		wantErr apperrors.IError
+	}{
+		{
+			name: "[success-1] no setting found returns empty null.Int",
+			mock: func(settingRepository *settingrpmocks.MockISettingRepository) {
+				settingRepository.On("First", mockCtx, settingrpm.FindByPayload{
+					Type: null.StringFrom(string(constant.SettingTypeLLM)),
+					Key:  null.StringFrom(constant.SettingKeyLLMDefaultConnector),
+				}).Return(nil, gorm.ErrRecordNotFound)
+			},
+			want: null.Int{},
+		},
+		{
+			name: "[failed-1] db error returns IError",
+			mock: func(settingRepository *settingrpmocks.MockISettingRepository) {
+				settingRepository.On("First", mockCtx, settingrpm.FindByPayload{
+					Type: null.StringFrom(string(constant.SettingTypeLLM)),
+					Key:  null.StringFrom(constant.SettingKeyLLMDefaultConnector),
+				}).Return(nil, stderrors.New("db failure"))
+			},
+			wantErr: apperrors.New(fiber.StatusInternalServerError, stderrors.New("db failure")),
+		},
+		{
+			name: "[success-2] valid setting value returns connector id",
+			mock: func(settingRepository *settingrpmocks.MockISettingRepository) {
+				settingRepository.On("First", mockCtx, settingrpm.FindByPayload{
+					Type: null.StringFrom(string(constant.SettingTypeLLM)),
+					Key:  null.StringFrom(constant.SettingKeyLLMDefaultConnector),
+				}).Return(&settingrpm.Setting{Value: "42"}, nil)
+			},
+			want: null.IntFrom(42),
+		},
+		{
+			name: "[success-3] non-numeric value returns empty null.Int",
+			mock: func(settingRepository *settingrpmocks.MockISettingRepository) {
+				settingRepository.On("First", mockCtx, settingrpm.FindByPayload{
+					Type: null.StringFrom(string(constant.SettingTypeLLM)),
+					Key:  null.StringFrom(constant.SettingKeyLLMDefaultConnector),
+				}).Return(&settingrpm.Setting{Value: "not-a-number"}, nil)
+			},
+			want: null.Int{},
+		},
+		{
+			name: "[success-4] zero value returns empty null.Int",
+			mock: func(settingRepository *settingrpmocks.MockISettingRepository) {
+				settingRepository.On("First", mockCtx, settingrpm.FindByPayload{
+					Type: null.StringFrom(string(constant.SettingTypeLLM)),
+					Key:  null.StringFrom(constant.SettingKeyLLMDefaultConnector),
+				}).Return(&settingrpm.Setting{Value: "0"}, nil)
+			},
+			want: null.Int{},
+		},
+		{
+			name: "[success-5] negative value returns empty null.Int",
+			mock: func(settingRepository *settingrpmocks.MockISettingRepository) {
+				settingRepository.On("First", mockCtx, settingrpm.FindByPayload{
+					Type: null.StringFrom(string(constant.SettingTypeLLM)),
+					Key:  null.StringFrom(constant.SettingKeyLLMDefaultConnector),
+				}).Return(&settingrpm.Setting{Value: "-5"}, nil)
+			},
+			want: null.Int{},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			u, m := newGitUsecase(t)
+			tt.mock(m.settingRepository)
+
+			got, errs := u.defaultConnectorID(mockCtx)
+
+			if tt.wantErr != nil {
+				assertIError(t, errs, tt.wantErr)
+				return
+			}
+			require.Nil(t, errs)
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
+func TestGitUsecase_LoadDefaultAIConnector(t *testing.T) {
+	aiCategory := null.StringFrom(string(constant.ProviderCategoryAI))
+
+	tests := []struct {
+		name         string
+		mock         func(gitMocks)
+		assertResult func(*testing.T, *providerrpm.Provider)
+		wantErr      apperrors.IError
+	}{
+		{
+			name: "[failed-1] defaultConnectorID returns error",
+			mock: func(m gitMocks) {
+				m.settingRepository.On("First", mockCtx, settingrpm.FindByPayload{
+					Type: null.StringFrom(string(constant.SettingTypeLLM)),
+					Key:  null.StringFrom(constant.SettingKeyLLMDefaultConnector),
+				}).Return(nil, stderrors.New("db failure"))
+			},
+			wantErr: apperrors.New(fiber.StatusInternalServerError, stderrors.New("db failure")),
+		},
+		{
+			name: "[success-1] no setting, no ai provider returns nil",
+			mock: func(m gitMocks) {
+				m.settingRepository.On("First", mockCtx, settingrpm.FindByPayload{
+					Type: null.StringFrom(string(constant.SettingTypeLLM)),
+					Key:  null.StringFrom(constant.SettingKeyLLMDefaultConnector),
+				}).Return(nil, gorm.ErrRecordNotFound)
+				m.providerRepository.On("First", mockCtx, providerrpm.FindByPayload{
+					Category: aiCategory,
+				}).Return(nil, gorm.ErrRecordNotFound)
+			},
+			assertResult: func(t *testing.T, p *providerrpm.Provider) {
+				assert.Nil(t, p)
+			},
+		},
+		{
+			name: "[failed-2] no setting, ai provider lookup fails with non-404 error",
+			mock: func(m gitMocks) {
+				m.settingRepository.On("First", mockCtx, settingrpm.FindByPayload{
+					Type: null.StringFrom(string(constant.SettingTypeLLM)),
+					Key:  null.StringFrom(constant.SettingKeyLLMDefaultConnector),
+				}).Return(nil, gorm.ErrRecordNotFound)
+				m.providerRepository.On("First", mockCtx, providerrpm.FindByPayload{
+					Category: aiCategory,
+				}).Return(nil, stderrors.New("connection error"))
+			},
+			wantErr: apperrors.New(
+				fiber.StatusInternalServerError,
+				stderrors.New("connection error"),
+			),
+		},
+		{
+			name: "[success-2] valid connector id, provider found",
+			mock: func(m gitMocks) {
+				m.settingRepository.On("First", mockCtx, settingrpm.FindByPayload{
+					Type: null.StringFrom(string(constant.SettingTypeLLM)),
+					Key:  null.StringFrom(constant.SettingKeyLLMDefaultConnector),
+				}).Return(&settingrpm.Setting{Value: "9"}, nil)
+				m.providerRepository.On("First", mockCtx, providerrpm.FindByPayload{
+					ID:       null.IntFrom(9),
+					Category: aiCategory,
+				}).Return(&providerrpm.Provider{ID: 9, Name: "OpenAI"}, nil)
+			},
+			assertResult: func(t *testing.T, p *providerrpm.Provider) {
+				require.NotNil(t, p)
+				assert.Equal(t, int64(9), p.ID)
+				assert.Equal(t, "OpenAI", p.Name)
+			},
+		},
+		{
+			name: "[success-3] connector id set but provider gone, fallback to type-based default",
+			mock: func(m gitMocks) {
+				fallbackProvider := &providerrpm.Provider{ID: 5, Name: "Fallback AI"}
+				m.settingRepository.On("First", mockCtx, settingrpm.FindByPayload{
+					Type: null.StringFrom(string(constant.SettingTypeLLM)),
+					Key:  null.StringFrom(constant.SettingKeyLLMDefaultConnector),
+				}).Return(&settingrpm.Setting{Value: "9"}, nil)
+				m.providerRepository.On("First", mockCtx, providerrpm.FindByPayload{
+					ID:       null.IntFrom(9),
+					Category: aiCategory,
+				}).Return(nil, gorm.ErrRecordNotFound)
+				m.providerRepository.On("First", mockCtx, providerrpm.FindByPayload{
+					Category: aiCategory,
+				}).Return(fallbackProvider, nil)
+			},
+			assertResult: func(t *testing.T, p *providerrpm.Provider) {
+				require.NotNil(t, p)
+				assert.Equal(t, int64(5), p.ID)
+			},
+		},
+		{
+			name: "[failed-3] connector id set but provider lookup fails with non-404 error",
+			mock: func(m gitMocks) {
+				m.settingRepository.On("First", mockCtx, settingrpm.FindByPayload{
+					Type: null.StringFrom(string(constant.SettingTypeLLM)),
+					Key:  null.StringFrom(constant.SettingKeyLLMDefaultConnector),
+				}).Return(&settingrpm.Setting{Value: "9"}, nil)
+				m.providerRepository.On("First", mockCtx, providerrpm.FindByPayload{
+					ID:       null.IntFrom(9),
+					Category: aiCategory,
+				}).Return(nil, stderrors.New("db error"))
+			},
+			wantErr: apperrors.New(fiber.StatusInternalServerError, stderrors.New("db error")),
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			u, m := newGitUsecase(t)
+			tt.mock(m)
+
+			got, errs := u.loadDefaultAIConnector(mockCtx)
+
+			if tt.wantErr != nil {
+				assertIError(t, errs, tt.wantErr)
+				return
+			}
+			require.Nil(t, errs)
+			tt.assertResult(t, got)
+		})
+	}
+}
+
+func TestGitUsecase_SyncGitRepositories(t *testing.T) {
+	repos := []*gitsm.Repository{
+		{
+			ExternalID:    "ext-1",
+			Name:          "repo1",
+			FullName:      "org/repo1",
+			Owner:         "org",
+			DefaultBranch: "main",
+		},
+		{ExternalID: "ext-2", Name: "repo2", FullName: "org/repo2", Owner: "org", Private: true},
+	}
+
+	tests := []struct {
+		name    string
+		mock    func(gitMocks)
+		wantN   int
+		wantErr apperrors.IError
+	}{
+		{
+			name: "[failed-1] factory fails",
+			mock: func(m gitMocks) {
+				provider := providerWithMetadata(t, mockProviderID, constant.ProviderTypeGitHub)
+				m.gitHostFactory.On("WithUpdateOAuthTokenPersist", provider).
+					Return(gitsvc.TokenPersister(nil))
+				m.gitHostFactory.On("ForProvider", provider, mock.Anything).
+					Return(nil, apperrors.New(fiber.StatusInternalServerError, stderrors.New("factory failed")))
+			},
+			wantErr: apperrors.New(
+				fiber.StatusInternalServerError,
+				stderrors.New("factory failed"),
+			),
+		},
+		{
+			name: "[failed-2] list repos fails",
+			mock: func(m gitMocks) {
+				provider := providerWithMetadata(t, mockProviderID, constant.ProviderTypeGitHub)
+				syncService := gitsmocks.NewMockIGitService(t)
+				m.gitHostFactory.On("WithUpdateOAuthTokenPersist", provider).
+					Return(gitsvc.TokenPersister(nil))
+				m.gitHostFactory.On("ForProvider", provider, mock.Anything).
+					Return(syncService, nil)
+				syncService.On("ListRepos", mockCtx).
+					Return(nil, apperrors.New(fiber.StatusInternalServerError, stderrors.New("list failed")))
+			},
+			wantErr: apperrors.New(fiber.StatusInternalServerError, stderrors.New("list failed")),
+		},
+		{
+			name: "[failed-3] bulk upsert fails",
+			mock: func(m gitMocks) {
+				provider := providerWithMetadata(t, mockProviderID, constant.ProviderTypeGitHub)
+				syncService := gitsmocks.NewMockIGitService(t)
+				m.gitHostFactory.On("WithUpdateOAuthTokenPersist", provider).
+					Return(gitsvc.TokenPersister(nil))
+				m.gitHostFactory.On("ForProvider", provider, mock.Anything).
+					Return(syncService, nil)
+				syncService.On("ListRepos", mockCtx).Return(repos, nil)
+				m.gitRepository.On("BulkUpsert", mockCtx, mock.AnythingOfType("[]*models.Repository")).
+					Return(stderrors.New("upsert failed"))
+			},
+			wantErr: apperrors.New(fiber.StatusInternalServerError, stderrors.New("upsert failed")),
+		},
+		{
+			name: "[success-1] syncs and returns count",
+			mock: func(m gitMocks) {
+				provider := providerWithMetadata(t, mockProviderID, constant.ProviderTypeGitHub)
+				syncService := gitsmocks.NewMockIGitService(t)
+				m.gitHostFactory.On("WithUpdateOAuthTokenPersist", provider).
+					Return(gitsvc.TokenPersister(nil))
+				m.gitHostFactory.On("ForProvider", provider, mock.Anything).
+					Return(syncService, nil)
+				syncService.On("ListRepos", mockCtx).Return(repos, nil)
+				m.gitRepository.On("BulkUpsert", mockCtx, mock.AnythingOfType("[]*models.Repository")).
+					Run(func(args mock.Arguments) {
+						rows := args.Get(1).([]*repositoryrpm.Repository)
+						require.Len(t, rows, 2)
+						assert.Equal(t, "ext-1", rows[0].ExternalID)
+						assert.Equal(t, constant.GitStatusInactive, rows[0].Status)
+						assert.NotNil(t, rows[0].LastSyncedAt)
+					}).
+					Return(nil)
+			},
+			wantN: 2,
+		},
+		{
+			name: "[success-2] empty repo list returns zero count",
+			mock: func(m gitMocks) {
+				provider := providerWithMetadata(t, mockProviderID, constant.ProviderTypeGitHub)
+				syncService := gitsmocks.NewMockIGitService(t)
+				m.gitHostFactory.On("WithUpdateOAuthTokenPersist", provider).
+					Return(gitsvc.TokenPersister(nil))
+				m.gitHostFactory.On("ForProvider", provider, mock.Anything).
+					Return(syncService, nil)
+				syncService.On("ListRepos", mockCtx).Return([]*gitsm.Repository{}, nil)
+				m.gitRepository.On("BulkUpsert", mockCtx, mock.AnythingOfType("[]*models.Repository")).
+					Return(nil)
+			},
+			wantN: 0,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			u, m := newGitUsecase(t)
+			tt.mock(m)
+
+			provider := providerWithMetadata(t, mockProviderID, constant.ProviderTypeGitHub)
+			n, errs := u.syncGitRepositories(mockCtx, provider)
+
+			if tt.wantErr != nil {
+				assertIError(t, errs, tt.wantErr)
+				return
+			}
+			require.Nil(t, errs)
+			assert.Equal(t, tt.wantN, n)
+		})
+	}
+}
+
 func TestGitUsecase_ProcessIncomingWebhook(t *testing.T) {
 	tests := []struct {
 		name    string

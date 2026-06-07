@@ -3,6 +3,7 @@ package implementation
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -29,6 +30,7 @@ import (
 	gitsm "github.com/miqdadyyy/reviewly/internal/services/git/models"
 	llmmocks "github.com/miqdadyyy/reviewly/internal/services/llm/mocks"
 	reviewsvmocks "github.com/miqdadyyy/reviewly/internal/services/review/mocks"
+	reviewsvm "github.com/miqdadyyy/reviewly/internal/services/review/models"
 	reviewucm "github.com/miqdadyyy/reviewly/internal/usecase/review/models"
 )
 
@@ -309,4 +311,749 @@ func TestReviewUsecase_GetReviewDetailMissing(t *testing.T) {
 	_, errs := usecase.GetReviewDetail(reviewCtx, reviewucm.GetReviewDetailRequest{ID: 999})
 	require.NotNil(t, errs)
 	assert.Equal(t, "pr review not found", errs.GetMessage())
+}
+
+func newReviewTestDB(t *testing.T) *gorm.DB {
+	t.Helper()
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	require.NoError(t, err)
+	require.NoError(t, db.Exec("PRAGMA foreign_keys = ON").Error)
+	require.NoError(t, db.AutoMigrate(
+		&providerrpm.Provider{},
+		&repositoryrpm.Repository{},
+		&reviewrpm.Review{},
+		&reviewrpm.ReviewResultItem{},
+	))
+	return db
+}
+
+func seedReviewProviders(
+	t *testing.T,
+	db *gorm.DB,
+) (gitProv *providerrpm.Provider, llmProv *providerrpm.Provider, repo *repositoryrpm.Repository) {
+	t.Helper()
+
+	gitProv = &providerrpm.Provider{
+		Category:      constant.ProviderCategoryVCS,
+		Type:          constant.ProviderTypeGitHub,
+		Name:          "GitHub",
+		EncryptionKey: "plain-test-key",
+	}
+	require.NoError(
+		t,
+		gitProv.SetMetadata(
+			providerrpm.ProviderGithubMetadata{AuthMode: constant.ProviderAuthModeOAuth},
+		),
+	)
+	gitProv.Metadata.EncryptedValue = string(gitProv.Metadata.Data)
+	require.NoError(t, db.Create(gitProv).Error)
+
+	llmProv = &providerrpm.Provider{
+		Category:      constant.ProviderCategoryAI,
+		Type:          constant.ProviderTypeOpenAI,
+		Name:          "OpenAI",
+		EncryptionKey: "plain-test-key",
+	}
+	require.NoError(
+		t,
+		llmProv.SetMetadata(providerrpm.ProviderAIMetadata{APIKey: "test-key", Model: "gpt-4"}),
+	)
+	llmProv.Metadata.EncryptedValue = string(llmProv.Metadata.Data)
+	require.NoError(t, db.Create(llmProv).Error)
+
+	repo = &repositoryrpm.Repository{
+		ProviderID:    gitProv.ID,
+		ExternalID:    "repo-seed",
+		Name:          "reviewly",
+		FullName:      "miqdadyyy/reviewly",
+		Owner:         "miqdadyyy",
+		AIConnectorID: null.IntFrom(llmProv.ID),
+	}
+	require.NoError(t, db.Create(repo).Error)
+
+	return gitProv, llmProv, repo
+}
+
+func TestReviewUsecase_loadProvider(t *testing.T) {
+	t.Run("[failed-1] db error propagates as internal server error", func(t *testing.T) {
+		providerRepository := providerrpmocks.NewMockIProviderRepository(t)
+		providerRepository.On("First", reviewCtx, providerrpm.FindByPayload{ID: null.IntFrom(5)}).
+			Return(nil, assert.AnError).
+			Once()
+		usecase := &ReviewUsecase{providerRepository: providerRepository}
+
+		_, errs := usecase.loadProvider(reviewCtx, 5)
+		require.NotNil(t, errs)
+		assert.Equal(t, 500, errs.GetHttpCode())
+		assert.Equal(t, assert.AnError, errs.GetSysMessage())
+	})
+
+	t.Run("[failed-2] nil provider returns not found", func(t *testing.T) {
+		providerRepository := providerrpmocks.NewMockIProviderRepository(t)
+		providerRepository.On("First", reviewCtx, providerrpm.FindByPayload{ID: null.IntFrom(99)}).
+			Return(nil, nil).
+			Once()
+		usecase := &ReviewUsecase{providerRepository: providerRepository}
+
+		_, errs := usecase.loadProvider(reviewCtx, 99)
+		require.NotNil(t, errs)
+		assert.Equal(t, errors.ErrProviderNotFound.Error(), errs.GetMessage())
+	})
+}
+
+func TestReviewUsecase_defaultConnectorID(t *testing.T) {
+	payload := settingrpm.FindByPayload{
+		Type: null.StringFrom(string(constant.SettingTypeLLM)),
+		Key:  null.StringFrom(constant.SettingKeyLLMDefaultConnector),
+	}
+
+	t.Run("[failed-1] db error (non-not-found) propagates", func(t *testing.T) {
+		settingRepository := settingrpmocks.NewMockISettingRepository(t)
+		settingRepository.On("First", reviewCtx, payload).
+			Return(nil, assert.AnError).
+			Once()
+		usecase := &ReviewUsecase{settingRepository: settingRepository}
+
+		_, errs := usecase.defaultConnectorID(reviewCtx)
+		require.NotNil(t, errs)
+		assert.Equal(t, 500, errs.GetHttpCode())
+		assert.Equal(t, assert.AnError, errs.GetSysMessage())
+	})
+
+	t.Run("[success-1] invalid value string returns null without error", func(t *testing.T) {
+		settingRepository := settingrpmocks.NewMockISettingRepository(t)
+		settingRepository.On("First", reviewCtx, payload).
+			Return(&settingrpm.Setting{Value: "not-a-number"}, nil).
+			Once()
+		usecase := &ReviewUsecase{settingRepository: settingRepository}
+
+		got, errs := usecase.defaultConnectorID(reviewCtx)
+		require.Nil(t, errs)
+		assert.False(t, got.Valid)
+	})
+
+	t.Run("[success-2] zero value returns null without error", func(t *testing.T) {
+		settingRepository := settingrpmocks.NewMockISettingRepository(t)
+		settingRepository.On("First", reviewCtx, payload).
+			Return(&settingrpm.Setting{Value: "0"}, nil).
+			Once()
+		usecase := &ReviewUsecase{settingRepository: settingRepository}
+
+		got, errs := usecase.defaultConnectorID(reviewCtx)
+		require.Nil(t, errs)
+		assert.False(t, got.Valid)
+	})
+}
+
+func TestReviewUsecase_loadRepositoryRule(t *testing.T) {
+	repoID := int64(42)
+	rulePayload := settingrpm.FindByPayload{
+		Type: null.StringFrom(string(constant.SettingTypeRepositoryRule)),
+		Key:  null.StringFrom("42"),
+	}
+
+	t.Run("[success-1] enabled rule returns content", func(t *testing.T) {
+		settingRepository := settingrpmocks.NewMockISettingRepository(t)
+		settingRepository.On("First", reviewCtx, rulePayload).
+			Return(&settingrpm.Setting{Value: `{"content":"no panics","is_enabled":true}`}, nil).
+			Once()
+		usecase := &ReviewUsecase{settingRepository: settingRepository}
+
+		got := usecase.loadRepositoryRule(reviewCtx, repoID)
+		assert.Equal(t, "no panics", got)
+	})
+
+	t.Run("[success-2] disabled rule returns empty string", func(t *testing.T) {
+		settingRepository := settingrpmocks.NewMockISettingRepository(t)
+		settingRepository.On("First", reviewCtx, rulePayload).
+			Return(&settingrpm.Setting{Value: `{"content":"rules","is_enabled":false}`}, nil).
+			Once()
+		usecase := &ReviewUsecase{settingRepository: settingRepository}
+
+		got := usecase.loadRepositoryRule(reviewCtx, repoID)
+		assert.Equal(t, "", got)
+	})
+
+	t.Run("[success-3] not-found returns empty string", func(t *testing.T) {
+		settingRepository := settingrpmocks.NewMockISettingRepository(t)
+		settingRepository.On("First", reviewCtx, rulePayload).
+			Return(nil, gorm.ErrRecordNotFound).
+			Once()
+		usecase := &ReviewUsecase{settingRepository: settingRepository}
+
+		got := usecase.loadRepositoryRule(reviewCtx, repoID)
+		assert.Equal(t, "", got)
+	})
+
+	t.Run("[success-4] db error (non-not-found) returns empty string", func(t *testing.T) {
+		settingRepository := settingrpmocks.NewMockISettingRepository(t)
+		settingRepository.On("First", reviewCtx, rulePayload).
+			Return(nil, assert.AnError).
+			Once()
+		usecase := &ReviewUsecase{settingRepository: settingRepository}
+
+		got := usecase.loadRepositoryRule(reviewCtx, repoID)
+		assert.Equal(t, "", got)
+	})
+
+	t.Run("[success-5] invalid json value returns empty string", func(t *testing.T) {
+		settingRepository := settingrpmocks.NewMockISettingRepository(t)
+		settingRepository.On("First", reviewCtx, rulePayload).
+			Return(&settingrpm.Setting{Value: "not-json{"}, nil).
+			Once()
+		usecase := &ReviewUsecase{settingRepository: settingRepository}
+
+		got := usecase.loadRepositoryRule(reviewCtx, repoID)
+		assert.Equal(t, "", got)
+	})
+}
+
+func TestReviewUsecase_UpdateCheckStatus(t *testing.T) {
+	checkRef := gitsm.CheckRef{ExternalID: "check-abc"}
+
+	t.Run("[failed-1] loadProvider error propagates", func(t *testing.T) {
+		providerRepository := providerrpmocks.NewMockIProviderRepository(t)
+		providerRepository.On("First", reviewCtx, providerrpm.FindByPayload{ID: null.IntFrom(1)}).
+			Return(nil, nil).
+			Once()
+		usecase := &ReviewUsecase{providerRepository: providerRepository}
+
+		_, errs := usecase.UpdateCheckStatus(reviewCtx, reviewucm.UpdateCheckStatusRequest{
+			ProviderID: 1,
+			CheckRef:   checkRef,
+			Status:     constant.GitCheckStatusInProgress,
+		})
+		require.NotNil(t, errs)
+		assert.Equal(t, errors.ErrProviderNotFound.Error(), errs.GetMessage())
+	})
+
+	t.Run("[failed-2] ForProvider error propagates", func(t *testing.T) {
+		gitProvider := &providerrpm.Provider{ID: 2, Category: constant.ProviderCategoryVCS}
+		providerRepository := providerrpmocks.NewMockIProviderRepository(t)
+		providerRepository.On("First", reviewCtx, providerrpm.FindByPayload{ID: null.IntFrom(2)}).
+			Return(gitProvider, nil).
+			Once()
+		gitHostServiceFactory := gitmocks.NewMockIGitFactory(t)
+		gitHostServiceFactory.On("ForProvider", gitProvider, mock.Anything).
+			Return(nil, errors.New(500, assert.AnError)).
+			Once()
+		usecase := &ReviewUsecase{
+			providerRepository:    providerRepository,
+			gitHostServiceFactory: gitHostServiceFactory,
+		}
+
+		_, errs := usecase.UpdateCheckStatus(reviewCtx, reviewucm.UpdateCheckStatusRequest{
+			ProviderID: 2,
+			CheckRef:   checkRef,
+			Status:     constant.GitCheckStatusInProgress,
+		})
+		require.NotNil(t, errs)
+	})
+
+	t.Run("[success-1] updates check status without conclusion", func(t *testing.T) {
+		gitProvider := &providerrpm.Provider{ID: 3, Category: constant.ProviderCategoryVCS}
+		providerRepository := providerrpmocks.NewMockIProviderRepository(t)
+		providerRepository.On("First", reviewCtx, providerrpm.FindByPayload{ID: null.IntFrom(3)}).
+			Return(gitProvider, nil).
+			Once()
+		gitHostServiceFactory := gitmocks.NewMockIGitFactory(t)
+		gitHostService := gitmocks.NewMockIGitService(t)
+		gitHostServiceFactory.On("ForProvider", gitProvider, mock.Anything).
+			Return(gitHostService, nil).
+			Once()
+		gitHostService.On("UpdateCheck", reviewCtx, checkRef, gitsm.UpdateCheckRequest{
+			Status: constant.GitCheckStatusInProgress,
+			Title:  null.StringFrom(constant.GitCheckTitleMap[constant.GitCheckStatusInProgress]),
+			Summary: null.StringFrom(
+				constant.GitCheckDescriptionMap[constant.GitCheckStatusInProgress],
+			),
+		}).Return(nil).Once()
+
+		usecase := &ReviewUsecase{
+			providerRepository:    providerRepository,
+			gitHostServiceFactory: gitHostServiceFactory,
+		}
+
+		_, errs := usecase.UpdateCheckStatus(reviewCtx, reviewucm.UpdateCheckStatusRequest{
+			ProviderID: 3,
+			CheckRef:   checkRef,
+			Status:     constant.GitCheckStatusInProgress,
+		})
+		require.Nil(t, errs)
+	})
+
+	t.Run("[success-2] updates check status with conclusion", func(t *testing.T) {
+		gitProvider := &providerrpm.Provider{ID: 4, Category: constant.ProviderCategoryVCS}
+		providerRepository := providerrpmocks.NewMockIProviderRepository(t)
+		providerRepository.On("First", reviewCtx, providerrpm.FindByPayload{ID: null.IntFrom(4)}).
+			Return(gitProvider, nil).
+			Once()
+		gitHostServiceFactory := gitmocks.NewMockIGitFactory(t)
+		gitHostService := gitmocks.NewMockIGitService(t)
+		gitHostServiceFactory.On("ForProvider", gitProvider, mock.Anything).
+			Return(gitHostService, nil).
+			Once()
+		gitHostService.On("UpdateCheck", reviewCtx, checkRef, gitsm.UpdateCheckRequest{
+			Status: constant.GitCheckStatusCompleted,
+			Title: null.StringFrom(
+				constant.GitCheckTitleMap[constant.GitCheckStatusCompleted],
+			),
+			Summary: null.StringFrom(
+				constant.GitCheckDescriptionMap[constant.GitCheckStatusCompleted],
+			),
+			Conclusion: null.StringFrom(string(constant.GitCheckConclusionSuccess)),
+		}).Return(nil).Once()
+
+		usecase := &ReviewUsecase{
+			providerRepository:    providerRepository,
+			gitHostServiceFactory: gitHostServiceFactory,
+		}
+
+		_, errs := usecase.UpdateCheckStatus(reviewCtx, reviewucm.UpdateCheckStatusRequest{
+			ProviderID: 4,
+			CheckRef:   checkRef,
+			Status:     constant.GitCheckStatusCompleted,
+			Conclusion: constant.GitCheckConclusionSuccess,
+		})
+		require.Nil(t, errs)
+	})
+}
+
+func TestReviewUsecase_AnalyzeSourceCode(t *testing.T) {
+	t.Run("[failed-1] review not found returns internal error", func(t *testing.T) {
+		db := newReviewTestDB(t)
+		usecase := &ReviewUsecase{
+			reviewRepository: reviewrpi.NewReviewRepository(
+				pkgrepository.NewBaseRepository(db, nil),
+			),
+		}
+
+		_, errs := usecase.AnalyzeSourceCode(
+			reviewCtx,
+			reviewucm.AnalyzeSourceCodeRequest{ReviewID: 9999},
+		)
+		require.NotNil(t, errs)
+		assert.Equal(t, 500, errs.GetHttpCode())
+	})
+
+	t.Run("[failed-2] provider not found returns provider-not-found error", func(t *testing.T) {
+		db := newReviewTestDB(t)
+		_, llmProv, repo := seedReviewProviders(t, db)
+
+		prRefBytes, _ := json.Marshal(gitsm.PullRequestRef{Owner: "o", Repo: "r", Number: 1})
+		prMetaBytes, _ := json.Marshal(gitsm.PullRequest{Number: 1, Title: "t", HeadSHA: "sha"})
+		review := &reviewrpm.Review{
+			RepositoryID:        repo.ID,
+			ReviewMethod:        constant.ReviewMethodDiffOnly,
+			LLMProviderID:       llmProv.ID,
+			PullRequestRef:      prRefBytes,
+			PullRequestMetadata: prMetaBytes,
+			GitCheckRef:         []byte(`{"external_id":"chk"}`),
+			Status:              constant.ReviewStatusQueued,
+			Metadata:            []byte("{}"),
+		}
+		require.NoError(t, db.Create(review).Error)
+
+		providerRepository := providerrpmocks.NewMockIProviderRepository(t)
+		providerRepository.On("First", reviewCtx, mock.AnythingOfType("models.FindByPayload")).
+			Return(nil, nil).
+			Once()
+
+		usecase := &ReviewUsecase{
+			reviewRepository: reviewrpi.NewReviewRepository(
+				pkgrepository.NewBaseRepository(db, nil),
+			),
+			providerRepository: providerRepository,
+		}
+
+		_, errs := usecase.AnalyzeSourceCode(
+			reviewCtx,
+			reviewucm.AnalyzeSourceCodeRequest{ReviewID: review.ID},
+		)
+		require.NotNil(t, errs)
+		assert.Equal(t, errors.ErrProviderNotFound.Error(), errs.GetMessage())
+	})
+
+	t.Run("[success-1] full analyze path with mock review method", func(t *testing.T) {
+		db := newReviewTestDB(t)
+		gitProv, llmProv, repo := seedReviewProviders(t, db)
+
+		prRef := gitsm.PullRequestRef{Owner: "o", Repo: "r", Number: 2}
+		prMeta := gitsm.PullRequest{Number: 2, Title: "feat", HeadSHA: "sha2"}
+		prRefBytes, _ := json.Marshal(prRef)
+		prMetaBytes, _ := json.Marshal(prMeta)
+		checkRefBytes, _ := json.Marshal(gitsm.CheckRef{ExternalID: "chk-2"})
+
+		review := &reviewrpm.Review{
+			RepositoryID:        repo.ID,
+			ReviewMethod:        constant.ReviewMethodDiffOnly,
+			LLMProviderID:       llmProv.ID,
+			PullRequestRef:      prRefBytes,
+			PullRequestMetadata: prMetaBytes,
+			GitCheckRef:         checkRefBytes,
+			Status:              constant.ReviewStatusQueued,
+			Metadata:            []byte("{}"),
+		}
+		require.NoError(t, db.Create(review).Error)
+
+		providerRepository := providerrpmocks.NewMockIProviderRepository(t)
+		providerRepository.On("First", reviewCtx, providerrpm.FindByPayload{ID: null.IntFrom(gitProv.ID)}).
+			Return(gitProv, nil).
+			Once()
+		providerRepository.On("First", reviewCtx, providerrpm.FindByPayload{ID: null.IntFrom(llmProv.ID)}).
+			Return(llmProv, nil).
+			Once()
+
+		gitHostServiceFactory := gitmocks.NewMockIGitFactory(t)
+		gitHostService := gitmocks.NewMockIGitService(t)
+		gitHostServiceFactory.On("ForProvider", gitProv, mock.Anything).
+			Return(gitHostService, nil).
+			Once()
+
+		llmServiceFactory := llmmocks.NewMockILLMFactory(t)
+		llmService := llmmocks.NewMockILLMService(t)
+		llmServiceFactory.On("ForProvider", llmProv).Return(llmService, nil).Once()
+
+		gitHostService.On("UpdateCheck", reviewCtx, mock.AnythingOfType("models.CheckRef"),
+			mock.AnythingOfType("models.UpdateCheckRequest")).Return(nil).Once()
+
+		reviewMethodFactory := reviewsvmocks.NewMockIReviewMethodServiceFactory(t)
+		reviewMethod := reviewsvmocks.NewMockIReviewMethodService(t)
+		reviewMethodFactory.On("ForMethod", constant.ReviewMethodDiffOnly).
+			Return(reviewMethod).
+			Once()
+		reviewMethod.On("StartReviewPullRequest", reviewCtx, mock.AnythingOfType("models.StartReviewPullRequestPayload")).
+			Return(reviewsvm.StartReviewPullRequestResult{
+				Summary: "looks good",
+				Items:   []reviewsvm.ReviewPullRequestItem{},
+			}, nil).
+			Once()
+
+		settingRepository := settingrpmocks.NewMockISettingRepository(t)
+		settingRepository.On("First", reviewCtx, settingrpm.FindByPayload{
+			Type: null.StringFrom(string(constant.SettingTypeRepositoryRule)),
+			Key:  null.StringFrom(fmt.Sprintf("%d", repo.ID)),
+		}).Return(nil, gorm.ErrRecordNotFound).Once()
+
+		pubSubClient := pubsubmocks.NewMockIPubSub(t)
+		pubSubClient.On("Publish", reviewCtx, constant.PubSubTopicPostAnalyze,
+			mock.MatchedBy(func(req reviewucm.PostAnalyzedSourceCodeResultRequest) bool {
+				return req.ReviewID == review.ID
+			})).Return(nil).Once()
+
+		usecase := &ReviewUsecase{
+			reviewRepository: reviewrpi.NewReviewRepository(
+				pkgrepository.NewBaseRepository(db, nil),
+			),
+			reviewResultItemRepository: reviewrpi.NewReviewResultItemRepository(
+				pkgrepository.NewBaseRepository(db, nil),
+			),
+			providerRepository:         providerRepository,
+			gitHostServiceFactory:      gitHostServiceFactory,
+			llmServiceFactory:          llmServiceFactory,
+			reviewMethodServiceFactory: reviewMethodFactory,
+			settingRepository:          settingRepository,
+			pubSubClient:               pubSubClient,
+		}
+
+		_, errs := usecase.AnalyzeSourceCode(
+			reviewCtx,
+			reviewucm.AnalyzeSourceCodeRequest{ReviewID: review.ID},
+		)
+		require.Nil(t, errs)
+
+		var updated reviewrpm.Review
+		require.NoError(t, db.First(&updated, review.ID).Error)
+		assert.Equal(t, constant.ReviewStatusPosting, updated.Status)
+	})
+}
+
+func TestReviewUsecase_PostAnalyzedSourceCodeResult(t *testing.T) {
+	t.Run("[failed-1] review not found returns internal error", func(t *testing.T) {
+		db := newReviewTestDB(t)
+		usecase := &ReviewUsecase{
+			reviewRepository: reviewrpi.NewReviewRepository(
+				pkgrepository.NewBaseRepository(db, nil),
+			),
+		}
+
+		_, errs := usecase.PostAnalyzedSourceCodeResult(
+			reviewCtx,
+			reviewucm.PostAnalyzedSourceCodeResultRequest{ReviewID: 8888},
+		)
+		require.NotNil(t, errs)
+		assert.Equal(t, 500, errs.GetHttpCode())
+	})
+
+	t.Run("[failed-2] provider not found propagates", func(t *testing.T) {
+		db := newReviewTestDB(t)
+		_, llmProv, repo := seedReviewProviders(t, db)
+
+		prRefBytes, _ := json.Marshal(gitsm.PullRequestRef{Owner: "o", Repo: "r", Number: 1})
+		prMetaBytes, _ := json.Marshal(gitsm.PullRequest{Number: 1, HeadSHA: "sha"})
+		review := &reviewrpm.Review{
+			RepositoryID:        repo.ID,
+			ReviewMethod:        constant.ReviewMethodDiffOnly,
+			LLMProviderID:       llmProv.ID,
+			PullRequestRef:      prRefBytes,
+			PullRequestMetadata: prMetaBytes,
+			GitCheckRef:         []byte(`{}`),
+			Status:              constant.ReviewStatusPosting,
+			Metadata:            []byte("{}"),
+		}
+		require.NoError(t, db.Create(review).Error)
+
+		providerRepository := providerrpmocks.NewMockIProviderRepository(t)
+		providerRepository.On("First", reviewCtx, mock.AnythingOfType("models.FindByPayload")).
+			Return(nil, nil).Once()
+
+		usecase := &ReviewUsecase{
+			reviewRepository: reviewrpi.NewReviewRepository(
+				pkgrepository.NewBaseRepository(db, nil),
+			),
+			providerRepository: providerRepository,
+		}
+
+		_, errs := usecase.PostAnalyzedSourceCodeResult(
+			reviewCtx,
+			reviewucm.PostAnalyzedSourceCodeResultRequest{ReviewID: review.ID},
+		)
+		require.NotNil(t, errs)
+		assert.Equal(t, errors.ErrProviderNotFound.Error(), errs.GetMessage())
+	})
+
+	t.Run("[success-1] posts summary and completes check", func(t *testing.T) {
+		db := newReviewTestDB(t)
+		gitProv, llmProv, repo := seedReviewProviders(t, db)
+
+		prRef := gitsm.PullRequestRef{Owner: "o", Repo: "r", Number: 3}
+		prMeta := gitsm.PullRequest{Number: 3, HeadSHA: "sha3"}
+		prRefBytes, _ := json.Marshal(prRef)
+		prMetaBytes, _ := json.Marshal(prMeta)
+		checkRef := gitsm.CheckRef{ExternalID: "chk-3"}
+		checkRefBytes, _ := json.Marshal(checkRef)
+
+		review := &reviewrpm.Review{
+			RepositoryID:        repo.ID,
+			ReviewMethod:        constant.ReviewMethodDiffOnly,
+			LLMProviderID:       llmProv.ID,
+			PullRequestRef:      prRefBytes,
+			PullRequestMetadata: prMetaBytes,
+			GitCheckRef:         checkRefBytes,
+			Status:              constant.ReviewStatusPosting,
+			ReviewSummary:       null.StringFrom("All good"),
+			Metadata:            []byte("{}"),
+		}
+		require.NoError(t, db.Create(review).Error)
+
+		providerRepository := providerrpmocks.NewMockIProviderRepository(t)
+		providerRepository.On("First", reviewCtx, providerrpm.FindByPayload{ID: null.IntFrom(gitProv.ID)}).
+			Return(gitProv, nil).
+			Once()
+
+		gitHostServiceFactory := gitmocks.NewMockIGitFactory(t)
+		gitHostService := gitmocks.NewMockIGitService(t)
+		gitHostServiceFactory.On("ForProvider", gitProv, mock.Anything).
+			Return(gitHostService, nil).
+			Once()
+
+		gitHostService.On("PostSummaryComment", reviewCtx, gitsm.SummaryCommentRequest{
+			Ref:  prRef,
+			Body: "All good",
+		}).Return(gitsm.PostedComment{}, nil).Once()
+
+		gitHostService.On("UpdateCheck", reviewCtx, checkRef, mock.AnythingOfType("models.UpdateCheckRequest")).
+			Return(nil).
+			Once()
+
+		usecase := &ReviewUsecase{
+			reviewRepository: reviewrpi.NewReviewRepository(
+				pkgrepository.NewBaseRepository(db, nil),
+			),
+			reviewResultItemRepository: reviewrpi.NewReviewResultItemRepository(
+				pkgrepository.NewBaseRepository(db, nil),
+			),
+			providerRepository:    providerRepository,
+			gitHostServiceFactory: gitHostServiceFactory,
+		}
+
+		_, errs := usecase.PostAnalyzedSourceCodeResult(
+			reviewCtx,
+			reviewucm.PostAnalyzedSourceCodeResultRequest{ReviewID: review.ID},
+		)
+		require.Nil(t, errs)
+
+		var updated reviewrpm.Review
+		require.NoError(t, db.First(&updated, review.ID).Error)
+		assert.Equal(t, constant.ReviewStatusSucceeded, updated.Status)
+		assert.True(t, updated.CompletedAt.Valid)
+	})
+}
+
+func TestReviewUsecase_GetReviewListPopulated(t *testing.T) {
+	db := newReviewTestDB(t)
+	gitProv, llmProv, repo := seedReviewProviders(t, db)
+
+	prMeta := gitsm.PullRequest{
+		Number:       7,
+		Title:        "Add feature",
+		HeadSHA:      "abc123",
+		SourceBranch: "feature/x",
+		TargetBranch: "main",
+		Author:       "dev",
+		State:        constant.GitPullRequestStateOpen,
+	}
+	prRefBytes, _ := json.Marshal(gitsm.PullRequestRef{Owner: "o", Repo: "r", Number: 7})
+	prMetaBytes, _ := json.Marshal(prMeta)
+
+	review := &reviewrpm.Review{
+		RepositoryID:        repo.ID,
+		ReviewMethod:        constant.ReviewMethodDiffOnly,
+		LLMProviderID:       llmProv.ID,
+		PullRequestRef:      prRefBytes,
+		PullRequestMetadata: prMetaBytes,
+		GitCheckRef:         []byte(`{}`),
+		Status:              constant.ReviewStatusSucceeded,
+		ReviewSummary:       null.StringFrom("great review"),
+		LLMTotalTokens:      150,
+		Metadata:            []byte("{}"),
+	}
+	require.NoError(t, db.Create(review).Error)
+
+	item := &reviewrpm.ReviewResultItem{
+		ReviewID:  review.ID,
+		FilePath:  "main.go",
+		Content:   "issue here",
+		LineStart: 10,
+		LineEnd:   12,
+		Level:     constant.ReviewIssueLevelLow,
+		Status:    constant.ReviewResultItemStatusPending,
+		Metadata:  []byte("{}"),
+	}
+	require.NoError(t, db.Create(item).Error)
+
+	usecase := &ReviewUsecase{
+		reviewRepository: reviewrpi.NewReviewRepository(pkgrepository.NewBaseRepository(db, nil)),
+	}
+
+	resp, errs := usecase.GetReviewList(
+		reviewCtx,
+		reviewucm.GetReviewListRequest{Limit: 10, Page: 1},
+	)
+	require.Nil(t, errs)
+	require.Len(t, resp.Items, 1)
+	assert.Equal(t, 1, resp.Total)
+
+	got := resp.Items[0]
+	assert.Equal(t, review.ID, got.ID)
+	assert.Equal(t, int64(7), got.PullRequest.Number)
+	assert.Equal(t, "Add feature", got.PullRequest.Title)
+	assert.Equal(t, "abc123", got.PullRequest.HeadSHA)
+	assert.Equal(t, "great review", got.Summary)
+	assert.Equal(t, 150, got.LLMTotalTokens)
+	assert.Equal(t, 1, got.IssueCount)
+
+	assert.Equal(t, repo.ID, got.Repository.ID)
+	assert.Equal(t, "reviewly", got.Repository.Name)
+	assert.Equal(t, string(constant.ProviderTypeGitHub), got.Repository.ProviderType)
+	assert.Equal(t, gitProv.Name, got.Repository.ProviderName)
+
+	assert.Equal(t, llmProv.ID, got.LLMProvider.ID)
+	assert.Equal(t, string(constant.ProviderTypeOpenAI), got.LLMProvider.Type)
+	assert.Equal(t, "OpenAI", got.LLMProvider.Name)
+}
+
+func TestReviewUsecase_GetReviewDetailPopulated(t *testing.T) {
+	db := newReviewTestDB(t)
+	gitProv, llmProv, repo := seedReviewProviders(t, db)
+
+	prMeta := gitsm.PullRequest{
+		Number:  5,
+		Title:   "Fix bug",
+		HeadSHA: "def456",
+		Author:  "alice",
+	}
+	prRefBytes, _ := json.Marshal(gitsm.PullRequestRef{Owner: "o", Repo: "r", Number: 5})
+	prMetaBytes, _ := json.Marshal(prMeta)
+
+	review := &reviewrpm.Review{
+		RepositoryID:        repo.ID,
+		ReviewMethod:        constant.ReviewMethodDiffOnly,
+		LLMProviderID:       llmProv.ID,
+		PullRequestRef:      prRefBytes,
+		PullRequestMetadata: prMetaBytes,
+		GitCheckRef:         []byte(`{}`),
+		Status:              constant.ReviewStatusSucceeded,
+		ReviewSummary:       null.StringFrom("fixed"),
+		Metadata:            []byte("{}"),
+	}
+	require.NoError(t, db.Create(review).Error)
+
+	resultItem := &reviewrpm.ReviewResultItem{
+		ReviewID:  review.ID,
+		FilePath:  "bug.go",
+		Content:   "null deref",
+		LineStart: 20,
+		LineEnd:   20,
+		Level:     constant.ReviewIssueLevelHigh,
+		Status:    constant.ReviewResultItemStatusPosted,
+		Metadata:  []byte("{}"),
+	}
+	require.NoError(t, db.Create(resultItem).Error)
+
+	usecase := &ReviewUsecase{
+		reviewRepository: reviewrpi.NewReviewRepository(pkgrepository.NewBaseRepository(db, nil)),
+	}
+
+	resp, errs := usecase.GetReviewDetail(
+		reviewCtx,
+		reviewucm.GetReviewDetailRequest{ID: review.ID},
+	)
+	require.Nil(t, errs)
+
+	got := resp.Review
+	assert.Equal(t, review.ID, got.ID)
+	assert.Equal(t, int64(5), got.PullRequest.Number)
+	assert.Equal(t, "Fix bug", got.PullRequest.Title)
+	assert.Equal(t, "def456", got.PullRequest.HeadSHA)
+	assert.Equal(t, "alice", got.PullRequest.Author)
+	assert.Equal(t, "fixed", got.Summary)
+	assert.Equal(t, 1, got.IssueCount)
+
+	assert.Equal(t, repo.ID, got.Repository.ID)
+	assert.Equal(t, string(constant.ProviderTypeGitHub), got.Repository.ProviderType)
+	assert.Equal(t, gitProv.Name, got.Repository.ProviderName)
+
+	assert.Equal(t, llmProv.ID, got.LLMProvider.ID)
+	assert.Equal(t, string(constant.ProviderTypeOpenAI), got.LLMProvider.Type)
+	assert.Equal(t, "OpenAI", got.LLMProvider.Name)
+
+	require.Len(t, got.Items, 1)
+	assert.Equal(t, "bug.go", got.Items[0].FilePath)
+	assert.Equal(t, constant.ReviewIssueLevelHigh, got.Items[0].Level)
+}
+
+func TestReviewUsecase_GetReviewDetailInvalidMetadataJSON(t *testing.T) {
+	db := newReviewTestDB(t)
+	_, llmProv, repo := seedReviewProviders(t, db)
+
+	review := &reviewrpm.Review{
+		RepositoryID:        repo.ID,
+		ReviewMethod:        constant.ReviewMethodDiffOnly,
+		LLMProviderID:       llmProv.ID,
+		PullRequestRef:      []byte(`{}`),
+		PullRequestMetadata: []byte(`{invalid-json`),
+		GitCheckRef:         []byte(`{}`),
+		Status:              constant.ReviewStatusQueued,
+		Metadata:            []byte("{}"),
+	}
+	require.NoError(t, db.Create(review).Error)
+
+	usecase := &ReviewUsecase{
+		reviewRepository: reviewrpi.NewReviewRepository(pkgrepository.NewBaseRepository(db, nil)),
+	}
+
+	_, errs := usecase.GetReviewDetail(reviewCtx, reviewucm.GetReviewDetailRequest{ID: review.ID})
+	require.NotNil(t, errs)
+	assert.Equal(t, 500, errs.GetHttpCode())
 }
