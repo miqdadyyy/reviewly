@@ -16,6 +16,7 @@ import (
 	"github.com/miqdadyyy/reviewly/internal/pkg/provider"
 	pkgrepository "github.com/miqdadyyy/reviewly/internal/pkg/repository"
 	examplerpi "github.com/miqdadyyy/reviewly/internal/repository/example/implementation"
+	overviewrpi "github.com/miqdadyyy/reviewly/internal/repository/overview/implementation"
 	providerrpi "github.com/miqdadyyy/reviewly/internal/repository/provider/implementation"
 	repositoryrpi "github.com/miqdadyyy/reviewly/internal/repository/repository/implementation"
 	reviewrpi "github.com/miqdadyyy/reviewly/internal/repository/review/implementation"
@@ -25,6 +26,7 @@ import (
 	reviewsvi "github.com/miqdadyyy/reviewly/internal/services/review/implementation"
 	exampleuci "github.com/miqdadyyy/reviewly/internal/usecase/example/implementation"
 	llm_provideruci "github.com/miqdadyyy/reviewly/internal/usecase/llm_provider/implementation"
+	overviewuci "github.com/miqdadyyy/reviewly/internal/usecase/overview/implementation"
 	reviewuci "github.com/miqdadyyy/reviewly/internal/usecase/review/implementation"
 	settinguci "github.com/miqdadyyy/reviewly/internal/usecase/setting/implementation"
 )
@@ -51,6 +53,7 @@ var (
 
 	RepoSet = wire.NewSet(
 		examplerpi.NewExampleRepository,
+		overviewrpi.NewOverviewRepository,
 		providerrpi.NewProviderRepository,
 		repositoryrpi.NewRepository,
 		reviewrpi.NewReviewRepository,
@@ -62,6 +65,7 @@ var (
 		exampleuci.NewExampleUsecase,
 		gituci.NewGitUsecase,
 		llm_provideruci.NewLLMProviderUsecase,
+		overviewuci.NewOverviewUsecase,
 		reviewuci.NewReviewUsecase,
 		settinguci.NewSettingUsecase,
 	)

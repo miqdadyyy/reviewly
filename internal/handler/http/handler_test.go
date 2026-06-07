@@ -12,6 +12,7 @@ import (
 	exampleucmocks "github.com/miqdadyyy/reviewly/internal/usecase/example/mocks"
 	gitucmocks "github.com/miqdadyyy/reviewly/internal/usecase/git/mocks"
 	llmprovucmocks "github.com/miqdadyyy/reviewly/internal/usecase/llm_provider/mocks"
+	overviewucmocks "github.com/miqdadyyy/reviewly/internal/usecase/overview/mocks"
 	reviewucmocks "github.com/miqdadyyy/reviewly/internal/usecase/review/mocks"
 	settingucmocks "github.com/miqdadyyy/reviewly/internal/usecase/setting/mocks"
 	"github.com/stretchr/testify/assert"
@@ -41,6 +42,7 @@ func newTestApp(
 		llmprovucmocks.NewMockILLMProviderUsecase(t),
 		reviewucmocks.NewMockIReviewUsecase(t),
 		settingucmocks.NewMockISettingUsecase(t),
+		overviewucmocks.NewMockIOverviewUsecase(t),
 		gitsmocks.NewMockIGitFactory(t),
 	)
 
@@ -94,6 +96,7 @@ func TestNewHandler(t *testing.T) {
 		llmProviderUsecase,
 		reviewUsecase,
 		settingUsecase,
+		overviewucmocks.NewMockIOverviewUsecase(t),
 		gitFactory,
 	)
 
@@ -140,6 +143,7 @@ func TestConfigureHttpUtility(t *testing.T) {
 				llmprovucmocks.NewMockILLMProviderUsecase(t),
 				reviewucmocks.NewMockIReviewUsecase(t),
 				settingucmocks.NewMockISettingUsecase(t),
+				overviewucmocks.NewMockIOverviewUsecase(t),
 				gitsmocks.NewMockIGitFactory(t),
 			)
 

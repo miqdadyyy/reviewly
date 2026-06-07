@@ -247,3 +247,53 @@ export interface UpsertRepositoryRuleRequest {
 export interface UpsertRepositoryRuleResponse {
   rule: RepositoryRule
 }
+
+export interface OverviewMetrics {
+  open_reviews: number
+  avg_review_seconds: number
+  issues_found_this_week: number
+  tokens_used_this_month: number
+}
+
+export interface OverviewRecentReview {
+  id: number
+  pull_request_number: number
+  title: string
+  repository_name: string
+  provider_type: string
+  status: string
+  issue_count: number
+  url: string
+}
+
+export interface OverviewAIConnector {
+  id: number
+  name: string
+  provider_type: string
+  model: string
+  is_default: boolean
+}
+
+export interface OverviewSeverityCount {
+  level: string
+  count: number
+}
+
+export interface OverviewRepositoryStat {
+  id: number
+  name: string
+  full_name: string
+  provider_type: string
+  ai_connector_name: string
+  review_count: number
+  issue_count: number
+}
+
+export interface GetOverviewResponse {
+  metrics: OverviewMetrics
+  recent_reviews: OverviewRecentReview[]
+  ai_connectors: OverviewAIConnector[]
+  issue_severity: OverviewSeverityCount[]
+  reviews_per_day: number[]
+  repositories: OverviewRepositoryStat[]
+}

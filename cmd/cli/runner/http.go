@@ -64,7 +64,6 @@ func RunHTTP(ctx context.Context, app *App) error {
 	apiV1 := fiberApp.Group("/api/v1")
 	gitRouter := apiV1.Group("/git")
 	routes.InitGitRouter(gitRouter, app.HTTPHandler)
-
 	llmRouter := apiV1.Group("/llm-provider")
 	routes.InitLLMRouter(llmRouter, app.HTTPHandler)
 
@@ -76,6 +75,9 @@ func RunHTTP(ctx context.Context, app *App) error {
 
 	ruleRouter := apiV1.Group("/rules")
 	routes.InitRuleRouter(ruleRouter, app.HTTPHandler)
+
+	overviewRouter := apiV1.Group("/overview")
+	routes.InitOverviewRouter(overviewRouter, app.HTTPHandler)
 
 	addr := fmt.Sprintf("%s:%d", app.Config.HttpApp.Host, app.Config.HttpApp.Port)
 	errCh := make(chan error, 1)

@@ -63,37 +63,6 @@ export const navGroups: Array<{ title: string; items: NavItem[] }> = [
   },
 ]
 
-export const overviewStatsA = [
-  { label: "Open reviews", value: "12" },
-  { label: "Avg AI review", value: "48s" },
-  { label: "Issues found / wk", value: "37" },
-  { label: "Ticket match", value: "82%" },
-]
-
-export const activityFeed = [
-  {
-    pr: "#478",
-    provider: "GH",
-    repo: "api-core",
-    ai: "warning",
-    ticket: "AC mismatch",
-  },
-  {
-    pr: "#482",
-    provider: "GH",
-    repo: "web-app",
-    ai: "passed",
-    ticket: "Ready to merge",
-  },
-  {
-    pr: "#514",
-    provider: "GL",
-    repo: "mobile",
-    ai: "blocking",
-    ticket: "Missing logout coverage",
-  },
-]
-
 export const queueRows = [
   {
     number: "#478",

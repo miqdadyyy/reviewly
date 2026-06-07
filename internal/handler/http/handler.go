@@ -12,6 +12,7 @@ import (
 	exampleuc "github.com/miqdadyyy/reviewly/internal/usecase/example"
 	gituc "github.com/miqdadyyy/reviewly/internal/usecase/git"
 	llm_provideruc "github.com/miqdadyyy/reviewly/internal/usecase/llm_provider"
+	overviewuc "github.com/miqdadyyy/reviewly/internal/usecase/overview"
 	reviewuc "github.com/miqdadyyy/reviewly/internal/usecase/review"
 	settinguc "github.com/miqdadyyy/reviewly/internal/usecase/setting"
 )
@@ -26,6 +27,7 @@ type Handler struct {
 	llmConnectorUsecase llm_provideruc.ILLMProviderUsecase
 	reviewUsecase       reviewuc.IReviewUsecase
 	settingUsecase      settinguc.ISettingUsecase
+	overviewUsecase     overviewuc.IOverviewUsecase
 }
 
 func (h *Handler) ConfigureHttpUtility(app fiber.Router) {
@@ -48,6 +50,7 @@ func NewHandler(
 	llmConnectorUsecase llm_provideruc.ILLMProviderUsecase,
 	reviewUsecase reviewuc.IReviewUsecase,
 	settingUsecase settinguc.ISettingUsecase,
+	overviewUsecase overviewuc.IOverviewUsecase,
 	gitFactory gitsvc.IGitFactory,
 ) *Handler {
 	return &Handler{
@@ -60,5 +63,6 @@ func NewHandler(
 		llmConnectorUsecase: llmConnectorUsecase,
 		reviewUsecase:       reviewUsecase,
 		settingUsecase:      settingUsecase,
+		overviewUsecase:     overviewUsecase,
 	}
 }

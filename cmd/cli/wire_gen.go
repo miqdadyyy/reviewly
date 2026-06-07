@@ -17,6 +17,7 @@ import (
 	"github.com/miqdadyyy/reviewly/internal/pkg/provider"
 	"github.com/miqdadyyy/reviewly/internal/pkg/repository"
 	"github.com/miqdadyyy/reviewly/internal/repository/example/implementation"
+	implementation14 "github.com/miqdadyyy/reviewly/internal/repository/overview/implementation"
 	implementation3 "github.com/miqdadyyy/reviewly/internal/repository/provider/implementation"
 	implementation5 "github.com/miqdadyyy/reviewly/internal/repository/repository/implementation"
 	implementation7 "github.com/miqdadyyy/reviewly/internal/repository/review/implementation"
@@ -27,6 +28,7 @@ import (
 	implementation2 "github.com/miqdadyyy/reviewly/internal/usecase/example/implementation"
 	implementation11 "github.com/miqdadyyy/reviewly/internal/usecase/git/implementation"
 	implementation12 "github.com/miqdadyyy/reviewly/internal/usecase/llm_provider/implementation"
+	implementation15 "github.com/miqdadyyy/reviewly/internal/usecase/overview/implementation"
 	implementation10 "github.com/miqdadyyy/reviewly/internal/usecase/review/implementation"
 	implementation13 "github.com/miqdadyyy/reviewly/internal/usecase/setting/implementation"
 )
@@ -57,7 +59,9 @@ func InitApp() *runner.App {
 	iGitUsecase := implementation11.NewGitUsecase(config, ijwtClient, iGitFactory, iProviderRepository, iRepository, iSettingRepository, iReviewUsecase)
 	illmProviderUsecase := implementation12.NewLLMProviderUsecase(iProviderRepository, iSettingRepository, illmFactory)
 	iSettingUsecase := implementation13.NewSettingUsecase(db, iSettingRepository)
-	handler := http.NewHandler(config, logger, flaggo, validator, iExampleUsecase, iGitUsecase, illmProviderUsecase, iReviewUsecase, iSettingUsecase, iGitFactory)
+	iOverviewRepository := implementation14.NewOverviewRepository(baseRepository)
+	iOverviewUsecase := implementation15.NewOverviewUsecase(iOverviewRepository, iProviderRepository, iRepository, iReviewRepository, iSettingRepository)
+	handler := http.NewHandler(config, logger, flaggo, validator, iExampleUsecase, iGitUsecase, illmProviderUsecase, iReviewUsecase, iSettingUsecase, iOverviewUsecase, iGitFactory)
 	workerHandler := worker.NewHandler(logger, iExampleUsecase, iReviewUsecase)
 	cronHandler := cron.NewHandler(logger, iExampleUsecase, iReviewUsecase)
 	cliHandler := cli.NewHandler(logger, iExampleUsecase)
@@ -82,9 +86,9 @@ var (
 
 	ServiceSet = wire.NewSet(implementation4.NewGitFactory, implementation9.NewLLMFactory, implementation8.NewReviewMethodFactory)
 
-	RepoSet = wire.NewSet(implementation.NewExampleRepository, implementation3.NewProviderRepository, implementation5.NewRepository, implementation7.NewReviewRepository, implementation7.NewReviewResultItemRepository, implementation6.NewSettingRepository)
+	RepoSet = wire.NewSet(implementation.NewExampleRepository, implementation14.NewOverviewRepository, implementation3.NewProviderRepository, implementation5.NewRepository, implementation7.NewReviewRepository, implementation7.NewReviewResultItemRepository, implementation6.NewSettingRepository)
 
-	UsecaseSet = wire.NewSet(implementation2.NewExampleUsecase, implementation11.NewGitUsecase, implementation12.NewLLMProviderUsecase, implementation10.NewReviewUsecase, implementation13.NewSettingUsecase)
+	UsecaseSet = wire.NewSet(implementation2.NewExampleUsecase, implementation11.NewGitUsecase, implementation12.NewLLMProviderUsecase, implementation15.NewOverviewUsecase, implementation10.NewReviewUsecase, implementation13.NewSettingUsecase)
 
 	AllSet = wire.NewSet(
 		PkgSet,
