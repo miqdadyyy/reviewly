@@ -20,6 +20,7 @@ func RunAll(app *App) error {
 	defer cancel()
 
 	g, gctx := errgroup.WithContext(ctx)
+	g.Go(func() error { return RunNATS(gctx, app) })
 	g.Go(func() error { return RunHTTP(gctx, app) })
 	g.Go(func() error { return RunWorker(gctx, app) })
 	g.Go(func() error { return RunCron(gctx, app) })

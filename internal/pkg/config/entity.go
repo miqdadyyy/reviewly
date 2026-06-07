@@ -58,7 +58,15 @@ type (
 	}
 
 	NATSWorkerConfig struct {
-		URL string `mapstructure:"url"`
+		URL      string                   `mapstructure:"url"`
+		Embedded NATSEmbeddedServerConfig `mapstructure:"embedded"`
+	}
+
+	NATSEmbeddedServerConfig struct {
+		Enable   bool   `mapstructure:"enable"`
+		Host     string `mapstructure:"host"`
+		Port     int    `mapstructure:"port"`
+		StoreDir string `mapstructure:"store_dir"`
 	}
 
 	LogConfig struct {

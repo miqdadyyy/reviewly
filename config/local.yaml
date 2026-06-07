@@ -20,6 +20,11 @@ worker_app:
   provider: "nats"
   nats:
     url: "nats://127.0.0.1:4222"
+    embedded:
+      enable: false
+      host: "127.0.0.1"
+      port: 4222
+      store_dir: "storage/nats"
 
 flaggo:
   provider: file # file / redis
