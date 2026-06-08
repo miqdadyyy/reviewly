@@ -30,6 +30,21 @@ const (
 	ReviewTwoPassTriageSystemPrompt       = "You are a code-review triage assistant. For the provided patch, respond with EXACTLY one word: SKIP, FLAG, or CRITICAL. SKIP for trivial changes. FLAG for changes worth a deeper look. CRITICAL for obvious bugs, security holes, or data-loss risks."
 	ReviewTwoPassTriageUserPromptTemplate = "Classify the following patch as SKIP|FLAG|CRITICAL.\n\nFile: %s\n\nDiff:\n```diff\n%s\n```"
 
+	ReviewPRSummarizeSystemPrompt = "You are a senior software engineer. " +
+		"Write a concise pull request description summarizing what this PR does and why. " +
+		"Use markdown. Include: a one-line summary, key changes (bulleted), and any notable decisions or risks. " +
+		"Keep it under 300 words. Do not include code fences or JSON."
+
+	ReviewPRSummarizeUserPromptTemplate = "Summarize this pull request.\n\nTitle: %s\n\nChanged files:\n%s\n\nDiff (truncated):\n```diff\n%s\n```"
+
+	ReviewPRSummarizeMaxTokens   = 800
+	ReviewPRSummarizeTemperature = 0.2
+
+	ReviewPRSummarizeMaxDiffChars = 8000
+
+	ReviewPRSummaryStartMarker = "<!-- reviewly:ai-summary:start -->"
+	ReviewPRSummaryEndMarker   = "<!-- reviewly:ai-summary:end -->"
+
 	ReviewSeverityInfo    = "info"
 	ReviewSeverityWarning = "warning"
 	ReviewSeverityError   = "error"
@@ -49,6 +64,7 @@ const (
 	ReviewIssueLevelMedium   ReviewIssueLevel = "medium"
 	ReviewIssueLevelHigh     ReviewIssueLevel = "high"
 	ReviewIssueLevelCritical ReviewIssueLevel = "critical"
+	ReviewIssueLevelNone     ReviewIssueLevel = "none"
 )
 
 const (
@@ -76,4 +92,30 @@ var ReviewIssueSeverityLevelColorMap = map[ReviewIssueLevel]string{
 	ReviewIssueLevelHigh:     "red",
 	ReviewIssueLevelMedium:   "orange",
 	ReviewIssueLevelLow:      "yellow",
+}
+
+var ReviewAllIssueLevels = []ReviewIssueLevel{
+	ReviewIssueLevelLow,
+	ReviewIssueLevelMedium,
+	ReviewIssueLevelHigh,
+	ReviewIssueLevelCritical,
+}
+
+var ReviewIssueLevelRankMap = map[ReviewIssueLevel]int{
+	ReviewIssueLevelLow:      1,
+	ReviewIssueLevelMedium:   2,
+	ReviewIssueLevelHigh:     3,
+	ReviewIssueLevelCritical: 4,
+}
+
+func ReviewIssueLevelMeetsThreshold(level, threshold ReviewIssueLevel) bool {
+	if threshold == "" {
+		threshold = ReviewIssueLevelHigh
+	}
+	if threshold == ReviewIssueLevelNone {
+		return false
+	}
+	itemRank, itemOK := ReviewIssueLevelRankMap[level]
+	thresholdRank, thresholdOK := ReviewIssueLevelRankMap[threshold]
+	return itemOK && thresholdOK && itemRank >= thresholdRank
 }

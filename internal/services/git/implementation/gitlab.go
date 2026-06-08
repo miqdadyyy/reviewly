@@ -425,6 +425,26 @@ func (s *GitlabGitService) UpdateCheck(
 	return doJSON(ctx, r, http.MethodPost, endpoint, nil)
 }
 
+func (s *GitlabGitService) UpdatePullRequestDescription(
+	ctx context.Context,
+	ref gitsm.PullRequestRef,
+	description string,
+) errors.IError {
+	token, ierr := s.GetAccessToken(ctx)
+	if ierr != nil {
+		return ierr
+	}
+
+	body := map[string]interface{}{"description": description}
+	endpoint := fmt.Sprintf(
+		"/projects/%s/merge_requests/%d",
+		url.PathEscape(ref.ProjectID),
+		ref.Number,
+	)
+	r := s.authedReqWithToken(token.Token).SetJSON(body)
+	return doJSON(ctx, r, http.MethodPut, endpoint, nil)
+}
+
 func encodeGitlabCheckID(sha, name string) string {
 	return sha + "|" + name
 }

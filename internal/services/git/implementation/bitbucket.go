@@ -411,6 +411,28 @@ func (s *BitbucketGitService) UpdateCheck(
 	return doJSON(ctx, r, http.MethodPost, endpoint, nil)
 }
 
+func (s *BitbucketGitService) UpdatePullRequestDescription(
+	ctx context.Context,
+	ref gitsm.PullRequestRef,
+	description string,
+) errors.IError {
+	token, ierr := s.GetAccessToken(ctx)
+	if ierr != nil {
+		return ierr
+	}
+	workspace := firstNonEmpty(ref.Workspace, s.meta.Workspace)
+
+	body := map[string]interface{}{"description": description}
+	endpoint := fmt.Sprintf(
+		"/repositories/%s/%s/pullrequests/%d",
+		workspace,
+		ref.Repo,
+		ref.Number,
+	)
+	r := s.authedReqWithToken(token.Token).SetJSON(body)
+	return doJSON(ctx, r, http.MethodPut, endpoint, nil)
+}
+
 func encodeBitbucketCheckID(sha, key string) string {
 	return sha + "|" + key
 }

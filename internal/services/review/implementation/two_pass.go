@@ -71,6 +71,10 @@ func (r *TwoPassReviewMethodService) StartReviewPullRequest(
 		files,
 		limit,
 		func(ctx context.Context, f *gitsm.ChangedFile) (triageOutcome, error) {
+			if shouldIgnoreFile(f.Path, payload.IgnoredFileTypes) {
+				log.WithContext(ctx).Warnf("review two_pass: skip %s (ignored file type)", f.Path)
+				return triageOutcome{File: f, Verdict: constant.ReviewTriageVerdictSkip}, nil
+			}
 			if !f.Patch.Valid || strings.TrimSpace(f.Patch.String) == "" ||
 				f.ChangeType == constant.GitFileChangeRemoved {
 				return triageOutcome{File: f, Verdict: constant.ReviewTriageVerdictSkip}, nil
@@ -153,6 +157,7 @@ func (r *TwoPassReviewMethodService) StartReviewPullRequest(
 				System: composeSystemPrompt(
 					constant.ReviewDefaultSystemPrompt,
 					payload.RepositoryRule,
+					payload.Severities,
 				),
 				Messages: []llmsm.Message{{
 					Role: "user",
@@ -189,6 +194,7 @@ func (r *TwoPassReviewMethodService) StartReviewPullRequest(
 					items[i].Level = constant.ReviewIssueLevelCritical
 				}
 			}
+			items = filterItemsBySeverity(items, payload.Severities)
 			return reviewChunk{Items: items, Summary: parsed.Summary, Usage: res.Usage}, nil
 		},
 	)

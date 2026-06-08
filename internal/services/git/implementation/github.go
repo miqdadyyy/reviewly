@@ -458,6 +458,23 @@ func (s *GithubGitService) UpdateCheck(
 	return doJSON(ctx, r, "PATCH", url, nil)
 }
 
+func (s *GithubGitService) UpdatePullRequestDescription(
+	ctx context.Context,
+	ref gitsm.PullRequestRef,
+	description string,
+) errors.IError {
+	token, ierr := s.GetAccessToken(ctx)
+	if ierr != nil {
+		return ierr
+	}
+	owner, repo := s.resolveRepo(ref)
+
+	body := map[string]interface{}{"body": description}
+	url := fmt.Sprintf("/repos/%s/%s/pulls/%d", owner, repo, ref.Number)
+	r := s.authedReq(token).SetJSON(body)
+	return doJSON(ctx, r, "PATCH", url, nil)
+}
+
 func signGithubJWT(meta providerrpm.ProviderGithubMetadata, now time.Time) (string, error) {
 	key, err := jwt.ParseRSAPrivateKeyFromPEM([]byte(meta.PrivateKey))
 	if err != nil {

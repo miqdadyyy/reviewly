@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	stderrors "errors"
 	"strconv"
-	"strings"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/miqdadyyy/reviewly/internal/pkg/repository"
@@ -223,6 +222,39 @@ func repositoryRuleSettingKey(repositoryID int64) string {
 	return strconv.FormatInt(repositoryID, 10)
 }
 
+func normalizeRepositoryRuleValue(
+	value settingucm.RepositoryRuleValue,
+) settingucm.RepositoryRuleValue {
+	if len(value.Severities) == 0 {
+		value.Severities = append(
+			[]constant.ReviewIssueLevel(nil),
+			constant.ReviewAllIssueLevels...)
+	}
+	if value.BlockThreshold == "" {
+		value.BlockThreshold = constant.ReviewIssueLevelHigh
+	}
+	if value.IgnoredFileTypes == nil {
+		value.IgnoredFileTypes = []string{}
+	}
+	return value
+}
+
+func repositoryRuleItem(
+	repositoryID int64,
+	value settingucm.RepositoryRuleValue,
+) settingucm.RepositoryRuleItem {
+	value = normalizeRepositoryRuleValue(value)
+	return settingucm.RepositoryRuleItem{
+		RepositoryID:           repositoryID,
+		Content:                value.Content,
+		IsEnabled:              value.IsEnabled,
+		Severities:             value.Severities,
+		BlockThreshold:         value.BlockThreshold,
+		IgnoredFileTypes:       value.IgnoredFileTypes,
+		SummarizePRDescription: value.SummarizePRDescription,
+	}
+}
+
 func (u *SettingUsecase) GetRepositoryRule(
 	ctx context.Context,
 	request settingucm.GetRepositoryRuleRequest,
@@ -255,11 +287,8 @@ func (u *SettingUsecase) GetRepositoryRule(
 		return response, errors.New(fiber.StatusInternalServerError, parseErr)
 	}
 
-	response.Rule = &settingucm.RepositoryRuleItem{
-		RepositoryID: request.RepositoryID,
-		Content:      value.Content,
-		IsEnabled:    value.IsEnabled,
-	}
+	item := repositoryRuleItem(request.RepositoryID, value)
+	response.Rule = &item
 	return response, nil
 }
 
@@ -269,17 +298,19 @@ func (u *SettingUsecase) UpsertRepositoryRule(
 ) (response settingucm.UpsertRepositoryRuleResponse, errs errors.IError) {
 	logger := log.WithContext(ctx)
 
-	if strings.TrimSpace(request.Content) == "" {
-		logger.Errorf("empty repository rule content for repository %d", request.RepositoryID)
-		return response, errors.New(fiber.StatusBadRequest, errors.ErrRepositoryRuleEmpty)
-	}
-
 	isEnabled := true
 	if request.IsEnabled.Valid {
 		isEnabled = request.IsEnabled.Bool
 	}
 
-	value := settingucm.RepositoryRuleValue{Content: request.Content, IsEnabled: isEnabled}
+	value := normalizeRepositoryRuleValue(settingucm.RepositoryRuleValue{
+		Content:                request.Content,
+		IsEnabled:              isEnabled,
+		Severities:             request.Severities,
+		BlockThreshold:         request.BlockThreshold,
+		IgnoredFileTypes:       request.IgnoredFileTypes,
+		SummarizePRDescription: request.SummarizePRDescription,
+	})
 	setting := &settingrpm.Setting{
 		Type:     constant.SettingTypeRepositoryRule,
 		Key:      repositoryRuleSettingKey(request.RepositoryID),
@@ -295,10 +326,6 @@ func (u *SettingUsecase) UpsertRepositoryRule(
 		return response, errors.New(fiber.StatusInternalServerError, err)
 	}
 
-	response.Rule = settingucm.RepositoryRuleItem{
-		RepositoryID: request.RepositoryID,
-		Content:      request.Content,
-		IsEnabled:    isEnabled,
-	}
+	response.Rule = repositoryRuleItem(request.RepositoryID, value)
 	return response, nil
 }

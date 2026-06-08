@@ -28,7 +28,7 @@ Reviewly automates pull-request reviews end-to-end:
 2. **Configure an AI connector** — register an LLM provider (OpenAI-compatible, Anthropic, or a custom proxy) and assign one per repository.
 3. **Pick a review method** — choose how diffs are analyzed (`diff_only`, `file_by_file`, `two_pass`, `dependency_aware`, `semantic_chunk`) and optionally define repository-specific review rules.
 4. **Receive webhooks** — when a PR is opened or updated, the Git provider notifies Reviewly.
-5. **Review & report** — Reviewly fetches the diff, sends it to the configured LLM, deduplicates findings, posts inline comments plus a summary, and sets a merge-gate check named `reviewly`. A `high`-severity finding fails the check.
+5. **Review & report** — Reviewly fetches the diff, sends it to the configured LLM, deduplicates findings, posts inline comments plus a summary, and sets a merge-gate check named `reviewly`. By default, `high` or `critical` findings fail the check; each repository can configure the blocking threshold from Review Rules.
 
 | Category | Supported Providers |
 |---|---|
@@ -65,7 +65,7 @@ Provider credentials, LLM API keys, and OAuth secrets are **never** stored in pl
                         │   5. deduplicate findings by severity         │
                         │   6. post inline comments + a summary         │
                         │   7. finalize the check                       │
-                        │      (fails if any high-severity finding)     │
+│      (fails by configured severity threshold) │
                         │   8. persist the review + findings            │
                         └──────────────────────────────────────────────┘
 ```
@@ -322,7 +322,7 @@ Once running, the service exposes:
 | `/api/v1/git/webhook/<provider>` | Inbound webhook endpoint for `github` / `gitlab` / `bitbucket`. Point your provider's webhook here. |
 | `/utility/flaggo` | Feature-flag UI (when enabled). |
 
-The merge-gate check posted on pull requests is named **`reviewly`** and turns red when a high-severity issue is found.
+The merge-gate check posted on pull requests is named **`reviewly`**. By default it turns red when a `high` or `critical` issue is found; the per-repository Review Rules screen can raise, lower, or disable that blocking threshold.
 
 > When configuring a provider's webhook, use your public base URL plus the webhook path, e.g. `https://reviewly.example.com/api/v1/git/webhook/github`.
 

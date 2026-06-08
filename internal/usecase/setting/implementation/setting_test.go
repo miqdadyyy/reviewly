@@ -296,9 +296,12 @@ func TestSettingUsecase_GetRepositoryRule(t *testing.T) {
 					}, nil)
 			},
 			wantRule: &settingucm.RepositoryRuleItem{
-				RepositoryID: 7,
-				Content:      "no direct sql",
-				IsEnabled:    true,
+				RepositoryID:     7,
+				Content:          "no direct sql",
+				IsEnabled:        true,
+				Severities:       constant.ReviewAllIssueLevels,
+				BlockThreshold:   constant.ReviewIssueLevelHigh,
+				IgnoredFileTypes: []string{},
 			},
 		},
 		{
@@ -353,21 +356,72 @@ func TestSettingUsecase_UpsertRepositoryRule(t *testing.T) {
 			},
 			mock: func(settingRepository *settingmocks.MockISettingRepository) {
 				settingRepository.On("Upsert", settingCtx, mock.MatchedBy(func(s *settingrpm.Setting) bool {
+					var value settingucm.RepositoryRuleValue
+					if err := json.Unmarshal([]byte(s.Value), &value); err != nil {
+						return false
+					}
 					return s.Type == constant.SettingTypeRepositoryRule &&
 						s.Key == "7" &&
-						s.Value == `{"content":"no direct sql","is_enabled":true}`
+						value.Content == "no direct sql" &&
+						value.IsEnabled &&
+						assert.ObjectsAreEqual(constant.ReviewAllIssueLevels, value.Severities) &&
+						value.BlockThreshold == constant.ReviewIssueLevelHigh &&
+						len(value.IgnoredFileTypes) == 0
 				})).
 					Return(nil)
 			},
 		},
 		{
-			name: "[failed-1] empty content rejected",
+			name: "[success-2] upserts structured rule fields",
 			request: settingucm.UpsertRepositoryRuleRequest{
 				RepositoryID: 7,
-				Content:      "   ",
+				Content:      "no direct sql",
+				Severities: []constant.ReviewIssueLevel{
+					constant.ReviewIssueLevelHigh,
+					constant.ReviewIssueLevelCritical,
+				},
+				BlockThreshold:   constant.ReviewIssueLevelNone,
+				IgnoredFileTypes: []string{".md", "vendor/**"},
 			},
-			mock:    func(*settingmocks.MockISettingRepository) {},
-			wantErr: apperrors.New(fiber.StatusBadRequest, apperrors.ErrRepositoryRuleEmpty),
+			mock: func(settingRepository *settingmocks.MockISettingRepository) {
+				settingRepository.On("Upsert", settingCtx, mock.MatchedBy(func(s *settingrpm.Setting) bool {
+					var value settingucm.RepositoryRuleValue
+					if err := json.Unmarshal([]byte(s.Value), &value); err != nil {
+						return false
+					}
+					return s.Type == constant.SettingTypeRepositoryRule &&
+						s.Key == "7" &&
+						value.Content == "no direct sql" &&
+						value.IsEnabled &&
+						assert.ObjectsAreEqual([]constant.ReviewIssueLevel{
+							constant.ReviewIssueLevelHigh,
+							constant.ReviewIssueLevelCritical,
+						}, value.Severities) &&
+						value.BlockThreshold == constant.ReviewIssueLevelNone &&
+						assert.ObjectsAreEqual([]string{".md", "vendor/**"}, value.IgnoredFileTypes)
+				})).
+					Return(nil)
+			},
+		},
+		{
+			name: "[success-3] empty content is accepted",
+			request: settingucm.UpsertRepositoryRuleRequest{
+				RepositoryID: 7,
+				Content:      "",
+			},
+			mock: func(settingRepository *settingmocks.MockISettingRepository) {
+				settingRepository.On("Upsert", settingCtx, mock.MatchedBy(func(s *settingrpm.Setting) bool {
+					var value settingucm.RepositoryRuleValue
+					if err := json.Unmarshal([]byte(s.Value), &value); err != nil {
+						return false
+					}
+					return s.Type == constant.SettingTypeRepositoryRule &&
+						s.Key == "7" &&
+						value.Content == "" &&
+						value.IsEnabled
+				})).
+					Return(nil)
+			},
 		},
 		{
 			name: "[failed-2] upsert error is wrapped",
