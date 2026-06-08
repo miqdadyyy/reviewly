@@ -134,6 +134,10 @@ export type ReviewMethod =
   | "two_pass"
   | "semantic_chunk"
 
+export type ReviewIssueLevel = "low" | "medium" | "high" | "critical"
+
+export type ReviewBlockThreshold = ReviewIssueLevel | "none"
+
 export type ReviewMethodSettings = Record<string, string | number | boolean>
 
 export interface ReviewMethodConfigItem {
@@ -232,6 +236,10 @@ export interface RepositoryRule {
   repository_id: number
   content: string
   is_enabled: boolean
+  severities: ReviewIssueLevel[]
+  block_threshold: ReviewBlockThreshold
+  ignored_file_types: string[]
+  summarize_pr_description: boolean
 }
 
 export interface GetRepositoryRuleResponse {
@@ -242,6 +250,10 @@ export interface UpsertRepositoryRuleRequest {
   repository_id: number
   content: string
   is_enabled?: boolean
+  severities: ReviewIssueLevel[]
+  block_threshold: ReviewBlockThreshold
+  ignored_file_types: string[]
+  summarize_pr_description: boolean
 }
 
 export interface UpsertRepositoryRuleResponse {
