@@ -969,6 +969,71 @@ func (_c *MockIGitService_UpdateComment_Call) RunAndReturn(run func(ctx context.
 	return _c
 }
 
+// UpdatePullRequestDescription provides a mock function for the type MockIGitService
+func (_mock *MockIGitService) UpdatePullRequestDescription(ctx context.Context, ref models.PullRequestRef, description string) errors.IError {
+	ret := _mock.Called(ctx, ref, description)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpdatePullRequestDescription")
+	}
+
+	var r0 errors.IError
+	if returnFunc, ok := ret.Get(0).(func(context.Context, models.PullRequestRef, string) errors.IError); ok {
+		r0 = returnFunc(ctx, ref, description)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(errors.IError)
+		}
+	}
+	return r0
+}
+
+// MockIGitService_UpdatePullRequestDescription_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdatePullRequestDescription'
+type MockIGitService_UpdatePullRequestDescription_Call struct {
+	*mock.Call
+}
+
+// UpdatePullRequestDescription is a helper method to define mock.On call
+//   - ctx context.Context
+//   - ref models.PullRequestRef
+//   - description string
+func (_e *MockIGitService_Expecter) UpdatePullRequestDescription(ctx interface{}, ref interface{}, description interface{}) *MockIGitService_UpdatePullRequestDescription_Call {
+	return &MockIGitService_UpdatePullRequestDescription_Call{Call: _e.mock.On("UpdatePullRequestDescription", ctx, ref, description)}
+}
+
+func (_c *MockIGitService_UpdatePullRequestDescription_Call) Run(run func(ctx context.Context, ref models.PullRequestRef, description string)) *MockIGitService_UpdatePullRequestDescription_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 models.PullRequestRef
+		if args[1] != nil {
+			arg1 = args[1].(models.PullRequestRef)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockIGitService_UpdatePullRequestDescription_Call) Return(err errors.IError) *MockIGitService_UpdatePullRequestDescription_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockIGitService_UpdatePullRequestDescription_Call) RunAndReturn(run func(ctx context.Context, ref models.PullRequestRef, description string) errors.IError) *MockIGitService_UpdatePullRequestDescription_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // VerifyWebhook provides a mock function for the type MockIGitService
 func (_mock *MockIGitService) VerifyWebhook(ctx context.Context, req models.WebhookRequest) errors.IError {
 	ret := _mock.Called(ctx, req)

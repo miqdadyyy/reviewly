@@ -70,4 +70,9 @@ type IGitService interface {
 		ref gitsm.CheckRef,
 		req gitsm.UpdateCheckRequest,
 	) (err errors.IError)
+	UpdatePullRequestDescription(
+		ctx context.Context,
+		ref gitsm.PullRequestRef,
+		description string,
+	) (err errors.IError)
 }
