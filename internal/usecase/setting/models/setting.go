@@ -40,9 +40,13 @@ type (
 	}
 
 	UpsertRepositoryRuleRequest struct {
-		RepositoryID int64     `json:"repository_id" validate:"required"`
-		Content      string    `json:"content"       validate:"required"`
-		IsEnabled    null.Bool `json:"is_enabled"`
+		RepositoryID           int64                       `json:"repository_id"            validate:"required"`
+		Content                string                      `json:"content"                  validate:"required"`
+		IsEnabled              null.Bool                   `json:"is_enabled"`
+		Severities             []constant.ReviewIssueLevel `json:"severities"               validate:"omitempty,dive,oneof=low medium high critical"`
+		BlockThreshold         constant.ReviewIssueLevel   `json:"block_threshold"          validate:"omitempty,oneof=low medium high critical none"`
+		IgnoredFileTypes       []string                    `json:"ignored_file_types"       validate:"omitempty,dive,min=1,max=100"`
+		SummarizePRDescription bool                        `json:"summarize_pr_description"`
 	}
 
 	UpsertRepositoryRuleResponse struct {
@@ -50,14 +54,22 @@ type (
 	}
 
 	RepositoryRuleItem struct {
-		RepositoryID int64  `json:"repository_id"`
-		Content      string `json:"content"`
-		IsEnabled    bool   `json:"is_enabled"`
+		RepositoryID           int64                       `json:"repository_id"`
+		Content                string                      `json:"content"`
+		IsEnabled              bool                        `json:"is_enabled"`
+		Severities             []constant.ReviewIssueLevel `json:"severities"`
+		BlockThreshold         constant.ReviewIssueLevel   `json:"block_threshold"`
+		IgnoredFileTypes       []string                    `json:"ignored_file_types"`
+		SummarizePRDescription bool                        `json:"summarize_pr_description"`
 	}
 
 	// RepositoryRuleValue is the JSON shape stored in Setting.Value for a repository review rule.
 	RepositoryRuleValue struct {
-		Content   string `json:"content"`
-		IsEnabled bool   `json:"is_enabled"`
+		Content                string                      `json:"content"`
+		IsEnabled              bool                        `json:"is_enabled"`
+		Severities             []constant.ReviewIssueLevel `json:"severities"`
+		BlockThreshold         constant.ReviewIssueLevel   `json:"block_threshold"`
+		IgnoredFileTypes       []string                    `json:"ignored_file_types"`
+		SummarizePRDescription bool                        `json:"summarize_pr_description"`
 	}
 )
