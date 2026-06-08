@@ -176,8 +176,6 @@ OAUTH__DASHBOARD_URL=https://reviewly.example.com/web/git
 The repo ships a minimal `docker-compose.yaml`. Point it at your `.env` and persist storage so your database and queue survive restarts:
 
 ```yaml
-version: "3"
-
 services:
   app:
     container_name: reviewly
