@@ -41,7 +41,7 @@ type (
 
 	UpsertRepositoryRuleRequest struct {
 		RepositoryID           int64                       `json:"repository_id"            validate:"required"`
-		Content                string                      `json:"content"                  validate:"required"`
+		Content                string                      `json:"content"`
 		IsEnabled              null.Bool                   `json:"is_enabled"`
 		Severities             []constant.ReviewIssueLevel `json:"severities"               validate:"omitempty,dive,oneof=low medium high critical"`
 		BlockThreshold         constant.ReviewIssueLevel   `json:"block_threshold"          validate:"omitempty,oneof=low medium high critical none"`

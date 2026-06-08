@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	stderrors "errors"
 	"strconv"
-	"strings"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/miqdadyyy/reviewly/internal/pkg/repository"
@@ -298,11 +297,6 @@ func (u *SettingUsecase) UpsertRepositoryRule(
 	request settingucm.UpsertRepositoryRuleRequest,
 ) (response settingucm.UpsertRepositoryRuleResponse, errs errors.IError) {
 	logger := log.WithContext(ctx)
-
-	if strings.TrimSpace(request.Content) == "" {
-		logger.Errorf("empty repository rule content for repository %d", request.RepositoryID)
-		return response, errors.New(fiber.StatusBadRequest, errors.ErrRepositoryRuleEmpty)
-	}
 
 	isEnabled := true
 	if request.IsEnabled.Valid {

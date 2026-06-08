@@ -9,6 +9,7 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
+import { Combobox } from "@/components/ui/combobox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
@@ -62,6 +63,14 @@ export function RulesScreen() {
     () => reposQuery.data?.repositories ?? [],
     [reposQuery.data?.repositories]
   )
+  const repoOptions = useMemo(
+    () =>
+      repositories.map((repo) => ({
+        value: String(repo.id),
+        label: repo.full_name || repo.name,
+      })),
+    [repositories]
+  )
 
   const [selectedRepoId, setSelectedRepoId] = useState<number | null>(null)
   const [content, setContent] = useState<string>("")
@@ -112,10 +121,8 @@ export function RulesScreen() {
     [repositories, selectedRepoId]
   )
 
-  const trimmedContent = content.trim()
   const canSave =
     selectedRepoId !== null &&
-    trimmedContent.length > 0 &&
     severities.length > 0 &&
     !upsertMutation.isPending
 
@@ -219,21 +226,15 @@ export function RulesScreen() {
         <CardContent className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="rules-repo-select">Repository</Label>
-            <Select
+            <Combobox
+              id="rules-repo-select"
+              options={repoOptions}
               value={selectedRepoId !== null ? String(selectedRepoId) : ""}
               onValueChange={(value) => setSelectedRepoId(Number(value))}
-            >
-              <SelectTrigger id="rules-repo-select" className="w-full">
-                <SelectValue placeholder="Select a repository" />
-              </SelectTrigger>
-              <SelectContent>
-                {repositories.map((repo) => (
-                  <SelectItem key={repo.id} value={String(repo.id)}>
-                    {repo.full_name || repo.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              placeholder="Select a repository"
+              searchPlaceholder="Search repositories…"
+              emptyText="No repositories found."
+            />
           </div>
 
           {selectedRepo && (

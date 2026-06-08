@@ -404,13 +404,24 @@ func TestSettingUsecase_UpsertRepositoryRule(t *testing.T) {
 			},
 		},
 		{
-			name: "[failed-1] empty content rejected",
+			name: "[success-3] empty content is accepted",
 			request: settingucm.UpsertRepositoryRuleRequest{
 				RepositoryID: 7,
-				Content:      "   ",
+				Content:      "",
 			},
-			mock:    func(*settingmocks.MockISettingRepository) {},
-			wantErr: apperrors.New(fiber.StatusBadRequest, apperrors.ErrRepositoryRuleEmpty),
+			mock: func(settingRepository *settingmocks.MockISettingRepository) {
+				settingRepository.On("Upsert", settingCtx, mock.MatchedBy(func(s *settingrpm.Setting) bool {
+					var value settingucm.RepositoryRuleValue
+					if err := json.Unmarshal([]byte(s.Value), &value); err != nil {
+						return false
+					}
+					return s.Type == constant.SettingTypeRepositoryRule &&
+						s.Key == "7" &&
+						value.Content == "" &&
+						value.IsEnabled
+				})).
+					Return(nil)
+			},
 		},
 		{
 			name: "[failed-2] upsert error is wrapped",
