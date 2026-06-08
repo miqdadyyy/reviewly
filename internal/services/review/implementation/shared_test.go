@@ -105,6 +105,98 @@ func TestComposeSystemPrompt_AppendsRule(t *testing.T) {
 	assert.Contains(t, got, "no direct sql")
 }
 
+func TestComposeSystemPrompt_AppendsSeverityFilterForSubset(t *testing.T) {
+	got := composeSystemPrompt(
+		"BASE",
+		"",
+		[]constant.ReviewIssueLevel{
+			constant.ReviewIssueLevelHigh,
+			constant.ReviewIssueLevelCritical,
+		},
+	)
+	assert.Contains(t, got, "Repository Severity Filter")
+	assert.Contains(t, got, "high, critical")
+	assert.NotContains(t, got, "Repository-Specific Review Rules")
+}
+
+func TestFilterItemsBySeverity(t *testing.T) {
+	items := []reviewsvm.ReviewPullRequestItem{
+		{Level: constant.ReviewIssueLevelLow, Content: "low"},
+		{Level: constant.ReviewIssueLevelMedium, Content: "medium"},
+		{Level: constant.ReviewIssueLevelHigh, Content: "high"},
+		{Level: constant.ReviewIssueLevelCritical, Content: "critical"},
+	}
+	got := filterItemsBySeverity(items, []constant.ReviewIssueLevel{
+		constant.ReviewIssueLevelHigh,
+		constant.ReviewIssueLevelCritical,
+	})
+	assert.Equal(t, []reviewsvm.ReviewPullRequestItem{
+		{Level: constant.ReviewIssueLevelHigh, Content: "high"},
+		{Level: constant.ReviewIssueLevelCritical, Content: "critical"},
+	}, got)
+}
+
+func TestShouldIgnoreFile(t *testing.T) {
+	tests := []struct {
+		name     string
+		filePath string
+		patterns []string
+		want     bool
+	}{
+		{name: "extension", filePath: "docs/readme.md", patterns: []string{".md"}, want: true},
+		{name: "basename glob", filePath: "web/bun.lock", patterns: []string{"*.lock"}, want: true},
+		{
+			name:     "recursive path glob",
+			filePath: "vendor/pkg/file.go",
+			patterns: []string{"vendor/**"},
+			want:     true,
+		},
+		{
+			name:     "path glob",
+			filePath: "internal/generated/client.go",
+			patterns: []string{"internal/generated/*"},
+			want:     true,
+		},
+		{
+			name:     "non match",
+			filePath: "internal/review.go",
+			patterns: []string{".md", "vendor/**"},
+			want:     false,
+		},
+		{
+			name:     "empty patterns",
+			filePath: "internal/review.go",
+			patterns: []string{"", "   "},
+			want:     false,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, shouldIgnoreFile(tt.filePath, tt.patterns))
+		})
+	}
+}
+
+func TestReviewIssueLevelMeetsThreshold(t *testing.T) {
+	assert.True(t, constant.ReviewIssueLevelMeetsThreshold(
+		constant.ReviewIssueLevelCritical,
+		constant.ReviewIssueLevelHigh,
+	))
+	assert.True(t, constant.ReviewIssueLevelMeetsThreshold(
+		constant.ReviewIssueLevelHigh,
+		constant.ReviewIssueLevelHigh,
+	))
+	assert.False(t, constant.ReviewIssueLevelMeetsThreshold(
+		constant.ReviewIssueLevelMedium,
+		constant.ReviewIssueLevelHigh,
+	))
+	assert.False(t, constant.ReviewIssueLevelMeetsThreshold(
+		constant.ReviewIssueLevelCritical,
+		constant.ReviewIssueLevelNone,
+	))
+}
+
 func TestMapSeverityToLevel(t *testing.T) {
 	cases := map[string]constant.ReviewIssueLevel{
 		"info":    constant.ReviewIssueLevelLow,

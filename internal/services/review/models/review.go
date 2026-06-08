@@ -23,7 +23,10 @@ type (
 		GitService gitsvc.IGitService
 		LLMService llmsvc.ILLMService
 
-		RepositoryRule string
+		RepositoryRule   string
+		Severities       []constant.ReviewIssueLevel
+		BlockThreshold   constant.ReviewIssueLevel
+		IgnoredFileTypes []string
 	}
 
 	StartReviewPullRequestResult struct {

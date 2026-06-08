@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"path"
 	"regexp"
+	"sort"
 	"strings"
 	"sync"
 
@@ -156,6 +158,116 @@ func limitReviewItems(items []reviewsvm.ReviewPullRequestItem) []reviewsvm.Revie
 	return items[:constant.ReviewDefaultMaxResultItems]
 }
 
+func normalizedSeverities(severities []constant.ReviewIssueLevel) []constant.ReviewIssueLevel {
+	if len(severities) == 0 {
+		return append([]constant.ReviewIssueLevel(nil), constant.ReviewAllIssueLevels...)
+	}
+	allowed := make([]constant.ReviewIssueLevel, 0, len(severities))
+	seen := map[constant.ReviewIssueLevel]bool{}
+	for _, level := range severities {
+		if _, ok := constant.ReviewIssueLevelRankMap[level]; !ok {
+			continue
+		}
+		if seen[level] {
+			continue
+		}
+		seen[level] = true
+		allowed = append(allowed, level)
+	}
+	if len(allowed) == 0 {
+		return append([]constant.ReviewIssueLevel(nil), constant.ReviewAllIssueLevels...)
+	}
+	sort.Slice(allowed, func(i, j int) bool {
+		return constant.ReviewIssueLevelRankMap[allowed[i]] < constant.ReviewIssueLevelRankMap[allowed[j]]
+	})
+	return allowed
+}
+
+func filterItemsBySeverity(
+	items []reviewsvm.ReviewPullRequestItem,
+	severities []constant.ReviewIssueLevel,
+) []reviewsvm.ReviewPullRequestItem {
+	allowedLevels := normalizedSeverities(severities)
+	allowed := make(map[constant.ReviewIssueLevel]bool, len(allowedLevels))
+	for _, level := range allowedLevels {
+		allowed[level] = true
+	}
+	filtered := make([]reviewsvm.ReviewPullRequestItem, 0, len(items))
+	for _, item := range items {
+		if allowed[item.Level] {
+			filtered = append(filtered, item)
+		}
+	}
+	return filtered
+}
+
+func severityPrompt(severities []constant.ReviewIssueLevel) string {
+	allowed := normalizedSeverities(severities)
+	if len(allowed) == len(constant.ReviewAllIssueLevels) {
+		return ""
+	}
+	labels := make([]string, 0, len(allowed))
+	for _, level := range allowed {
+		labels = append(labels, string(level))
+	}
+	return "Only report findings with these severities: " +
+		strings.Join(labels, ", ") +
+		". Ignore findings outside this selected severity set."
+}
+
+func shouldIgnoreFile(filePath string, patterns []string) bool {
+	cleanedPath := strings.TrimPrefix(path.Clean(strings.TrimSpace(filePath)), "./")
+	if cleanedPath == "." || cleanedPath == "" {
+		return false
+	}
+	base := path.Base(cleanedPath)
+	for _, rawPattern := range patterns {
+		pattern := strings.TrimSpace(rawPattern)
+		if pattern == "" {
+			continue
+		}
+		target := cleanedPath
+		if !strings.Contains(pattern, "/") {
+			target = base
+			if strings.HasPrefix(pattern, ".") {
+				pattern = "*" + pattern
+			}
+		}
+		if globMatch(pattern, target) {
+			return true
+		}
+	}
+	return false
+}
+
+func globMatch(pattern, value string) bool {
+	regexPattern := globToRegexp(pattern)
+	matched, err := regexp.MatchString(regexPattern, value)
+	return err == nil && matched
+}
+
+func globToRegexp(pattern string) string {
+	var builder strings.Builder
+	builder.WriteString("^")
+	for i := 0; i < len(pattern); i++ {
+		switch pattern[i] {
+		case '*':
+			if i+1 < len(pattern) && pattern[i+1] == '*' {
+				builder.WriteString(".*")
+				i++
+				continue
+			}
+			builder.WriteString("[^/]*")
+		case '?':
+			builder.WriteString("[^/]")
+		default:
+			builder.WriteString(regexp.QuoteMeta(string(pattern[i])))
+		}
+	}
+	builder.WriteString("$")
+	return builder.String()
+}
+
 func buildSummaryTemplate(items []reviewsvm.ReviewPullRequestItem, summaries ...string) string {
 	var summaryParts []string
 	for _, summary := range summaries {
@@ -206,14 +318,25 @@ func normalizeParallelLimit(limit int) int {
 	return limit
 }
 
-func composeSystemPrompt(base, rule string) string {
-	if strings.TrimSpace(rule) == "" {
-		return base
+func composeSystemPrompt(base, rule string, severities ...[]constant.ReviewIssueLevel) string {
+	prompt := base
+	if severityText := severityPrompt(firstSeveritySet(severities)); severityText != "" {
+		prompt += "\n\n### Repository Severity Filter\n" + severityText
 	}
-	return base +
+	if strings.TrimSpace(rule) == "" {
+		return prompt
+	}
+	return prompt +
 		"\n\n### Repository-Specific Review Rules\n" +
 		"Strictly enforce the following custom rules for this repository:\n" +
 		rule
+}
+
+func firstSeveritySet(severities [][]constant.ReviewIssueLevel) []constant.ReviewIssueLevel {
+	if len(severities) == 0 {
+		return nil
+	}
+	return severities[0]
 }
 
 func normalizeMaxFileBytes(maxBytes int) int {

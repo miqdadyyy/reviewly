@@ -63,6 +63,10 @@ func (r *DiffOnlyReviewMethodService) StartReviewPullRequest(
 		files,
 		normalizeParallelLimit(cfg.MaxParallelFiles),
 		func(ctx context.Context, f *gitsm.ChangedFile) (reviewChunk, error) {
+			if shouldIgnoreFile(f.Path, payload.IgnoredFileTypes) {
+				log.WithContext(ctx).Warnf("review diff_only: skip %s (ignored file type)", f.Path)
+				return reviewChunk{}, nil
+			}
 			if !f.Patch.Valid || strings.TrimSpace(f.Patch.String) == "" {
 				log.WithContext(ctx).Warnf("review diff_only: skip %s (no patch)", f.Path)
 				return reviewChunk{}, nil
@@ -75,6 +79,7 @@ func (r *DiffOnlyReviewMethodService) StartReviewPullRequest(
 				System: composeSystemPrompt(
 					constant.ReviewDefaultSystemPrompt,
 					payload.RepositoryRule,
+					payload.Severities,
 				),
 				Messages: []llmsm.Message{{
 					Role: "user",
@@ -110,8 +115,9 @@ func (r *DiffOnlyReviewMethodService) StartReviewPullRequest(
 			for i := range parsed.Comments {
 				parsed.Comments[i].FilePath = f.Path
 			}
+			items := filterItemsBySeverity(toReviewItems(parsed), payload.Severities)
 			return reviewChunk{
-				Items:   toReviewItems(parsed),
+				Items:   items,
 				Summary: parsed.Summary,
 				Usage:   res.Usage,
 			}, nil
@@ -130,6 +136,9 @@ func (r *DiffOnlyReviewMethodService) StartReviewPullRequest(
 
 	attempted := 0
 	for _, f := range files {
+		if shouldIgnoreFile(f.Path, payload.IgnoredFileTypes) {
+			continue
+		}
 		if f.Patch.Valid && strings.TrimSpace(f.Patch.String) != "" &&
 			f.ChangeType != constant.GitFileChangeRemoved {
 			attempted++
