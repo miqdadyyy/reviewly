@@ -7,7 +7,7 @@ import (
 
 	"github.com/miqdadyyy/reviewly/internal/constant"
 	"github.com/miqdadyyy/reviewly/internal/pkg/errors"
-	"github.com/miqdadyyy/reviewly/internal/pkg/repository"
+	pkgrepository "github.com/miqdadyyy/reviewly/internal/pkg/repository"
 	"gopkg.in/guregu/null.v4"
 )
 
@@ -21,27 +21,28 @@ type (
 	}
 
 	OAuthApp struct {
-		ClientID     string   `json:"client_id"`
-		ClientSecret string   `json:"client_secret"`
-		RedirectURL  string   `json:"redirect_url"`
-		Scopes       []string `json:"scopes,omitempty"`
+		ClientID     string `json:"client_id"`
+		ClientSecret string `json:"client_secret"`
+		RedirectURL  string `json:"redirect_url"`
 	}
 
 	Provider struct {
-		ID            int64                                      `gorm:"primaryKey;autoIncrement"   json:"id"`
-		Category      constant.ProviderCategory                  `gorm:"type:varchar(32);not null"  json:"category"`
-		Type          constant.ProviderType                      `gorm:"type:varchar(32);not null"  json:"type"`
-		Name          string                                     `gorm:"type:varchar(255);not null" json:"name"`
-		EncryptionKey string                                     `gorm:"type:varchar(255)"          json:"encryption_key"`
-		Metadata      repository.EncryptedField[json.RawMessage] `gorm:"type:text;not null"         json:"metadata"`
-		CreatedAt     *time.Time                                 `gorm:"autoCreateTime"             json:"created_at"`
-		UpdatedAt     *time.Time                                 `gorm:"autoUpdateTime"             json:"updated_at"`
+		ID            int64                                         `gorm:"primaryKey;autoIncrement"   json:"id"`
+		Category      constant.ProviderCategory                     `gorm:"type:varchar(32);not null"  json:"category"`
+		Type          constant.ProviderType                         `gorm:"type:varchar(32);not null"  json:"type"`
+		Name          string                                        `gorm:"type:varchar(255);not null" json:"name"`
+		EncryptionKey string                                        `gorm:"type:varchar(255)"          json:"encryption_key"`
+		Metadata      pkgrepository.EncryptedField[json.RawMessage] `gorm:"type:text;not null"         json:"metadata"`
+		CreatedAt     *time.Time                                    `gorm:"autoCreateTime"             json:"created_at"`
+		UpdatedAt     *time.Time                                    `gorm:"autoUpdateTime"             json:"updated_at"`
 	}
 
 	ProviderGithubMetadata struct {
 		AuthMode constant.ProviderAuthMode `json:"auth_mode,omitempty"`
 
 		AppID          string `json:"app_id,omitempty"`
+		AppSlug        string `json:"app_slug,omitempty"`
+		AppHTMLURL     string `json:"app_html_url,omitempty"`
 		PrivateKey     string `json:"private_key,omitempty"`
 		InstallationID string `json:"installation_id,omitempty"`
 		WebhookSecret  string `json:"webhook_secret,omitempty"`
@@ -156,7 +157,12 @@ func (p *Provider) SetMetadata(src any) error {
 	}
 	if fmt.Sprintf("%T", src) != fmt.Sprintf("%T", want) &&
 		fmt.Sprintf("%T", src) != fmt.Sprintf("%T", &want) {
-		return fmt.Errorf("metadata type mismatch: provider %q expects %T, got %T", p.Type, want, src)
+		return fmt.Errorf(
+			"metadata type mismatch: provider %q expects %T, got %T",
+			p.Type,
+			want,
+			src,
+		)
 	}
 
 	raw, err := json.Marshal(src)

@@ -5,7 +5,6 @@
 package llm
 
 import (
-	"github.com/miqdadyyy/reviewly/internal/pkg/errors"
 	"github.com/miqdadyyy/reviewly/internal/repository/provider/models"
 	"github.com/miqdadyyy/reviewly/internal/services/llm"
 	mock "github.com/stretchr/testify/mock"
@@ -39,7 +38,7 @@ func (_m *MockILLMFactory) EXPECT() *MockILLMFactory_Expecter {
 }
 
 // ForProvider provides a mock function for the type MockILLMFactory
-func (_mock *MockILLMFactory) ForProvider(provider *models.Provider) (llm.ILLMService, errors.IError) {
+func (_mock *MockILLMFactory) ForProvider(provider *models.Provider) (llm.ILLMService, error) {
 	ret := _mock.Called(provider)
 
 	if len(ret) == 0 {
@@ -47,8 +46,8 @@ func (_mock *MockILLMFactory) ForProvider(provider *models.Provider) (llm.ILLMSe
 	}
 
 	var r0 llm.ILLMService
-	var r1 errors.IError
-	if returnFunc, ok := ret.Get(0).(func(*models.Provider) (llm.ILLMService, errors.IError)); ok {
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(*models.Provider) (llm.ILLMService, error)); ok {
 		return returnFunc(provider)
 	}
 	if returnFunc, ok := ret.Get(0).(func(*models.Provider) llm.ILLMService); ok {
@@ -58,12 +57,10 @@ func (_mock *MockILLMFactory) ForProvider(provider *models.Provider) (llm.ILLMSe
 			r0 = ret.Get(0).(llm.ILLMService)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(*models.Provider) errors.IError); ok {
+	if returnFunc, ok := ret.Get(1).(func(*models.Provider) error); ok {
 		r1 = returnFunc(provider)
 	} else {
-		if ret.Get(1) != nil {
-			r1 = ret.Get(1).(errors.IError)
-		}
+		r1 = ret.Error(1)
 	}
 	return r0, r1
 }
@@ -92,12 +89,12 @@ func (_c *MockILLMFactory_ForProvider_Call) Run(run func(provider *models.Provid
 	return _c
 }
 
-func (_c *MockILLMFactory_ForProvider_Call) Return(service llm.ILLMService, err errors.IError) *MockILLMFactory_ForProvider_Call {
+func (_c *MockILLMFactory_ForProvider_Call) Return(service llm.ILLMService, err error) *MockILLMFactory_ForProvider_Call {
 	_c.Call.Return(service, err)
 	return _c
 }
 
-func (_c *MockILLMFactory_ForProvider_Call) RunAndReturn(run func(provider *models.Provider) (llm.ILLMService, errors.IError)) *MockILLMFactory_ForProvider_Call {
+func (_c *MockILLMFactory_ForProvider_Call) RunAndReturn(run func(provider *models.Provider) (llm.ILLMService, error)) *MockILLMFactory_ForProvider_Call {
 	_c.Call.Return(run)
 	return _c
 }

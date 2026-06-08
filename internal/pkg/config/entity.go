@@ -6,16 +6,11 @@ type (
 	}
 
 	HttpAppConfig struct {
-		Host   string
-		Port   int
-		Debug  bool
-		Docs   bool
-		Flaggo bool
-	}
-
-	CronAppConfig struct {
-		Host string
-		Port int
+		Host      string
+		Port      int
+		PublicURL string `mapstructure:"public_url"`
+		Debug     bool
+		Flaggo    bool
 	}
 
 	DatabaseConfig struct {
@@ -29,6 +24,7 @@ type (
 		Password           string
 		DatabaseName       string `mapstructure:"database_name"`
 		Port               int64
+		SQLitePath         string `mapstructure:"sqlite_path"`
 	}
 
 	StorageConfig struct {
@@ -42,23 +38,19 @@ type (
 
 	WorkerAppConfig struct {
 		Provider string           `mapstructure:"provider"`
-		NSQ      NSQWorkerConfig  `mapstructure:"nsq"`
 		NATS     NATSWorkerConfig `mapstructure:"nats"`
 	}
 
-	NSQWorkerConfig struct {
-		Prefix               string
-		DeferredTimeInSecond int    `mapstructure:"deferred_time_in_second"`
-		NSQDHost             string `mapstructure:"nsqd_host"`
-		NSQDPort             string `mapstructure:"nsqd_port"`
-		NSQLookupDAddress    string `mapstructure:"nsq_lookupd_address"`
-		DefaultMaxInFlight   int    `mapstructure:"default_max_in_flight"`
-		DefaultMaxAttempt    int    `mapstructure:"deafult_max_attempt"`
-		DefaultWorkers       int    `mapstructure:"default_workers"`
+	NATSWorkerConfig struct {
+		URL      string                   `mapstructure:"url"`
+		Embedded NATSEmbeddedServerConfig `mapstructure:"embedded"`
 	}
 
-	NATSWorkerConfig struct {
-		URL string `mapstructure:"url"`
+	NATSEmbeddedServerConfig struct {
+		Enable   bool   `mapstructure:"enable"`
+		Host     string `mapstructure:"host"`
+		Port     int    `mapstructure:"port"`
+		StoreDir string `mapstructure:"store_dir"`
 	}
 
 	LogConfig struct {
@@ -109,12 +101,6 @@ type (
 		DashboardURL string `mapstructure:"dashboard_url"`
 	}
 
-	LLMConfig struct {
-		DefaultProvider string `mapstructure:"default_provider"`
-		TimeoutSeconds  int    `mapstructure:"timeout_seconds"`
-		MaxRetries      int    `mapstructure:"max_retries"`
-	}
-
 	Config struct {
 		App        AppConfig        `mapstructure:"app"`
 		Database   DatabaseConfig   `mapstructure:"database"`
@@ -124,10 +110,8 @@ type (
 		JWT        JWTConfig        `mapstructure:"jwt"`
 		Encryption EncryptionConfig `mapstructure:"encryption"`
 		OAuth      OAuthConfig      `mapstructure:"oauth"`
-		LLM        LLMConfig        `mapstructure:"llm"`
 		Flaggo     FlaggoConfig     `mapstructure:"flaggo"`
 		HttpApp    HttpAppConfig    `mapstructure:"http_app"`
-		CronApp    CronAppConfig    `mapstructure:"cron_app"`
 		WorkerApp  WorkerAppConfig  `mapstructure:"worker_app"`
 	}
 )

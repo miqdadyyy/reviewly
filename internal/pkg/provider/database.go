@@ -3,6 +3,7 @@ package provider
 import (
 	"fmt"
 
+	settingrpm "github.com/miqdadyyy/reviewly/internal/repository/setting/models"
 	"gorm.io/driver/postgres"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
@@ -10,16 +11,18 @@ import (
 	"gorm.io/plugin/dbresolver"
 
 	"github.com/miqdadyyy/reviewly/internal/pkg/config"
-	aiprompttemplaterpm "github.com/miqdadyyy/reviewly/internal/repository/aiprompttemplate/models"
-	connectedreporpm "github.com/miqdadyyy/reviewly/internal/repository/connectedrepo/models"
 	providerrpm "github.com/miqdadyyy/reviewly/internal/repository/provider/models"
+	repositoryrpm "github.com/miqdadyyy/reviewly/internal/repository/repository/models"
+	reviewrpm "github.com/miqdadyyy/reviewly/internal/repository/review/models"
 )
 
 func autoMigrate(db *gorm.DB) {
 	if err := db.AutoMigrate(
 		&providerrpm.Provider{},
-		&connectedreporpm.ConnectedRepo{},
-		&aiprompttemplaterpm.PromptTemplate{},
+		&repositoryrpm.Repository{},
+		&reviewrpm.Review{},
+		&reviewrpm.ReviewResultItem{},
+		&settingrpm.Setting{},
 	); err != nil {
 		panic(fmt.Sprintf("failed to auto migrate database: %v", err))
 	}
@@ -27,7 +30,7 @@ func autoMigrate(db *gorm.DB) {
 
 func ProvideDatabase(cfg config.Config) *gorm.DB {
 	if cfg.Database.Driver == "sqlite" {
-		return ProvideSqliteDatabase()
+		return ProvideSqliteDatabase(cfg)
 	}
 
 	// Build new DSN from environment variables if not provided
@@ -78,8 +81,8 @@ func ProvideDatabase(cfg config.Config) *gorm.DB {
 	return db
 }
 
-func ProvideSqliteDatabase() *gorm.DB {
-	db, err := gorm.Open(sqlite.Open("storage/project.db"), &gorm.Config{
+func ProvideSqliteDatabase(cfg config.Config) *gorm.DB {
+	db, err := gorm.Open(sqlite.Open(cfg.Database.SQLitePath), &gorm.Config{
 		Logger: logger.Default.LogMode(logger.Error),
 	})
 	if err != nil {

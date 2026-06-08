@@ -1,16 +1,16 @@
 package implementation
 
 import (
-	"github.com/miqdadyyy/reviewly/internal/pkg/repository"
+	pkgrepository "github.com/miqdadyyy/reviewly/internal/pkg/repository"
 	"github.com/miqdadyyy/reviewly/internal/repository/example"
 )
 
 type ExampleRepository struct {
-	*repository.BaseRepository
+	*pkgrepository.BaseRepository
 }
 
 func NewExampleRepository(
-	baseRepository *repository.BaseRepository,
+	baseRepository *pkgrepository.BaseRepository,
 ) example.IExampleRepository {
 	return &ExampleRepository{
 		BaseRepository: baseRepository,

@@ -5,6 +5,7 @@ import {
   GitPullRequest,
   Link2,
   ShieldCheck,
+  SlidersHorizontal,
   TableProperties,
 } from "lucide-react"
 
@@ -14,36 +15,58 @@ export const navGroups: Array<{ title: string; items: NavItem[] }> = [
   {
     title: "Workspace",
     items: [
-      { screen: "overview", label: "Overview", icon: Activity },
-      { screen: "queue", label: "Review Queue", icon: TableProperties },
-      { screen: "detail", label: "PR Review", icon: GitPullRequest },
+      { screen: "overview", path: "/", label: "Overview", icon: Activity },
+      {
+        screen: "review",
+        path: "/review",
+        label: "Reviews",
+        icon: TableProperties,
+      },
+      {
+        screen: "detail",
+        path: "/queue/:review_id",
+        label: "PR Review",
+        icon: GitPullRequest,
+        hidden: true,
+      },
     ],
   },
   {
     title: "Connections",
     items: [
-      { screen: "repos", label: "Repositories", icon: FolderGit2 },
-      { screen: "ai", label: "AI Connectors", icon: Bot },
-      { screen: "pm", label: "Project Mgmt", icon: Link2 },
+      {
+        screen: "repos",
+        path: "/git",
+        label: "Repositories",
+        icon: FolderGit2,
+      },
+      { screen: "ai", path: "/ai", label: "AI Connectors", icon: Bot },
+      {
+        screen: "pm",
+        path: "/pm",
+        label: "Project Mgmt",
+        icon: Link2,
+        hidden: true,
+      },
     ],
   },
   {
     title: "Config",
-    items: [{ screen: "rules", label: "Review Rules", icon: ShieldCheck }],
+    items: [
+      {
+        screen: "rules",
+        path: "/rules",
+        label: "Review Rules",
+        icon: ShieldCheck,
+      },
+      {
+        screen: "methods",
+        path: "/methods",
+        label: "Review Methods",
+        icon: SlidersHorizontal,
+      },
+    ],
   },
-]
-
-export const overviewStatsA = [
-  { label: "Open reviews", value: "12" },
-  { label: "Avg AI review", value: "48s" },
-  { label: "Issues found / wk", value: "37" },
-  { label: "Ticket match", value: "82%" },
-]
-
-export const activityFeed = [
-  { pr: "#478", provider: "GH", repo: "api-core", ai: "warning", ticket: "AC mismatch" },
-  { pr: "#482", provider: "GH", repo: "web-app", ai: "passed", ticket: "Ready to merge" },
-  { pr: "#514", provider: "GL", repo: "mobile", ai: "blocking", ticket: "Missing logout coverage" },
 ]
 
 export const queueRows = [
@@ -87,18 +110,6 @@ export const fileTree = [
   { name: "session/session-service.ts", issues: 2 },
   { name: "hooks/use-session.ts", issues: 0 },
   { name: "tests/logout.spec.ts", issues: 1 },
-]
-
-export const repoRows = [
-  { repo: "api-core", provider: "GitHub", autoReview: "On", trigger: "PR open", model: "Anthropic" },
-  { repo: "web-app", provider: "GitHub", autoReview: "On", trigger: "+ each push", model: "Custom endpoint" },
-  { repo: "mobile", provider: "GitLab", autoReview: "Off", trigger: "Manual", model: "Local proxy" },
-]
-
-export const aiConnectors = [
-  { name: "Anthropic", detail: "BYO key · claude-3.7-sonnet", status: "active" },
-  { name: "Custom endpoint", detail: "review-proxy.internal/v1", status: "fallback" },
-  { name: "Local proxy", detail: "Ollama · codellama", status: "idle" },
 ]
 
 export const rules = [

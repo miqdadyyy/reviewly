@@ -5,6 +5,9 @@
 package jwt
 
 import (
+	"context"
+
+	"github.com/miqdadyyy/reviewly/internal/pkg/jwt/models"
 	mock "github.com/stretchr/testify/mock"
 )
 
@@ -35,122 +38,134 @@ func (_m *MockIJWTClient) EXPECT() *MockIJWTClient_Expecter {
 	return &MockIJWTClient_Expecter{mock: &_m.Mock}
 }
 
-// ParseRefreshToken provides a mock function for the type MockIJWTClient
-func (_mock *MockIJWTClient) ParseRefreshToken(tokenString string) (string, error) {
-	ret := _mock.Called(tokenString)
+// SignGithubAppState provides a mock function for the type MockIJWTClient
+func (_mock *MockIJWTClient) SignGithubAppState(ctx context.Context, payload models.SignGithubAppStatePayload) (string, error) {
+	ret := _mock.Called(ctx, payload)
 
 	if len(ret) == 0 {
-		panic("no return value specified for ParseRefreshToken")
+		panic("no return value specified for SignGithubAppState")
 	}
 
 	var r0 string
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(string) (string, error)); ok {
-		return returnFunc(tokenString)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, models.SignGithubAppStatePayload) (string, error)); ok {
+		return returnFunc(ctx, payload)
 	}
-	if returnFunc, ok := ret.Get(0).(func(string) string); ok {
-		r0 = returnFunc(tokenString)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, models.SignGithubAppStatePayload) string); ok {
+		r0 = returnFunc(ctx, payload)
 	} else {
 		r0 = ret.Get(0).(string)
 	}
-	if returnFunc, ok := ret.Get(1).(func(string) error); ok {
-		r1 = returnFunc(tokenString)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, models.SignGithubAppStatePayload) error); ok {
+		r1 = returnFunc(ctx, payload)
 	} else {
 		r1 = ret.Error(1)
 	}
 	return r0, r1
 }
 
-// MockIJWTClient_ParseRefreshToken_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ParseRefreshToken'
-type MockIJWTClient_ParseRefreshToken_Call struct {
+// MockIJWTClient_SignGithubAppState_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SignGithubAppState'
+type MockIJWTClient_SignGithubAppState_Call struct {
 	*mock.Call
 }
 
-// ParseRefreshToken is a helper method to define mock.On call
-//   - tokenString string
-func (_e *MockIJWTClient_Expecter) ParseRefreshToken(tokenString interface{}) *MockIJWTClient_ParseRefreshToken_Call {
-	return &MockIJWTClient_ParseRefreshToken_Call{Call: _e.mock.On("ParseRefreshToken", tokenString)}
+// SignGithubAppState is a helper method to define mock.On call
+//   - ctx context.Context
+//   - payload models.SignGithubAppStatePayload
+func (_e *MockIJWTClient_Expecter) SignGithubAppState(ctx interface{}, payload interface{}) *MockIJWTClient_SignGithubAppState_Call {
+	return &MockIJWTClient_SignGithubAppState_Call{Call: _e.mock.On("SignGithubAppState", ctx, payload)}
 }
 
-func (_c *MockIJWTClient_ParseRefreshToken_Call) Run(run func(tokenString string)) *MockIJWTClient_ParseRefreshToken_Call {
+func (_c *MockIJWTClient_SignGithubAppState_Call) Run(run func(ctx context.Context, payload models.SignGithubAppStatePayload)) *MockIJWTClient_SignGithubAppState_Call {
 	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 string
+		var arg0 context.Context
 		if args[0] != nil {
-			arg0 = args[0].(string)
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 models.SignGithubAppStatePayload
+		if args[1] != nil {
+			arg1 = args[1].(models.SignGithubAppStatePayload)
 		}
 		run(
 			arg0,
+			arg1,
 		)
 	})
 	return _c
 }
 
-func (_c *MockIJWTClient_ParseRefreshToken_Call) Return(s string, err error) *MockIJWTClient_ParseRefreshToken_Call {
-	_c.Call.Return(s, err)
+func (_c *MockIJWTClient_SignGithubAppState_Call) Return(token string, err error) *MockIJWTClient_SignGithubAppState_Call {
+	_c.Call.Return(token, err)
 	return _c
 }
 
-func (_c *MockIJWTClient_ParseRefreshToken_Call) RunAndReturn(run func(tokenString string) (string, error)) *MockIJWTClient_ParseRefreshToken_Call {
+func (_c *MockIJWTClient_SignGithubAppState_Call) RunAndReturn(run func(ctx context.Context, payload models.SignGithubAppStatePayload) (string, error)) *MockIJWTClient_SignGithubAppState_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
-// ParseUserToken provides a mock function for the type MockIJWTClient
-func (_mock *MockIJWTClient) ParseUserToken(tokenString string) (string, error) {
-	ret := _mock.Called(tokenString)
+// VerifyGithubAppState provides a mock function for the type MockIJWTClient
+func (_mock *MockIJWTClient) VerifyGithubAppState(ctx context.Context, payload models.VerifyGithubAppStatePayload) (models.GithubAppStateClaims, error) {
+	ret := _mock.Called(ctx, payload)
 
 	if len(ret) == 0 {
-		panic("no return value specified for ParseUserToken")
+		panic("no return value specified for VerifyGithubAppState")
 	}
 
-	var r0 string
+	var r0 models.GithubAppStateClaims
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(string) (string, error)); ok {
-		return returnFunc(tokenString)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, models.VerifyGithubAppStatePayload) (models.GithubAppStateClaims, error)); ok {
+		return returnFunc(ctx, payload)
 	}
-	if returnFunc, ok := ret.Get(0).(func(string) string); ok {
-		r0 = returnFunc(tokenString)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, models.VerifyGithubAppStatePayload) models.GithubAppStateClaims); ok {
+		r0 = returnFunc(ctx, payload)
 	} else {
-		r0 = ret.Get(0).(string)
+		r0 = ret.Get(0).(models.GithubAppStateClaims)
 	}
-	if returnFunc, ok := ret.Get(1).(func(string) error); ok {
-		r1 = returnFunc(tokenString)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, models.VerifyGithubAppStatePayload) error); ok {
+		r1 = returnFunc(ctx, payload)
 	} else {
 		r1 = ret.Error(1)
 	}
 	return r0, r1
 }
 
-// MockIJWTClient_ParseUserToken_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ParseUserToken'
-type MockIJWTClient_ParseUserToken_Call struct {
+// MockIJWTClient_VerifyGithubAppState_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'VerifyGithubAppState'
+type MockIJWTClient_VerifyGithubAppState_Call struct {
 	*mock.Call
 }
 
-// ParseUserToken is a helper method to define mock.On call
-//   - tokenString string
-func (_e *MockIJWTClient_Expecter) ParseUserToken(tokenString interface{}) *MockIJWTClient_ParseUserToken_Call {
-	return &MockIJWTClient_ParseUserToken_Call{Call: _e.mock.On("ParseUserToken", tokenString)}
+// VerifyGithubAppState is a helper method to define mock.On call
+//   - ctx context.Context
+//   - payload models.VerifyGithubAppStatePayload
+func (_e *MockIJWTClient_Expecter) VerifyGithubAppState(ctx interface{}, payload interface{}) *MockIJWTClient_VerifyGithubAppState_Call {
+	return &MockIJWTClient_VerifyGithubAppState_Call{Call: _e.mock.On("VerifyGithubAppState", ctx, payload)}
 }
 
-func (_c *MockIJWTClient_ParseUserToken_Call) Run(run func(tokenString string)) *MockIJWTClient_ParseUserToken_Call {
+func (_c *MockIJWTClient_VerifyGithubAppState_Call) Run(run func(ctx context.Context, payload models.VerifyGithubAppStatePayload)) *MockIJWTClient_VerifyGithubAppState_Call {
 	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 string
+		var arg0 context.Context
 		if args[0] != nil {
-			arg0 = args[0].(string)
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 models.VerifyGithubAppStatePayload
+		if args[1] != nil {
+			arg1 = args[1].(models.VerifyGithubAppStatePayload)
 		}
 		run(
 			arg0,
+			arg1,
 		)
 	})
 	return _c
 }
 
-func (_c *MockIJWTClient_ParseUserToken_Call) Return(s string, err error) *MockIJWTClient_ParseUserToken_Call {
-	_c.Call.Return(s, err)
+func (_c *MockIJWTClient_VerifyGithubAppState_Call) Return(claim models.GithubAppStateClaims, err error) *MockIJWTClient_VerifyGithubAppState_Call {
+	_c.Call.Return(claim, err)
 	return _c
 }
 
-func (_c *MockIJWTClient_ParseUserToken_Call) RunAndReturn(run func(tokenString string) (string, error)) *MockIJWTClient_ParseUserToken_Call {
+func (_c *MockIJWTClient_VerifyGithubAppState_Call) RunAndReturn(run func(ctx context.Context, payload models.VerifyGithubAppStatePayload) (models.GithubAppStateClaims, error)) *MockIJWTClient_VerifyGithubAppState_Call {
 	_c.Call.Return(run)
 	return _c
 }

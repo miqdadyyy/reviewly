@@ -18,10 +18,16 @@ func RunWorker(ctx context.Context, app *App) error {
 
 	_ = app.PubSub.Subscribe(
 		ctx,
-		constant.PubSubTopicReviewDiff,
-		app.WorkerHandler.HandleReviewDiff,
-		pubsub.WithGroup(constant.PubSubChannelReviewDiff),
-		pubsub.WithConcurrency(5),
+		constant.PubSubTopicAnalyzeSourceCode,
+		app.WorkerHandler.HandleProcessAnalyzeSourceCode,
+		pubsub.WithGroup(constant.PubSubChannelProcessAnalyzeSourceCode),
+	)
+
+	_ = app.PubSub.Subscribe(
+		ctx,
+		constant.PubSubTopicPostAnalyze,
+		app.WorkerHandler.HandleProcessPostAnalyzeSourceCode,
+		pubsub.WithGroup(constant.PubSubChannelProcessPostAnalyzeResult),
 	)
 
 	if err := app.PubSub.Start(ctx); err != nil {

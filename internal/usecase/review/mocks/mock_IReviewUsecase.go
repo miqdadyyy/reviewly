@@ -39,28 +39,26 @@ func (_m *MockIReviewUsecase) EXPECT() *MockIReviewUsecase_Expecter {
 	return &MockIReviewUsecase_Expecter{mock: &_m.Mock}
 }
 
-// EnqueueReviewDiff provides a mock function for the type MockIReviewUsecase
-func (_mock *MockIReviewUsecase) EnqueueReviewDiff(ctx context.Context, req models.ReviewDiffRequest) (*models.EnqueueReviewResponse, errors.IError) {
-	ret := _mock.Called(ctx, req)
+// AnalyzeSourceCode provides a mock function for the type MockIReviewUsecase
+func (_mock *MockIReviewUsecase) AnalyzeSourceCode(ctx context.Context, request models.AnalyzeSourceCodeRequest) (models.AnalyzeSourceCodeResponse, errors.IError) {
+	ret := _mock.Called(ctx, request)
 
 	if len(ret) == 0 {
-		panic("no return value specified for EnqueueReviewDiff")
+		panic("no return value specified for AnalyzeSourceCode")
 	}
 
-	var r0 *models.EnqueueReviewResponse
+	var r0 models.AnalyzeSourceCodeResponse
 	var r1 errors.IError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, models.ReviewDiffRequest) (*models.EnqueueReviewResponse, errors.IError)); ok {
-		return returnFunc(ctx, req)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, models.AnalyzeSourceCodeRequest) (models.AnalyzeSourceCodeResponse, errors.IError)); ok {
+		return returnFunc(ctx, request)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, models.ReviewDiffRequest) *models.EnqueueReviewResponse); ok {
-		r0 = returnFunc(ctx, req)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, models.AnalyzeSourceCodeRequest) models.AnalyzeSourceCodeResponse); ok {
+		r0 = returnFunc(ctx, request)
 	} else {
-		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*models.EnqueueReviewResponse)
-		}
+		r0 = ret.Get(0).(models.AnalyzeSourceCodeResponse)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, models.ReviewDiffRequest) errors.IError); ok {
-		r1 = returnFunc(ctx, req)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, models.AnalyzeSourceCodeRequest) errors.IError); ok {
+		r1 = returnFunc(ctx, request)
 	} else {
 		if ret.Get(1) != nil {
 			r1 = ret.Get(1).(errors.IError)
@@ -69,27 +67,27 @@ func (_mock *MockIReviewUsecase) EnqueueReviewDiff(ctx context.Context, req mode
 	return r0, r1
 }
 
-// MockIReviewUsecase_EnqueueReviewDiff_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'EnqueueReviewDiff'
-type MockIReviewUsecase_EnqueueReviewDiff_Call struct {
+// MockIReviewUsecase_AnalyzeSourceCode_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AnalyzeSourceCode'
+type MockIReviewUsecase_AnalyzeSourceCode_Call struct {
 	*mock.Call
 }
 
-// EnqueueReviewDiff is a helper method to define mock.On call
+// AnalyzeSourceCode is a helper method to define mock.On call
 //   - ctx context.Context
-//   - req models.ReviewDiffRequest
-func (_e *MockIReviewUsecase_Expecter) EnqueueReviewDiff(ctx interface{}, req interface{}) *MockIReviewUsecase_EnqueueReviewDiff_Call {
-	return &MockIReviewUsecase_EnqueueReviewDiff_Call{Call: _e.mock.On("EnqueueReviewDiff", ctx, req)}
+//   - request models.AnalyzeSourceCodeRequest
+func (_e *MockIReviewUsecase_Expecter) AnalyzeSourceCode(ctx interface{}, request interface{}) *MockIReviewUsecase_AnalyzeSourceCode_Call {
+	return &MockIReviewUsecase_AnalyzeSourceCode_Call{Call: _e.mock.On("AnalyzeSourceCode", ctx, request)}
 }
 
-func (_c *MockIReviewUsecase_EnqueueReviewDiff_Call) Run(run func(ctx context.Context, req models.ReviewDiffRequest)) *MockIReviewUsecase_EnqueueReviewDiff_Call {
+func (_c *MockIReviewUsecase_AnalyzeSourceCode_Call) Run(run func(ctx context.Context, request models.AnalyzeSourceCodeRequest)) *MockIReviewUsecase_AnalyzeSourceCode_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 models.ReviewDiffRequest
+		var arg1 models.AnalyzeSourceCodeRequest
 		if args[1] != nil {
-			arg1 = args[1].(models.ReviewDiffRequest)
+			arg1 = args[1].(models.AnalyzeSourceCodeRequest)
 		}
 		run(
 			arg0,
@@ -99,38 +97,36 @@ func (_c *MockIReviewUsecase_EnqueueReviewDiff_Call) Run(run func(ctx context.Co
 	return _c
 }
 
-func (_c *MockIReviewUsecase_EnqueueReviewDiff_Call) Return(resp *models.EnqueueReviewResponse, err errors.IError) *MockIReviewUsecase_EnqueueReviewDiff_Call {
-	_c.Call.Return(resp, err)
+func (_c *MockIReviewUsecase_AnalyzeSourceCode_Call) Return(response models.AnalyzeSourceCodeResponse, errs errors.IError) *MockIReviewUsecase_AnalyzeSourceCode_Call {
+	_c.Call.Return(response, errs)
 	return _c
 }
 
-func (_c *MockIReviewUsecase_EnqueueReviewDiff_Call) RunAndReturn(run func(ctx context.Context, req models.ReviewDiffRequest) (*models.EnqueueReviewResponse, errors.IError)) *MockIReviewUsecase_EnqueueReviewDiff_Call {
+func (_c *MockIReviewUsecase_AnalyzeSourceCode_Call) RunAndReturn(run func(ctx context.Context, request models.AnalyzeSourceCodeRequest) (models.AnalyzeSourceCodeResponse, errors.IError)) *MockIReviewUsecase_AnalyzeSourceCode_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
-// ReviewDiff provides a mock function for the type MockIReviewUsecase
-func (_mock *MockIReviewUsecase) ReviewDiff(ctx context.Context, req models.ReviewDiffRequest) (*models.ReviewDiffResponse, errors.IError) {
-	ret := _mock.Called(ctx, req)
+// GetReviewDetail provides a mock function for the type MockIReviewUsecase
+func (_mock *MockIReviewUsecase) GetReviewDetail(ctx context.Context, request models.GetReviewDetailRequest) (models.GetReviewDetailResponse, errors.IError) {
+	ret := _mock.Called(ctx, request)
 
 	if len(ret) == 0 {
-		panic("no return value specified for ReviewDiff")
+		panic("no return value specified for GetReviewDetail")
 	}
 
-	var r0 *models.ReviewDiffResponse
+	var r0 models.GetReviewDetailResponse
 	var r1 errors.IError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, models.ReviewDiffRequest) (*models.ReviewDiffResponse, errors.IError)); ok {
-		return returnFunc(ctx, req)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, models.GetReviewDetailRequest) (models.GetReviewDetailResponse, errors.IError)); ok {
+		return returnFunc(ctx, request)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, models.ReviewDiffRequest) *models.ReviewDiffResponse); ok {
-		r0 = returnFunc(ctx, req)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, models.GetReviewDetailRequest) models.GetReviewDetailResponse); ok {
+		r0 = returnFunc(ctx, request)
 	} else {
-		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*models.ReviewDiffResponse)
-		}
+		r0 = ret.Get(0).(models.GetReviewDetailResponse)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, models.ReviewDiffRequest) errors.IError); ok {
-		r1 = returnFunc(ctx, req)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, models.GetReviewDetailRequest) errors.IError); ok {
+		r1 = returnFunc(ctx, request)
 	} else {
 		if ret.Get(1) != nil {
 			r1 = ret.Get(1).(errors.IError)
@@ -139,27 +135,27 @@ func (_mock *MockIReviewUsecase) ReviewDiff(ctx context.Context, req models.Revi
 	return r0, r1
 }
 
-// MockIReviewUsecase_ReviewDiff_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ReviewDiff'
-type MockIReviewUsecase_ReviewDiff_Call struct {
+// MockIReviewUsecase_GetReviewDetail_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetReviewDetail'
+type MockIReviewUsecase_GetReviewDetail_Call struct {
 	*mock.Call
 }
 
-// ReviewDiff is a helper method to define mock.On call
+// GetReviewDetail is a helper method to define mock.On call
 //   - ctx context.Context
-//   - req models.ReviewDiffRequest
-func (_e *MockIReviewUsecase_Expecter) ReviewDiff(ctx interface{}, req interface{}) *MockIReviewUsecase_ReviewDiff_Call {
-	return &MockIReviewUsecase_ReviewDiff_Call{Call: _e.mock.On("ReviewDiff", ctx, req)}
+//   - request models.GetReviewDetailRequest
+func (_e *MockIReviewUsecase_Expecter) GetReviewDetail(ctx interface{}, request interface{}) *MockIReviewUsecase_GetReviewDetail_Call {
+	return &MockIReviewUsecase_GetReviewDetail_Call{Call: _e.mock.On("GetReviewDetail", ctx, request)}
 }
 
-func (_c *MockIReviewUsecase_ReviewDiff_Call) Run(run func(ctx context.Context, req models.ReviewDiffRequest)) *MockIReviewUsecase_ReviewDiff_Call {
+func (_c *MockIReviewUsecase_GetReviewDetail_Call) Run(run func(ctx context.Context, request models.GetReviewDetailRequest)) *MockIReviewUsecase_GetReviewDetail_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 models.ReviewDiffRequest
+		var arg1 models.GetReviewDetailRequest
 		if args[1] != nil {
-			arg1 = args[1].(models.ReviewDiffRequest)
+			arg1 = args[1].(models.GetReviewDetailRequest)
 		}
 		run(
 			arg0,
@@ -169,12 +165,284 @@ func (_c *MockIReviewUsecase_ReviewDiff_Call) Run(run func(ctx context.Context, 
 	return _c
 }
 
-func (_c *MockIReviewUsecase_ReviewDiff_Call) Return(resp *models.ReviewDiffResponse, err errors.IError) *MockIReviewUsecase_ReviewDiff_Call {
-	_c.Call.Return(resp, err)
+func (_c *MockIReviewUsecase_GetReviewDetail_Call) Return(response models.GetReviewDetailResponse, errs errors.IError) *MockIReviewUsecase_GetReviewDetail_Call {
+	_c.Call.Return(response, errs)
 	return _c
 }
 
-func (_c *MockIReviewUsecase_ReviewDiff_Call) RunAndReturn(run func(ctx context.Context, req models.ReviewDiffRequest) (*models.ReviewDiffResponse, errors.IError)) *MockIReviewUsecase_ReviewDiff_Call {
+func (_c *MockIReviewUsecase_GetReviewDetail_Call) RunAndReturn(run func(ctx context.Context, request models.GetReviewDetailRequest) (models.GetReviewDetailResponse, errors.IError)) *MockIReviewUsecase_GetReviewDetail_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetReviewList provides a mock function for the type MockIReviewUsecase
+func (_mock *MockIReviewUsecase) GetReviewList(ctx context.Context, request models.GetReviewListRequest) (models.GetReviewListResponse, errors.IError) {
+	ret := _mock.Called(ctx, request)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetReviewList")
+	}
+
+	var r0 models.GetReviewListResponse
+	var r1 errors.IError
+	if returnFunc, ok := ret.Get(0).(func(context.Context, models.GetReviewListRequest) (models.GetReviewListResponse, errors.IError)); ok {
+		return returnFunc(ctx, request)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, models.GetReviewListRequest) models.GetReviewListResponse); ok {
+		r0 = returnFunc(ctx, request)
+	} else {
+		r0 = ret.Get(0).(models.GetReviewListResponse)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, models.GetReviewListRequest) errors.IError); ok {
+		r1 = returnFunc(ctx, request)
+	} else {
+		if ret.Get(1) != nil {
+			r1 = ret.Get(1).(errors.IError)
+		}
+	}
+	return r0, r1
+}
+
+// MockIReviewUsecase_GetReviewList_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetReviewList'
+type MockIReviewUsecase_GetReviewList_Call struct {
+	*mock.Call
+}
+
+// GetReviewList is a helper method to define mock.On call
+//   - ctx context.Context
+//   - request models.GetReviewListRequest
+func (_e *MockIReviewUsecase_Expecter) GetReviewList(ctx interface{}, request interface{}) *MockIReviewUsecase_GetReviewList_Call {
+	return &MockIReviewUsecase_GetReviewList_Call{Call: _e.mock.On("GetReviewList", ctx, request)}
+}
+
+func (_c *MockIReviewUsecase_GetReviewList_Call) Run(run func(ctx context.Context, request models.GetReviewListRequest)) *MockIReviewUsecase_GetReviewList_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 models.GetReviewListRequest
+		if args[1] != nil {
+			arg1 = args[1].(models.GetReviewListRequest)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockIReviewUsecase_GetReviewList_Call) Return(response models.GetReviewListResponse, errs errors.IError) *MockIReviewUsecase_GetReviewList_Call {
+	_c.Call.Return(response, errs)
+	return _c
+}
+
+func (_c *MockIReviewUsecase_GetReviewList_Call) RunAndReturn(run func(ctx context.Context, request models.GetReviewListRequest) (models.GetReviewListResponse, errors.IError)) *MockIReviewUsecase_GetReviewList_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// PostAnalyzedSourceCodeResult provides a mock function for the type MockIReviewUsecase
+func (_mock *MockIReviewUsecase) PostAnalyzedSourceCodeResult(ctx context.Context, request models.PostAnalyzedSourceCodeResultRequest) (models.PostAnalyzedSourceCodeResultResponse, errors.IError) {
+	ret := _mock.Called(ctx, request)
+
+	if len(ret) == 0 {
+		panic("no return value specified for PostAnalyzedSourceCodeResult")
+	}
+
+	var r0 models.PostAnalyzedSourceCodeResultResponse
+	var r1 errors.IError
+	if returnFunc, ok := ret.Get(0).(func(context.Context, models.PostAnalyzedSourceCodeResultRequest) (models.PostAnalyzedSourceCodeResultResponse, errors.IError)); ok {
+		return returnFunc(ctx, request)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, models.PostAnalyzedSourceCodeResultRequest) models.PostAnalyzedSourceCodeResultResponse); ok {
+		r0 = returnFunc(ctx, request)
+	} else {
+		r0 = ret.Get(0).(models.PostAnalyzedSourceCodeResultResponse)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, models.PostAnalyzedSourceCodeResultRequest) errors.IError); ok {
+		r1 = returnFunc(ctx, request)
+	} else {
+		if ret.Get(1) != nil {
+			r1 = ret.Get(1).(errors.IError)
+		}
+	}
+	return r0, r1
+}
+
+// MockIReviewUsecase_PostAnalyzedSourceCodeResult_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'PostAnalyzedSourceCodeResult'
+type MockIReviewUsecase_PostAnalyzedSourceCodeResult_Call struct {
+	*mock.Call
+}
+
+// PostAnalyzedSourceCodeResult is a helper method to define mock.On call
+//   - ctx context.Context
+//   - request models.PostAnalyzedSourceCodeResultRequest
+func (_e *MockIReviewUsecase_Expecter) PostAnalyzedSourceCodeResult(ctx interface{}, request interface{}) *MockIReviewUsecase_PostAnalyzedSourceCodeResult_Call {
+	return &MockIReviewUsecase_PostAnalyzedSourceCodeResult_Call{Call: _e.mock.On("PostAnalyzedSourceCodeResult", ctx, request)}
+}
+
+func (_c *MockIReviewUsecase_PostAnalyzedSourceCodeResult_Call) Run(run func(ctx context.Context, request models.PostAnalyzedSourceCodeResultRequest)) *MockIReviewUsecase_PostAnalyzedSourceCodeResult_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 models.PostAnalyzedSourceCodeResultRequest
+		if args[1] != nil {
+			arg1 = args[1].(models.PostAnalyzedSourceCodeResultRequest)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockIReviewUsecase_PostAnalyzedSourceCodeResult_Call) Return(response models.PostAnalyzedSourceCodeResultResponse, errs errors.IError) *MockIReviewUsecase_PostAnalyzedSourceCodeResult_Call {
+	_c.Call.Return(response, errs)
+	return _c
+}
+
+func (_c *MockIReviewUsecase_PostAnalyzedSourceCodeResult_Call) RunAndReturn(run func(ctx context.Context, request models.PostAnalyzedSourceCodeResultRequest) (models.PostAnalyzedSourceCodeResultResponse, errors.IError)) *MockIReviewUsecase_PostAnalyzedSourceCodeResult_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ProcessReview provides a mock function for the type MockIReviewUsecase
+func (_mock *MockIReviewUsecase) ProcessReview(ctx context.Context, request models.ProcessReviewRequest) (models.ProcessReviewResponse, errors.IError) {
+	ret := _mock.Called(ctx, request)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ProcessReview")
+	}
+
+	var r0 models.ProcessReviewResponse
+	var r1 errors.IError
+	if returnFunc, ok := ret.Get(0).(func(context.Context, models.ProcessReviewRequest) (models.ProcessReviewResponse, errors.IError)); ok {
+		return returnFunc(ctx, request)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, models.ProcessReviewRequest) models.ProcessReviewResponse); ok {
+		r0 = returnFunc(ctx, request)
+	} else {
+		r0 = ret.Get(0).(models.ProcessReviewResponse)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, models.ProcessReviewRequest) errors.IError); ok {
+		r1 = returnFunc(ctx, request)
+	} else {
+		if ret.Get(1) != nil {
+			r1 = ret.Get(1).(errors.IError)
+		}
+	}
+	return r0, r1
+}
+
+// MockIReviewUsecase_ProcessReview_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ProcessReview'
+type MockIReviewUsecase_ProcessReview_Call struct {
+	*mock.Call
+}
+
+// ProcessReview is a helper method to define mock.On call
+//   - ctx context.Context
+//   - request models.ProcessReviewRequest
+func (_e *MockIReviewUsecase_Expecter) ProcessReview(ctx interface{}, request interface{}) *MockIReviewUsecase_ProcessReview_Call {
+	return &MockIReviewUsecase_ProcessReview_Call{Call: _e.mock.On("ProcessReview", ctx, request)}
+}
+
+func (_c *MockIReviewUsecase_ProcessReview_Call) Run(run func(ctx context.Context, request models.ProcessReviewRequest)) *MockIReviewUsecase_ProcessReview_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 models.ProcessReviewRequest
+		if args[1] != nil {
+			arg1 = args[1].(models.ProcessReviewRequest)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockIReviewUsecase_ProcessReview_Call) Return(response models.ProcessReviewResponse, errs errors.IError) *MockIReviewUsecase_ProcessReview_Call {
+	_c.Call.Return(response, errs)
+	return _c
+}
+
+func (_c *MockIReviewUsecase_ProcessReview_Call) RunAndReturn(run func(ctx context.Context, request models.ProcessReviewRequest) (models.ProcessReviewResponse, errors.IError)) *MockIReviewUsecase_ProcessReview_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// UpdateCheckStatus provides a mock function for the type MockIReviewUsecase
+func (_mock *MockIReviewUsecase) UpdateCheckStatus(ctx context.Context, request models.UpdateCheckStatusRequest) (models.UpdateCheckStatusResponse, errors.IError) {
+	ret := _mock.Called(ctx, request)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpdateCheckStatus")
+	}
+
+	var r0 models.UpdateCheckStatusResponse
+	var r1 errors.IError
+	if returnFunc, ok := ret.Get(0).(func(context.Context, models.UpdateCheckStatusRequest) (models.UpdateCheckStatusResponse, errors.IError)); ok {
+		return returnFunc(ctx, request)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, models.UpdateCheckStatusRequest) models.UpdateCheckStatusResponse); ok {
+		r0 = returnFunc(ctx, request)
+	} else {
+		r0 = ret.Get(0).(models.UpdateCheckStatusResponse)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, models.UpdateCheckStatusRequest) errors.IError); ok {
+		r1 = returnFunc(ctx, request)
+	} else {
+		if ret.Get(1) != nil {
+			r1 = ret.Get(1).(errors.IError)
+		}
+	}
+	return r0, r1
+}
+
+// MockIReviewUsecase_UpdateCheckStatus_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateCheckStatus'
+type MockIReviewUsecase_UpdateCheckStatus_Call struct {
+	*mock.Call
+}
+
+// UpdateCheckStatus is a helper method to define mock.On call
+//   - ctx context.Context
+//   - request models.UpdateCheckStatusRequest
+func (_e *MockIReviewUsecase_Expecter) UpdateCheckStatus(ctx interface{}, request interface{}) *MockIReviewUsecase_UpdateCheckStatus_Call {
+	return &MockIReviewUsecase_UpdateCheckStatus_Call{Call: _e.mock.On("UpdateCheckStatus", ctx, request)}
+}
+
+func (_c *MockIReviewUsecase_UpdateCheckStatus_Call) Run(run func(ctx context.Context, request models.UpdateCheckStatusRequest)) *MockIReviewUsecase_UpdateCheckStatus_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 models.UpdateCheckStatusRequest
+		if args[1] != nil {
+			arg1 = args[1].(models.UpdateCheckStatusRequest)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockIReviewUsecase_UpdateCheckStatus_Call) Return(response models.UpdateCheckStatusResponse, errs errors.IError) *MockIReviewUsecase_UpdateCheckStatus_Call {
+	_c.Call.Return(response, errs)
+	return _c
+}
+
+func (_c *MockIReviewUsecase_UpdateCheckStatus_Call) RunAndReturn(run func(ctx context.Context, request models.UpdateCheckStatusRequest) (models.UpdateCheckStatusResponse, errors.IError)) *MockIReviewUsecase_UpdateCheckStatus_Call {
 	_c.Call.Return(run)
 	return _c
 }

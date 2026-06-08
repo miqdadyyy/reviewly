@@ -35,7 +35,7 @@ func NewAnthropicService(baseURL, apiKey, defaultModel string) llm.ILLMService {
 func (s *AnthropicService) Complete(
 	ctx context.Context,
 	req llmsm.CompletionRequest,
-) (*llmsm.CompletionResult, errors.IError) {
+) (result *llmsm.CompletionResult, errs errors.IError) {
 	body := s.buildRequest(req, false)
 
 	var out llmsm.AnthropicResponse
@@ -50,8 +50,8 @@ func (s *AnthropicService) Complete(
 			Post("/messages")
 	}
 
-	if ierr := doJSONWithRetry(ctx, call, &out); ierr != nil {
-		return nil, ierr
+	if errs = doJSONWithRetry(ctx, call, &out); errs != nil {
+		return nil, errs
 	}
 
 	content := firstAnthropicText(out.Content)
@@ -75,19 +75,51 @@ func (s *AnthropicService) StreamComplete(
 	ctx context.Context,
 	req llmsm.CompletionRequest,
 	onChunk llm.StreamHandler,
-) (*llmsm.CompletionResult, errors.IError) {
-	result, ierr := s.Complete(ctx, req)
-	if ierr != nil {
-		return nil, ierr
+) (result *llmsm.CompletionResult, errs errors.IError) {
+	result, errs = s.Complete(ctx, req)
+	if errs != nil {
+		return nil, errs
 	}
 
-	if ierr := emitStream(onChunk, result); ierr != nil {
-		return nil, ierr
+	if errs := emitStream(onChunk, result); errs != nil {
+		return nil, errs
 	}
 	return result, nil
 }
 
-func (s *AnthropicService) buildRequest(req llmsm.CompletionRequest, stream bool) llmsm.AnthropicRequest {
+func (s *AnthropicService) ListModels(ctx context.Context) (models []string, errs errors.IError) {
+	var out llmsm.AnthropicModelsResponse
+	call := func() (*client.Response, error) {
+		return s.http.R().
+			SetContext(ctx).
+			SetTimeout(constant.LLMRequestTimeout).
+			SetHeader("x-api-key", s.apiKey).
+			SetHeader("anthropic-version", constant.LLMAnthropicVersion).
+			Get("/models")
+	}
+
+	if errs = doJSONWithRetry(ctx, call, &out); errs != nil {
+		return nil, errs
+	}
+
+	models = make([]string, 0, len(out.Data))
+	for _, m := range out.Data {
+		if m.ID != "" {
+			models = append(models, m.ID)
+		}
+	}
+
+	if len(models) == 0 {
+		return nil, errors.New(fiber.StatusBadGateway, errors.ErrLLMNoModelsAvailable)
+	}
+
+	return models, nil
+}
+
+func (s *AnthropicService) buildRequest(
+	req llmsm.CompletionRequest,
+	stream bool,
+) llmsm.AnthropicRequest {
 	messages := make([]llmsm.AnthropicReqMessage, 0, len(req.Messages))
 	for _, m := range req.Messages {
 		messages = append(messages, llmsm.AnthropicReqMessage(m))

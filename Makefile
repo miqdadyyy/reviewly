@@ -1,6 +1,6 @@
 REPO = github.com/miqdadyyy
 
-.PHONY: run cli build-cli wire lint coverage-clear coverage-total coverage-test cover mod migrate-up migrate-down migrate-status migrate-reset swag
+.PHONY: run cli build build-cli build-web wire lint coverage-clear coverage-total coverage-test cover mod migrate-up migrate-down migrate-status migrate-reset swag
 
 # Run all services concurrently (HTTP + worker + cron)
 run:
@@ -9,8 +9,13 @@ run:
 cli:
 	GOPRIVATE=${REPO} go run ./cmd/cli/
 
-build:
+build: build-web build-cli
+
+build-cli:
 	GOPRIVATE=${REPO} go build -o ./bin/cli ./cmd/cli/
+
+build-web:
+	cd web && bun install && bun run build
 
 wire:
 	wire gen ./...

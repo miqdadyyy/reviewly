@@ -10,23 +10,26 @@ import (
 	"github.com/google/wire"
 	"github.com/miqdadyyy/reviewly/cmd/cli/runner"
 	"github.com/miqdadyyy/reviewly/internal/handler/cli"
-	"github.com/miqdadyyy/reviewly/internal/handler/cron"
 	"github.com/miqdadyyy/reviewly/internal/handler/http"
 	"github.com/miqdadyyy/reviewly/internal/handler/worker"
 	http2 "github.com/miqdadyyy/reviewly/internal/middleware/http"
 	"github.com/miqdadyyy/reviewly/internal/pkg/provider"
 	"github.com/miqdadyyy/reviewly/internal/pkg/repository"
-	implementation9 "github.com/miqdadyyy/reviewly/internal/repository/aiprompttemplate/implementation"
-	implementation5 "github.com/miqdadyyy/reviewly/internal/repository/connectedrepo/implementation"
 	"github.com/miqdadyyy/reviewly/internal/repository/example/implementation"
-	implementation4 "github.com/miqdadyyy/reviewly/internal/repository/provider/implementation"
-	implementation10 "github.com/miqdadyyy/reviewly/internal/services/llm/implementation"
-	implementation3 "github.com/miqdadyyy/reviewly/internal/services/vcs/implementation"
-	implementation8 "github.com/miqdadyyy/reviewly/internal/usecase/aiconnector/implementation"
+	implementation14 "github.com/miqdadyyy/reviewly/internal/repository/overview/implementation"
+	implementation3 "github.com/miqdadyyy/reviewly/internal/repository/provider/implementation"
+	implementation5 "github.com/miqdadyyy/reviewly/internal/repository/repository/implementation"
+	implementation7 "github.com/miqdadyyy/reviewly/internal/repository/review/implementation"
+	implementation6 "github.com/miqdadyyy/reviewly/internal/repository/setting/implementation"
+	implementation4 "github.com/miqdadyyy/reviewly/internal/services/git/implementation"
+	implementation9 "github.com/miqdadyyy/reviewly/internal/services/llm/implementation"
+	implementation8 "github.com/miqdadyyy/reviewly/internal/services/review/implementation"
 	implementation2 "github.com/miqdadyyy/reviewly/internal/usecase/example/implementation"
-	implementation7 "github.com/miqdadyyy/reviewly/internal/usecase/prfetcher/implementation"
-	implementation6 "github.com/miqdadyyy/reviewly/internal/usecase/repo/implementation"
-	implementation11 "github.com/miqdadyyy/reviewly/internal/usecase/review/implementation"
+	implementation11 "github.com/miqdadyyy/reviewly/internal/usecase/git/implementation"
+	implementation12 "github.com/miqdadyyy/reviewly/internal/usecase/llm_provider/implementation"
+	implementation15 "github.com/miqdadyyy/reviewly/internal/usecase/overview/implementation"
+	implementation10 "github.com/miqdadyyy/reviewly/internal/usecase/review/implementation"
+	implementation13 "github.com/miqdadyyy/reviewly/internal/usecase/setting/implementation"
 )
 
 // Injectors from wire.go:
@@ -42,21 +45,24 @@ func InitApp() *runner.App {
 	baseRepository := repository.NewBaseRepository(db, iEncryptionProvider)
 	iExampleRepository := implementation.NewExampleRepository(baseRepository)
 	iExampleUsecase := implementation2.NewExampleUsecase(iExampleRepository, iPubSub)
-	ivcsFactory := implementation3.NewVCSFactory()
-	iProviderRepository := implementation4.NewProviderRepository(baseRepository)
-	iConnectedRepoRepository := implementation5.NewConnectedRepoRepository(baseRepository)
-	iRepoUsecase := implementation6.NewRepoUsecase(config, ivcsFactory, iProviderRepository, iConnectedRepoRepository)
-	iCache := provider.ProvideCache(config)
-	iprFetcherUsecase := implementation7.NewPRFetcherUsecase(ivcsFactory, iProviderRepository, iConnectedRepoRepository, iCache)
-	iaiConnectorUsecase := implementation8.NewAIConnectorUsecase(iProviderRepository)
-	iPromptTemplateRepository := implementation9.NewPromptTemplateRepository(baseRepository)
-	illmFactory := implementation10.NewLLMFactory()
-	iReviewUsecase := implementation11.NewReviewUsecase(iProviderRepository, iPromptTemplateRepository, illmFactory, iPubSub)
-	handler := http.NewHandler(config, logger, flaggo, validator, iExampleUsecase, iRepoUsecase, iprFetcherUsecase, iaiConnectorUsecase, iReviewUsecase)
-	workerHandler := worker.NewHandler(logger, iExampleUsecase, iReviewUsecase)
-	cronHandler := cron.NewHandler(logger, iExampleUsecase)
-	cliHandler := cli.NewHandler(logger, iExampleUsecase)
 	ijwtClient := provider.ProvideJWTClient(config)
+	iProviderRepository := implementation3.NewProviderRepository(baseRepository)
+	iGitFactory := implementation4.NewGitFactory(iProviderRepository)
+	iRepository := implementation5.NewRepository(baseRepository)
+	iSettingRepository := implementation6.NewSettingRepository(baseRepository)
+	iReviewRepository := implementation7.NewReviewRepository(baseRepository)
+	iReviewResultItemRepository := implementation7.NewReviewResultItemRepository(baseRepository)
+	iReviewMethodServiceFactory := implementation8.NewReviewMethodFactory(iPubSub, iSettingRepository)
+	illmFactory := implementation9.NewLLMFactory()
+	iReviewUsecase := implementation10.NewReviewUsecase(config, iPubSub, iProviderRepository, iRepository, iSettingRepository, iReviewRepository, iReviewResultItemRepository, iReviewMethodServiceFactory, iGitFactory, illmFactory)
+	iGitUsecase := implementation11.NewGitUsecase(config, ijwtClient, iGitFactory, iProviderRepository, iRepository, iSettingRepository, iReviewUsecase)
+	illmProviderUsecase := implementation12.NewLLMProviderUsecase(iProviderRepository, iSettingRepository, illmFactory)
+	iSettingUsecase := implementation13.NewSettingUsecase(db, iSettingRepository)
+	iOverviewRepository := implementation14.NewOverviewRepository(baseRepository)
+	iOverviewUsecase := implementation15.NewOverviewUsecase(iOverviewRepository, iProviderRepository, iRepository, iReviewRepository, iSettingRepository)
+	handler := http.NewHandler(config, logger, flaggo, validator, iExampleUsecase, iGitUsecase, illmProviderUsecase, iReviewUsecase, iSettingUsecase, iOverviewUsecase, iGitFactory)
+	workerHandler := worker.NewHandler(logger, iExampleUsecase, iReviewUsecase)
+	cliHandler := cli.NewHandler(logger, iExampleUsecase)
 	httpMiddleware := http2.NewHttpMiddleware(ijwtClient)
 	app := &runner.App{
 		Config:         config,
@@ -64,7 +70,6 @@ func InitApp() *runner.App {
 		Flaggo:         flaggo,
 		HTTPHandler:    handler,
 		WorkerHandler:  workerHandler,
-		CronHandler:    cronHandler,
 		CLIHandler:     cliHandler,
 		HTTPMiddleware: httpMiddleware,
 	}
@@ -76,16 +81,16 @@ func InitApp() *runner.App {
 var (
 	PkgSet = wire.NewSet(provider.ProvideConfig, provider.ProvideValidator, provider.ProvideDatabase, provider.ProvidePubSub, provider.ProvideAppLogger, provider.ProvideEncryptionProvider, provider.ProvideJWTClient, provider.ProvideFlaggo, provider.ProvideCache, repository.NewBaseRepository)
 
-	ServiceSet = wire.NewSet(implementation3.NewVCSFactory, implementation10.NewLLMFactory)
+	ServiceSet = wire.NewSet(implementation4.NewGitFactory, implementation9.NewLLMFactory, implementation8.NewReviewMethodFactory)
 
-	RepoSet = wire.NewSet(implementation.NewExampleRepository, implementation4.NewProviderRepository, implementation5.NewConnectedRepoRepository, implementation9.NewPromptTemplateRepository)
+	RepoSet = wire.NewSet(implementation.NewExampleRepository, implementation14.NewOverviewRepository, implementation3.NewProviderRepository, implementation5.NewRepository, implementation7.NewReviewRepository, implementation7.NewReviewResultItemRepository, implementation6.NewSettingRepository)
 
-	UsecaseSet = wire.NewSet(implementation2.NewExampleUsecase, implementation6.NewRepoUsecase, implementation8.NewAIConnectorUsecase, implementation11.NewReviewUsecase, implementation7.NewPRFetcherUsecase)
+	UsecaseSet = wire.NewSet(implementation2.NewExampleUsecase, implementation11.NewGitUsecase, implementation12.NewLLMProviderUsecase, implementation15.NewOverviewUsecase, implementation10.NewReviewUsecase, implementation13.NewSettingUsecase)
 
 	AllSet = wire.NewSet(
 		PkgSet,
 		ServiceSet,
 		RepoSet,
-		UsecaseSet, http.NewHandler, worker.NewHandler, cron.NewHandler, cli.NewHandler, http2.NewHttpMiddleware, wire.Struct(new(runner.App), "*"),
+		UsecaseSet, http.NewHandler, worker.NewHandler, cli.NewHandler, http2.NewHttpMiddleware, wire.Struct(new(runner.App), "*"),
 	)
 )

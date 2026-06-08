@@ -13,11 +13,11 @@ import (
 )
 
 func TestHandleExample(t *testing.T) {
-	app, handler, exampleUsecase, _ := newTestApp(t)
-	app.Get("/example", handler.HandleExample)
-	exampleUsecase.On("TestExample", mock.Anything).Return()
+	ta := newTestApp(t)
+	ta.app.Get("/example", ta.handler.HandleExample)
+	ta.exampleUsecase.On("TestExample", mock.Anything).Return()
 
-	resp := performRequest(t, app, http.MethodGet, "/example", nil, "")
+	resp := performRequest(t, ta.app, http.MethodGet, "/example", nil, "")
 
 	assert.Equal(t, fiber.StatusOK, resp.StatusCode)
 }
@@ -48,11 +48,11 @@ func TestHandleExampleSuccess(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			app, handler, exampleUsecase, _ := newTestApp(t)
-			app.Get("/example/success", handler.HandleExampleSuccess)
-			tt.mock(exampleUsecase)
+			ta := newTestApp(t)
+			ta.app.Get("/example/success", ta.handler.HandleExampleSuccess)
+			tt.mock(ta.exampleUsecase)
 
-			resp := performRequest(t, app, http.MethodGet, "/example/success", nil, "")
+			resp := performRequest(t, ta.app, http.MethodGet, "/example/success", nil, "")
 
 			assert.Equal(t, tt.wantStatus, resp.StatusCode)
 		})
@@ -60,12 +60,12 @@ func TestHandleExampleSuccess(t *testing.T) {
 }
 
 func TestHandleExampleBadRequest(t *testing.T) {
-	app, handler, exampleUsecase, _ := newTestApp(t)
-	app.Get("/example/bad-request", handler.HandleExampleBadRequest)
-	exampleUsecase.On("TestHttpBadRequest", mock.Anything).
+	ta := newTestApp(t)
+	ta.app.Get("/example/bad-request", ta.handler.HandleExampleBadRequest)
+	ta.exampleUsecase.On("TestHttpBadRequest", mock.Anything).
 		Return(errors.New(fiber.StatusBadRequest, stderrors.New("bad request")))
 
-	resp := performRequest(t, app, http.MethodGet, "/example/bad-request", nil, "")
+	resp := performRequest(t, ta.app, http.MethodGet, "/example/bad-request", nil, "")
 
 	assert.Equal(t, fiber.StatusBadRequest, resp.StatusCode)
 }

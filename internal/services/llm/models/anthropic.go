@@ -31,4 +31,12 @@ type (
 		Content    []AnthropicContentBlock `json:"content"`
 		Usage      AnthropicUsage          `json:"usage"`
 	}
+
+	AnthropicModel struct {
+		ID string `json:"id"`
+	}
+
+	AnthropicModelsResponse struct {
+		Data []AnthropicModel `json:"data"`
+	}
 )

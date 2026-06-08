@@ -239,7 +239,12 @@ func (ps *NATSJetStreamPubSub) Stop(ctx context.Context) error {
 }
 
 func NewNATSJetStreamPubSub(cfg config.Config) pubsub.IPubSub {
-	conn, err := nats.Connect(cfg.WorkerApp.NATS.URL)
+	conn, err := nats.Connect(
+		cfg.WorkerApp.NATS.URL,
+		nats.RetryOnFailedConnect(true),
+		nats.MaxReconnects(-1),
+		nats.ReconnectWait(time.Second),
+	)
 	if err != nil {
 		panic(err)
 	}
