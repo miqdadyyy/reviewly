@@ -1,47 +1,62 @@
 # CLAUDE.md
 
-Development guide and conventions for the Go Project Template.
+Development guide and conventions for **Reviewly** — an AI-powered code review platform.
+
+Reviewly connects to Git providers (GitHub/GitLab/Bitbucket), receives pull-request webhooks, reviews diffs with a configurable LLM connector, and posts provider-native inline comments, a summary comment, and a merge-gate check. It ships as a single `cli` binary running the HTTP API + background worker + embedded NATS, plus a React/Vite dashboard served from `./web/dist`.
 
 ## Build & Run
 
 ```bash
-make mod              # Download dependencies
-make wire             # Generate Wire DI code (run after changing wire.go)
-make run              # Start HTTP + worker + cron together
-make cli              # Run CLI commands
+make mod              # Download Go dependencies
+make wire             # Generate Wire DI code (run after changing cmd/cli/wire.go)
+make run              # Start HTTP + worker + embedded NATS together
+make cli              # Run the CLI (no args -> shows available commands)
+make build            # Build frontend (bun) AND cli binary
+make build-cli        # Build Go binary only -> ./bin/cli
+make build-web        # Build frontend only -> web/dist
 make lint             # Run golangci-lint
 make cover            # Run tests with coverage
-make proto-gen        # Generate protobuf Go code
+make mock             # Regenerate mocks (mockery)
 ```
 
 Direct CLI lifecycle commands:
 
 ```bash
-go run ./cmd/cli/ start              # Start background runtime
-go run ./cmd/cli/ start --foreground # Start attached runtime
+go run ./cmd/cli/ start              # Start background (daemonized) runtime
+go run ./cmd/cli/ start --foreground # Start attached runtime (HTTP + worker + NATS)
 go run ./cmd/cli/ stop               # Stop background runtime
 go run ./cmd/cli/ restart            # Restart background runtime
-go run ./cmd/cli/ status             # Show PID, uptime, CPU, memory, HTTP/Cron/Worker status
+go run ./cmd/cli/ status             # Show PID, uptime, CPU, memory, service status
 ```
+
+`start` boots NATS, HTTP, and the worker concurrently via `errgroup` with fail-fast semantics; if one fails the others shut down gracefully. `SIGINT`/`SIGTERM` triggers the same clean shutdown. There is **no cron service** in the current runtime.
 
 ## Project Layout
 
 ```
-cmd/cli/wire.go         Unified Wire provider sets for CLI + HTTP + worker + cron
+cmd/cli/main.go         CLI entrypoint (urfave/cli v2)
+cmd/cli/wire.go         Unified Wire provider sets (CLI + HTTP + worker)
 cmd/cli/wire_gen.go     Generated Wire code — DO NOT EDIT manually
-cmd/cli/commands/       CLI command implementations (`start`, `stop`, `restart`, `status`, etc.)
-cmd/cli/runner/         Runtime orchestration, daemon helpers, status collection
+cmd/cli/command.go      CLI command registration/aggregation
+cmd/cli/commands/       CLI command implementations (start/stop/restart, status, example)
+cmd/cli/runner/         Runtime orchestration (RunAll), HTTP/worker/NATS runners, daemon, status
 cmd/cli/ui/             Lip Gloss terminal rendering helpers
-internal/handler/       Transport layer (one subdir per transport)
+cmd/http/routes/        Fiber route registration per domain
+internal/handler/       Transport layer (http, worker, cli)
 internal/usecase/       Business logic layer
-internal/repository/    Data access layer
+internal/repository/    Data access layer (GORM)
+internal/services/      External integrations behind factory interfaces (git, llm, review, project_management)
 internal/entity/        Domain entities and shared response models
 internal/constant/      Application-wide constants
-internal/middleware/     Middleware per transport
-internal/pkg/           Internal shared packages (config, errors, log, pubsub, etc.)
+internal/middleware/    Middleware per transport (http, cron)
+internal/pkg/           Internal shared packages (config, errors, log, pubsub, response, validator,
+                        repository, provider, cache, encryption, jwt, mask, graceful, str, storage)
 config/                 YAML config files (loaded by APP_ENV, default: local)
-tools/migrations/       Database migration files (golang-migrate format)
+web/                    React + Vite + shadcn/ui dashboard (served from web/dist)
+docs/                   Design specs and implementation plans
 ```
+
+> Database schema is managed via **GORM `AutoMigrate`** in `internal/pkg/provider/database.go`. There are **no SQL migration files** and no `tools/migrations/` directory.
 
 ## Architecture Conventions
 
@@ -49,11 +64,13 @@ tools/migrations/       Database migration files (golang-migrate format)
 
 ```
 Handler → Usecase → Repository
+                 ↘  Service (external: VCS / LLM / review-method)
 ```
 
 - **Handler**: Transport-specific request handling. Never contains business logic.
-- **Usecase**: Business rules. Depends on repository interfaces, never on concrete implementations.
-- **Repository**: Data access. Depends on GORM and base repository utilities.
+- **Usecase**: Business rules. Depends on repository and service interfaces, never on concrete implementations.
+- **Repository**: Data access. Embeds the shared `BaseRepository` and uses GORM.
+- **Service**: External integrations (Git providers, LLMs, review strategies) behind **factory interfaces** so each provider has one swappable implementation.
 
 All layers communicate through **interfaces**. Dependencies are injected via Google Wire at compile time.
 
@@ -65,28 +82,37 @@ All layers communicate through **interfaces**. Dependencies are injected via Goo
 4. **Define the usecase interface** in `internal/usecase/<domain>/interface.go`
 5. **Create usecase request/response models** in `internal/usecase/<domain>/models/`
 6. **Implement the usecase** in `internal/usecase/<domain>/implementation/`
-7. **Create handlers** in `internal/handler/<transport>/` (e.g., `internal/handler/http/`)
-8. **Register routes/services** in `cmd/cli/runner/` or shared route packages (for example `cmd/http/routes/`)
-9. **Wire it up** — add providers to `cmd/cli/wire.go` and run `make wire`
+7. **(Optional) Add an external service** in `internal/services/<service>/` with a factory + interface in `interface.go` and implementation in `implementation/`
+8. **Create handlers** in `internal/handler/<transport>/` (e.g., `internal/handler/http/`)
+9. **Register routes** in `cmd/http/routes/<domain>.go` and wire the group in `cmd/cli/runner/http.go`
+10. **Register any new GORM model** for AutoMigrate in `internal/pkg/provider/database.go`
+11. **Wire it up** — add providers to the appropriate set in `cmd/cli/wire.go` and run `make wire`
 
 ### Interface Naming
 
-- Interfaces are prefixed with `I`: `IExampleUsecase`, `IExampleRepository`, `IPubSub`, `IJWTClient`
+- Interfaces are prefixed with `I`: `IReviewUsecase`, `IProviderRepository`, `IGitService`, `IGitFactory`, `IPubSub`, `IJWTClient`
 - Interface files are always named `interface.go` in the domain package root
 - Implementations live in a sibling `implementation/` directory
+- Factories (services) follow `IXxxFactory` with a `ForProvider`/`ForMethod` selector returning `IXxxService`
 
 ### Constructor Pattern
 
 All constructors follow `NewXxx(deps...) InterfaceType`:
 
 ```go
-func NewExampleUsecase(
-    exampleRepository examplerp.IExampleRepository,
+func NewReviewUsecase(
+    providerRepository providerrp.IProviderRepository,
+    reviewRepository reviewrp.IReviewRepository,
+    gitFactory gitsvc.IGitFactory,
+    llmFactory llmsvc.ILLMFactory,
     pubsubClient pubsub.IPubSub,
-) exampleuc.IExampleUsecase {
-    return &ExampleUsecase{
-        exampleRepository: exampleRepository,
-        pubsubClient:      pubsubClient,
+) reviewuc.IReviewUsecase {
+    return &ReviewUsecase{
+        providerRepository: providerRepository,
+        reviewRepository:   reviewRepository,
+        gitFactory:         gitFactory,
+        llmFactory:         llmFactory,
+        pubsubClient:       pubsubClient,
     }
 }
 ```
@@ -132,20 +158,42 @@ func (h *Handler) HandleCreateThing(ctx fiber.Ctx) error {
 - Usecases should assume handler-level validation already ran. Do not duplicate `required`, empty-string, or basic shape validation in usecases.
 - Usecases should only enforce business rules and invariants that cannot be expressed as request validation tags.
 
+### Routes
+
+Routes are registered per domain in `cmd/http/routes/<domain>.go` and grouped under `/api/v1` in `cmd/cli/runner/http.go`:
+
+```go
+// cmd/http/routes/review.go
+func InitReviewRouter(router fiber.Router, h *http.Handler) {
+    router.Get("/", h.HandleGetReviewList)
+    router.Get("/:id", h.HandleGetReviewDetail)
+}
+
+// cmd/cli/runner/http.go
+reviewRouter := apiV1.Group("/reviews")
+routes.InitReviewRouter(reviewRouter, app.HTTPHandler)
+```
+
+The dashboard SPA is served at `/web/*` from `./web/dist`. Inbound VCS webhooks land at `POST /api/v1/git/webhook/:provider`.
+
 ### Constants
 
 All application constants belong under `internal/constant/`.
 
 - Do **not** define `const` values in service, usecase, or repository packages.
-- Group constants by domain/purpose, for example:
-  - `internal/constant/provider.go` — provider categories, provider types, provider auth modes
-  - `internal/constant/repo.go` — repo usecase constants
-  - `internal/constant/vcs.go` — VCS URLs, timeouts, paging, normalized VCS enum values
+- Group constants by domain/purpose. Current files include:
+  - `internal/constant/provider.go` — provider categories (`vcs`/`ai`/`project_management`), types (`github`, `openai`, ...), auth modes
+  - `internal/constant/git.go` — Git/VCS URLs, timeouts, paging, webhook event/check enums, status codes (`200` active)
+  - `internal/constant/llm.go` — LLM defaults (base URLs, models, retries/backoff, token heuristics)
+  - `internal/constant/review.go` — review methods, severities, statuses, default prompts
+  - `internal/constant/setting.go` — setting types and keys
+  - `internal/constant/pubsub.go` — topic/channel names
+  - `internal/constant/worker.go` — worker provider names (`nats`, ...)
   - `internal/constant/context.go` — context keys
 - Service/usecase/repository code should reference constants via the `constant` package:
 
 ```go
-time.Now().Add(constant.RepoOAuthStateTTL)
+time.Now().Add(constant.GitOAuthStateTTL)
 if provider.Type == constant.ProviderTypeGitHub { ... }
 ```
 
@@ -156,30 +204,42 @@ When importing domain packages, rename them using the pattern `<domain><layer><s
 **Usecase layer** (`uc`):
 
 ```
-internal/usecase/example/                  → exampleuc
-internal/usecase/example/models/           → exampleucm
-internal/usecase/example/implementation/   → exampleuci
+internal/usecase/review/                  → reviewuc
+internal/usecase/review/models/           → reviewucm
+internal/usecase/review/implementation/   → reviewuci
 ```
 
 **Repository layer** (`rp`):
 
 ```
-internal/repository/example/               → examplerp
-internal/repository/example/models/        → examplerpm
-internal/repository/example/implementation/→ examplerpi
+internal/repository/provider/               → providerrp
+internal/repository/provider/models/        → providerrpm
+internal/repository/provider/implementation/→ providerrpi
+```
+
+**Service layer** (`sv`):
+
+```
+internal/services/git/               → gitsvc (or gitsv)
+internal/services/git/models/        → gitsm
+internal/services/git/implementation/→ gitsvi
 ```
 
 Full import example:
 
 ```go
 import (
-    examplerp  "github.com/miqdadyyy/reviewly/internal/repository/example"
-    examplerpm "github.com/miqdadyyy/reviewly/internal/repository/example/models"
-    examplerpi "github.com/miqdadyyy/reviewly/internal/repository/example/implementation"
+    providerrp  "github.com/miqdadyyy/reviewly/internal/repository/provider"
+    providerrpm "github.com/miqdadyyy/reviewly/internal/repository/provider/models"
+    providerrpi "github.com/miqdadyyy/reviewly/internal/repository/provider/implementation"
 
-    exampleuc  "github.com/miqdadyyy/reviewly/internal/usecase/example"
-    exampleucm "github.com/miqdadyyy/reviewly/internal/usecase/example/models"
-    exampleuci "github.com/miqdadyyy/reviewly/internal/usecase/example/implementation"
+    reviewuc  "github.com/miqdadyyy/reviewly/internal/usecase/review"
+    reviewucm "github.com/miqdadyyy/reviewly/internal/usecase/review/models"
+    reviewuci "github.com/miqdadyyy/reviewly/internal/usecase/review/implementation"
+
+    gitsvc "github.com/miqdadyyy/reviewly/internal/services/git"
+    gitsm  "github.com/miqdadyyy/reviewly/internal/services/git/models"
+    gitsvi "github.com/miqdadyyy/reviewly/internal/services/git/implementation"
 
     httpmiddleware "github.com/miqdadyyy/reviewly/internal/middleware/http"
     httphandler    "github.com/miqdadyyy/reviewly/internal/handler/http"
@@ -188,11 +248,11 @@ import (
 
 Summary table:
 
-| Directory level    | Usecase suffix | Repository suffix |
-|--------------------|----------------|-------------------|
-| `<domain>/`        | `uc`           | `rp`              |
-| `<domain>/models/` | `ucm`          | `rpm`             |
-| `<domain>/implementation/` | `uci`  | `rpi`             |
+| Directory level            | Usecase | Repository | Service       |
+|----------------------------|---------|------------|---------------|
+| `<domain>/`                | `uc`    | `rp`       | `svc` / `sv`  |
+| `<domain>/models/`         | `ucm`   | `rpm`      | `sm`          |
+| `<domain>/implementation/` | `uci`   | `rpi`      | `svi`         |
 
 ## Error Handling
 
@@ -212,12 +272,14 @@ errors.New(fiber.StatusBadRequest, errors.ErrUnsupportedProvider)
 
 Usecases return `errors.IError` (not stdlib `error`). Handlers use `err.GetHttpCode()` and `err.GetMessage()` for response formatting.
 
-Custom reusable errors must be declared in `internal/pkg/errors/constant.go`:
+Custom reusable errors must be declared in `internal/pkg/errors/constant.go` (stdlib `errors.New`):
 
 ```go
 var (
     ErrUnsupportedProvider = errors.New("unsupported provider type")
     ErrProviderNotFound    = errors.New("provider not found")
+    ErrConnectorNotFound   = errors.New("ai connector not found")
+    ErrPullRequestNotFound = errors.New("pull request not found")
 )
 ```
 
@@ -284,21 +346,51 @@ Response JSON shape:
 
 - Config structs: `internal/pkg/config/entity.go`
 - Config loader: `internal/pkg/config/config.go` (Viper-based)
-- Config files: `config/<env>.yaml`
+- Config files: `config/<env>.yaml` (`local.yaml`, `production.yaml`)
 - `APP_ENV` selects the config file (default: `local`)
 - Environment variables override config via double-underscore notation (`DATABASE__DSN`)
 - `-config` flag overrides the config file path entirely
 
+Top-level sections: `app`, `database`, `http_app`, `worker_app`, `flaggo`, `redis`, `storage`, `jwt`, `encryption`, `oauth`, `log`.
+
+> Provider credentials, LLM API keys, and OAuth secrets are **not** stored in YAML — they live encrypted in the database (`providers.metadata`, AES-encrypted with `encryption.database_iv_key`).
+
 ## Wire (Dependency Injection)
 
-The project now uses a unified `cmd/cli/wire.go` graph for CLI, HTTP, worker, and cron handlers:
+The project uses a unified `cmd/cli/wire.go` graph for CLI, HTTP, and worker handlers. Providers are grouped into sets:
 
 ```go
 var (
-    PkgSet     = wire.NewSet(provider.ProvideConfig, provider.ProvidePubSub, provider.ProvideAppLogger)
-    RepoSet    = wire.NewSet(examplerpi.NewExampleRepository)
-    UsecaseSet = wire.NewSet(exampleuci.NewExampleUsecase)
-    AllSet     = wire.NewSet(PkgSet, RepoSet, UsecaseSet, httphandler.NewHandler, workerhandler.NewHandler, cronhandler.NewHandler, clihandler.NewHandler)
+    PkgSet = wire.NewSet(
+        provider.ProvideConfig,
+        provider.ProvideValidator,
+        provider.ProvideDatabase,
+        provider.ProvidePubSub,
+        provider.ProvideAppLogger,
+        provider.ProvideEncryptionProvider,
+        provider.ProvideJWTClient,
+        provider.ProvideFlaggo,
+        provider.ProvideCache,
+        pkgrepository.NewBaseRepository,
+    )
+
+    ServiceSet = wire.NewSet(
+        gitsvi.NewGitFactory,
+        llmsvi.NewLLMFactory,
+        reviewsvi.NewReviewMethodFactory,
+    )
+
+    RepoSet = wire.NewSet(/* ...NewXxxRepository */)
+    UsecaseSet = wire.NewSet(/* ...NewXxxUsecase */)
+
+    AllSet = wire.NewSet(
+        PkgSet, ServiceSet, RepoSet, UsecaseSet,
+        httphandler.NewHandler,
+        workerhandler.NewHandler,
+        clihandler.NewHandler,
+        httpmiddleware.NewHttpMiddleware,
+        wire.Struct(new(runner.App), "*"),
+    )
 )
 ```
 
@@ -308,20 +400,17 @@ After modifying `wire.go`, always run `make wire` to regenerate `wire_gen.go`.
 
 ## PubSub (Message Queue)
 
-Abstracted behind `internal/pkg/pubsub/IPubSub` interface with three implementations:
+Abstracted behind `internal/pkg/pubsub.IPubSub` (`Publish` / `Subscribe` / `Start` / `Stop`). The only implemented backend is:
 
-- **NSQ** (`internal/pkg/pubsub/nsq/`)
 - **NATS JetStream** (`internal/pkg/pubsub/nats_jetstream/`)
-- **Redis** (`internal/pkg/pubsub/redis/`)
 
-Provider selection is config-driven via `worker_app.provider` (`nsq`, `nats`, `redis`).
+Provider selection is config-driven via `worker_app.provider`. `ProvidePubSub` currently supports `constant.WorkerProviderNATS` and **panics** for any other value. An embedded NATS server can be enabled via `worker_app.nats.embedded.enable`.
 
-Subscribe with options:
+Subscribe with options (registered in `cmd/cli/runner/worker.go`):
 
 ```go
-app.Subscribe(ctx, constant.PubSubTopicTest, handler.HandleExample,
-    pubsub.WithGroup(constant.PubSubChannelTest),
-    pubsub.WithConcurrency(10),
+app.Subscribe(ctx, constant.PubSubTopicAnalyzeSourceCode, handler.HandleProcessAnalyzeSourceCode,
+    pubsub.WithGroup(constant.PubSubChannelProcessAnalyzeSourceCode),
 )
 ```
 
@@ -329,21 +418,23 @@ app.Subscribe(ctx, constant.PubSubTopicTest, handler.HandleExample,
 
 - ORM: GORM with Postgres and SQLite drivers
 - Read replica support via `gorm.io/plugin/dbresolver`
-- Migrations: `tools/migrations/` using golang-migrate format (`000001_name.up.sql` / `000001_name.down.sql`)
-- Base repository: `internal/pkg/repository/` provides common CRUD operations
+- **Schema migrations: GORM `AutoMigrate`** in `internal/pkg/provider/database.go`. Register new models there. No SQL migration files exist.
+- Base repository: `internal/pkg/repository/` provides `GetDatabaseInstance(opts...)`, cache/encryption accessors, and an `EncryptedField[T]` GORM Scanner/Valuer for AES-encrypted columns
 - GORM models go in `internal/repository/<domain>/models/`
+
+Current auto-migrated tables: `providers`, `repositories`, `reviews`, `review_result_items`, `settings`.
 
 ## Middleware
 
 ### HTTP (Fiber)
 
-- `RequestMetaMiddleware()` — injects request UUID and start time into context (applied globally)
-- `AuthorizationMiddleware()` — Bearer token validation via JWT, injects user ID into context
-- Fiber built-ins: recover, CORS, logger
+- `RequestMetaMiddleware()` (`internal/middleware/http/meta.go`) — injects request UUID and start time into context (applied globally)
+- `NewHttpMiddleware(jwtClient)` (`internal/middleware/http/middleware.go`) — middleware struct holding the JWT client (wired; auth is not currently applied to the API routes)
+- Global Fiber built-ins in `cmd/cli/runner/http.go`: recover, CORS, logger (piped to the app logger)
 
 ### Cron
 
-- cronx interceptors: RequestID, Recover, DefaultWorkerPool, LoggerInterceptor
+- cron interceptors exist in `internal/middleware/cron/` (logger), but no cron service is started by the current runtime.
 
 ## Context Keys
 
@@ -351,7 +442,8 @@ Defined in `internal/constant/context.go` as typed `ContextKey` strings:
 
 - `ContextRequestUUID`, `ContextRequestStartTime`, `ContextRequestFinishTime`
 - `ContextWorkerConsumerName`, `ContextWorkerMessageID`, `ContextWorkerTopic`
-- `ContextUserID`, `ContextCronName`
+- `ContextUserID`
+- `ContextCronName`
 
 ## Logging
 
@@ -360,25 +452,25 @@ Structured logging via Logrus with context propagation:
 ```go
 logger := log.WithContext(ctx)
 logger.Info("message")
-logger.Error("error message")
+logger.Errorf("error message: %s", err.Error())
 ```
 
-The runtime now uses a unified app logger provider in `internal/pkg/provider/logger.go`.
+The runtime uses a unified app logger provider in `internal/pkg/provider/logger.go`, which propagates context keys (request UUID, user ID, worker message ID, etc.) into structured logs.
 
 ## Testing
 
 ```bash
-make cover    # Run tests with coverage (excludes cmd/, pkg/, tools/, constant/, entity/)
+make cover    # Run tests with coverage (excludes cmd/, pkg/, usecase/example, constant/, entity/, mocks, models)
 ```
 
-Coverage excludes non-logic packages. Test files use `*_test.go` convention with `testify`.
+Coverage excludes non-logic packages. Test files use `*_test.go` convention with `testify`. Mocks are generated by `mockery` (`make mock`) into each package's `mocks/` directory.
 
 ### Unit Test Pattern
 
-Use table-driven unit tests for usecases. Follow the pattern in `internal/usecase/repo/implementation/repo_test.go`:
+Use table-driven unit tests for usecases and repositories. Follow the pattern in `internal/usecase/review/implementation/review_test.go`:
 
 - Test files live beside the implementation: `internal/usecase/<domain>/implementation/<domain>_test.go`.
-- Use `testing` + `testify/assert`.
+- Use `testing` + `testify/assert` (+ `testify/mock`).
 - Use generated mocks from each dependency package, for example:
   - `internal/repository/<domain>/mocks`
   - `internal/services/<service>/mocks`
@@ -392,7 +484,7 @@ Use table-driven unit tests for usecases. Follow the pattern in `internal/usecas
 Example shape:
 
 ```go
-func TestThingUsecase_DoSomething(t *testing.T) {
+func TestReviewUsecase_GetReviewDetail(t *testing.T) {
     type args struct {
         ctx context.Context
         id  int64
@@ -401,17 +493,17 @@ func TestThingUsecase_DoSomething(t *testing.T) {
     tests := []struct {
         name     string
         args     args
-        wantResp *thingucm.DoSomethingResponse
+        wantResp *reviewucm.GetReviewDetailResponse
         wantErrs errors.IError
         mock     func(args args)
     }{
         {
-            name: "[failed-1] failed to load thing",
-            args: args{ctx: context.Background(), id: 1},
-            wantErrs: errors.New(fiber.StatusNotFound, errors.ErrProviderNotFound),
+            name:     "[failed-1] failed to load review",
+            args:     args{ctx: context.Background(), id: 1},
+            wantErrs: errors.New(fiber.StatusNotFound, errors.ErrPRReviewNotFound),
             mock: func(args args) {
-                mockThingRepository.On("First", args.ctx, mock.Anything).
-                    Return(nil, errors.ErrProviderNotFound)
+                mockReviewRepository.On("First", args.ctx, mock.Anything).
+                    Return(nil, errors.ErrPRReviewNotFound)
             },
         },
     }
@@ -420,7 +512,7 @@ func TestThingUsecase_DoSomething(t *testing.T) {
         t.Run(tt.name, func(t *testing.T) {
             tt.mock(tt.args)
 
-            resp, errs := usecase.DoSomething(tt.args.ctx, tt.args.id)
+            resp, errs := usecase.GetReviewDetail(tt.args.ctx, tt.args.id)
             if tt.wantErrs != nil {
                 assert.EqualError(t, errs, tt.wantErrs.Error())
                 return
@@ -431,7 +523,7 @@ func TestThingUsecase_DoSomething(t *testing.T) {
 }
 ```
 
-Keep test case names descriptive and prefix failure scenarios consistently, e.g. `[failed-1] failed to load provider`.
+Keep test case names descriptive and prefix failure scenarios consistently, e.g. `[failed-1] failed to load review`.
 
 ## Linting
 
@@ -448,17 +540,18 @@ Config in `.golangci.yml`:
 ## Docker
 
 Multi-stage build:
-1. **Builder** (golang:1.26): builds the single `cli` binary with `CGO_ENABLED=0`
-2. **Runtime** (alpine): copies the `cli` binary, config, storage, and tools
+1. **web-builder** (`oven/bun`): installs frozen deps and builds the frontend into `web/dist`
+2. **builder** (`golang:1.26-alpine`): builds the `cli` binary with `CGO_ENABLED=1` (required by the SQLite driver)
+3. **runtime** (`alpine`): copies the `cli` binary, `config/production.yaml`, and `web/dist`; creates `/app/storage`
 
-Default `APP_ENV=production`, exposes port 8080, entrypoint `/app/cli start --foreground`.
+Default `APP_ENV=production`, exposes port 8080, entrypoint `/app/cli start --foreground`. A `docker-compose.yaml` defines a single `app` service mapping `8080:8080`.
 
 ## CI/CD
 
-GitHub Actions on push/PR to `main`:
+GitHub Actions (`.github/workflows/build.yaml`) on push/PR to `main`:
 1. golangci-lint
 2. `go build -v ./cmd/cli`
-3. `make cover`
+3. `make cover` — fails the build if total coverage drops below **60%**; posts a coverage comment on PRs
 
 ## Module
 

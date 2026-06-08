@@ -1,310 +1,358 @@
-# Golang Project Template
+# Reviewly
 
-A production-ready Go project template with a single CLI entry point that manages HTTP, Worker, and Cron runtime services, plus clean architecture and common infrastructure packages built-in.
+**Reviewly** is a self-hostable, AI-powered code review platform. It connects to your Git providers (GitHub, GitLab, Bitbucket), listens for pull-request webhooks, runs the diff through a configurable LLM, and posts provider-native inline review comments, a summary comment, and a merge-gate check/status back on the pull request.
 
-## Quick Start
-
-### Prerequisites
-
-- Go 1.26.2+
-- [Wire](https://github.com/google/wire) — dependency injection code generation
-- [golangci-lint](https://golangci-lint.run/) — linting
-
-### Setup
-
-1. Clone and configure your environment:
-   ```bash
-   cp config/local.yaml config/dev.yaml  # optional: create env-specific config
-   # Edit config/local.yaml with your database credentials, ports, etc.
-   ```
-
-2. Install dependencies and generate DI wiring:
-   ```bash
-   make mod    # Download Go module dependencies
-   make wire   # Generate Wire dependency injection code
-   ```
-
-3. Generate the CLI binary or run commands directly:
-   ```bash
-   make run      # Start HTTP + worker + cron in one process
-   make cli      # Run CLI commands directly
-   ```
-
-## Environment Configuration
-
-The app reads `APP_ENV` to determine which config file to load from `config/`. Defaults to `local` (i.e., `config/local.yaml`).
-
-```bash
-# Use a different environment
-APP_ENV=dev make run
-
-# Or pass a config path directly
-go run ./cmd/cli/ start -config /path/to/config.yaml
-```
-
-Environment variables can override config values using double-underscore notation (e.g., `DATABASE__DSN` overrides `database.dsn`).
-
-## Project Structure
-
-Based on [Golang Standard Project Layout](https://github.com/golang-standards/project-layout) with modifications.
-
-```
-.
-├── cmd/                             # Application entry points
-│   └── cli/                         # CLI commands (urfave/cli)
-│       ├── main.go                  # CLI app bootstrap
-│       ├── command.go               # Command registration
-│       ├── commands/                # start/stop/restart/status/example commands
-│       ├── runner/                  # HTTP/worker/cron orchestration and daemon helpers
-│       └── ui/                      # Lip Gloss-based terminal rendering helpers
-├── config/
-│   └── local.yaml                   # Application configuration (per-environment)
-├── internal/
-│   ├── constant/                    # Application-wide constants (context keys, providers, topics)
-│   ├── entity/                      # Domain entities and shared response models
-│   ├── handler/                     # Request handlers per transport
-│   │   ├── http/                    # HTTP handlers (Fiber)
-│   │   ├── worker/                  # Worker message handlers
-│   │   ├── cron/                    # Cron job handlers
-│   │   └── cli/                     # CLI command handlers
-│   ├── middleware/                   # Middleware per transport
-│   │   ├── http/                    # HTTP middleware (auth, request meta)
-│   │   └── cron/                    # Cron interceptors
-│   ├── repository/                  # Data access layer
-│   │   └── <domain>/
-│   │       ├── interface.go         # Repository interface
-│   │       ├── models/              # GORM models (DB schema)
-│   │       └── implementation/      # Interface implementation
-│   ├── usecase/                     # Business logic layer
-│   │   └── <domain>/
-│   │       ├── interface.go         # Usecase interface
-│   │       └── implementation/      # Interface implementation
-│   └── pkg/                         # Internal shared packages
-│       ├── cache/                   # Redis cache (go-redis/v9)
-│       ├── config/                  # Configuration loader (Viper) + config entity structs
-│       ├── encryption/              # AES encryption utilities
-│       ├── errors/                  # Custom error types with HTTP code mapping
-│       ├── featureflag/             # Feature flag support
-│       ├── graceful/                # Graceful shutdown helpers
-│       ├── jwt/                     # JWT authentication (sign + parse)
-│       ├── log/                     # Structured logging (Logrus) with context propagation
-│       ├── provider/                # Infrastructure providers (DB, logger, pubsub) for Wire
-│       ├── pubsub/                  # Message queue abstraction
-│       │   ├── interface.go         # IPubSub interface (Publish, Subscribe, Start, Stop)
-│       │   ├── nsq/                 # NSQ implementation
-│       │   ├── nats_jetstream/      # NATS JetStream implementation
-│       │   └── redis/               # Redis Pub/Sub implementation
-│       ├── repository/              # Base repository with common CRUD operations
-│       ├── response/                # HTTP response helpers (with request metadata)
-│       ├── storage/                 # Object storage (S3/MinIO)
-│       ├── str/                     # String utilities
-│       └── validator/               # Request validation (go-playground/validator)
-├── tools/
-│   └── migrations/                  # Database migration files (golang-migrate format)
-├── storage/                         # Local storage (SQLite DB, uploaded files)
-├── Dockerfile                       # Multi-stage build (builder → alpine)
-├── .github/workflows/build.yaml     # CI: lint → build → test
-├── .golangci.yml                    # Linter configuration
-└── Makefile                         # Development commands
-```
-
-## Architecture
-
-The project follows **Clean Architecture** with three main layers:
-
-```
-Handler (Transport) → Usecase (Business Logic) → Repository (Data Access)
-```
-
-- **Handler** — Transport layer (HTTP, worker, cron, CLI). Handles request parsing, validation, and response formatting. Each transport still has its own handler package even though runtime startup is unified under `cmd/cli`.
-- **Usecase** — Business logic layer. Contains application rules independent of transport. Receives repository interfaces and infrastructure clients via constructor injection.
-- **Repository** — Data access layer. Abstracts database operations behind interfaces. Uses GORM models for schema definition.
-
-Each layer communicates through **interfaces**, and dependencies are injected at compile time via [Google Wire](https://github.com/google/wire).
-
-### Dependency Injection Flow
-
-```
-cmd/cli/wire.go            → Unified provider sets for CLI + HTTP + worker + cron handlers
-cmd/cli/wire_gen.go        → Generated initialization code (do not edit)
-internal/pkg/provider/     → Infrastructure providers (config, DB, logger, pubsub)
-```
-
-## Configuration
-
-All configuration is managed via YAML files in `config/`. Key sections:
-
-| Section      | Description                                          |
-|--------------|------------------------------------------------------|
-| `app`        | Application name                                     |
-| `database`   | Database driver (`sqlite`/`postgres`), DSN, connection pool settings |
-| `http_app`   | HTTP server host, port, debug mode                   |
-| `cron_app`   | Cron server host and port                            |
-| `worker_app` | Worker provider (`nsq`, `nats`, `redis`) and provider-specific config |
-| `log`        | Log file settings (enable, rotation, stdout format)  |
-| `redis`      | Redis connection, timeout, pool settings             |
-| `storage`    | Object storage (S3/MinIO) endpoint and credentials   |
-| `jwt`        | JWT secret keys and token expiration                 |
-| `encryption` | Database encryption IV key                           |
-
-## Commands
-
-```bash
-# Start all runtime services
-make run              # Start HTTP server + worker + cron together
-
-# Run CLI commands
-make cli              # Run CLI command entrypoint
-
-# Direct CLI examples
-go run ./cmd/cli/ start              # Start in background
-go run ./cmd/cli/ start --foreground # Start attached
-go run ./cmd/cli/ stop               # Stop background process
-go run ./cmd/cli/ restart            # Restart background process
-go run ./cmd/cli/ status             # Show PID, uptime, CPU, memory, HTTP/Cron/Worker status
-
-# Build binaries
-make build-cli        # Build CLI binary
-
-# Code generation
-make wire             # Generate dependency injection (Wire)
-make proto-gen        # Generate protobuf Go code
-
-# Quality
-make lint             # Run golangci-lint
-make cover            # Run tests with coverage report
-
-# Dependencies
-make mod              # Download Go module dependencies
-```
-
-## Docker
-
-Multi-stage Dockerfile builds a single CLI binary into a minimal Alpine image:
-
-```bash
-docker build -t go-project-template .
-docker run -p 8080:8080 -e APP_ENV=production go-project-template
-```
-
-The image includes only the `cli` binary. Default entrypoint is `/app/cli start --foreground`.
-
-## CI/CD
-
-GitHub Actions workflow (`.github/workflows/build.yaml`) runs on push/PR to `main`:
-
-1. **Lint** — golangci-lint
-2. **Build** — `go build -v ./cmd/cli`
-3. **Test** — `make cover` (tests with coverage)
-
-## Key Dependencies
-
-| Package | Purpose |
-|---------|---------|
-| [Fiber v3](https://gofiber.io/) | HTTP framework |
-| [GORM](https://gorm.io/) | ORM (Postgres, SQLite) with read replica support |
-| [Viper](https://github.com/spf13/viper) | Configuration management |
-| [Wire](https://github.com/google/wire) | Compile-time dependency injection |
-| [Logrus](https://github.com/sirupsen/logrus) | Structured logging |
-| [go-redis/v9](https://github.com/redis/go-redis) | Redis client and cache |
-| [go-nsq](https://github.com/nsqio/go-nsq) | NSQ message queue |
-| [NATS JetStream](https://github.com/nats-io/nats.go) | NATS message queue |
-| [cronx](https://github.com/rizalgowandy/cronx) | Cron scheduler with interceptors |
-| [golang-migrate](https://github.com/golang-migrate/migrate) | Database migrations |
-| [urfave/cli](https://github.com/urfave/cli) | CLI framework |
-| [Lip Gloss](https://github.com/charmbracelet/lipgloss) | Styled terminal output for lifecycle/status commands |
-| [gopsutil](https://github.com/shirou/gopsutil) | Process metrics for `cli status` |
-| [go-playground/validator](https://github.com/go-playground/validator) | Struct validation |
-| [golang-jwt](https://github.com/golang-jwt/jwt) | JWT authentication |
-| [AWS SDK v2](https://github.com/aws/aws-sdk-go-v2) | S3/MinIO object storage |
-| [golangci-lint](https://golangci-lint.run/) | Linter |
-
+It runs as a single service that exposes an HTTP API, a background worker, and an embedded message queue together, plus a web dashboard served from the same server.
 
 ---
 
-### HTTP Utilities (Docs, Feature Flags, Metrics)
+## Table of Contents
 
-These utilities are exposed under the `/utility` route group and can be toggled via `http_app` config flags. They are served by the HTTP service started via `cli start` / `make run`.
+- [What Reviewly Does](#what-reviewly-does)
+- [How It Works](#how-it-works)
+- [Architecture](#architecture)
+- [Quick Start (Docker Compose)](#quick-start-docker-compose)
+- [Run with Docker](#run-with-docker)
+- [Configuration](#configuration)
+- [Endpoints & Dashboard](#endpoints--dashboard)
+- [Operating the Service](#operating-the-service)
+- [Production Notes](#production-notes)
 
-- API Docs UI (Swagger via Scalar)
-  - Toggle: `http_app.docs: true`
-  - URL: `http://localhost:8080/utility/docs`
-  - Backing spec lives in `docs/http/swagger.json` (generated; see section below).
+---
 
-- Feature Flags (Flaggo UI)
-  - Toggle: `http_app.flaggo: true`
-  - URL: `http://localhost:8080/utility/flaggo`
-  - Provider and store are configured under the top-level `flaggo` section in your config. Example for file provider:
-    ```yaml
-    flaggo:
-      provider: file # file | redis
-      auth:
-        enabled: true
-        username: admin
-        password: admin
-      file:
-        path: storage/flags.json
-    ```
-  - Default sample file: `storage/flags.json`.
+## What Reviewly Does
 
-- Debug Metrics (Fiber Monitor)
-  - Toggle: `http_app.debug: true`
-  - URL: `http://localhost:8080/utility/debug-metrics`
+Reviewly automates pull-request reviews end-to-end:
 
-#### Generating/Updating API Docs
+1. **Connect a Git provider** — register a VCS provider (GitHub App / OAuth / Personal Access Token) and connect the repositories you want reviewed.
+2. **Configure an AI connector** — register an LLM provider (OpenAI-compatible, Anthropic, or a custom proxy) and assign one per repository.
+3. **Pick a review method** — choose how diffs are analyzed (`diff_only`, `file_by_file`, `two_pass`, `dependency_aware`, `semantic_chunk`) and optionally define repository-specific review rules.
+4. **Receive webhooks** — when a PR is opened or updated, the Git provider notifies Reviewly.
+5. **Review & report** — Reviewly fetches the diff, sends it to the configured LLM, deduplicates findings, posts inline comments plus a summary, and sets a merge-gate check named `reviewly`. A `high`-severity finding fails the check.
 
-If you change handlers or annotations, regenerate the Swagger files located in `docs/http` using your preferred Swagger generation tool. This project currently checks in `docs/http/swagger.json` and `docs/http/docs.go` (for runtime registration), serves an interactive UI via Scalar at `/utility/docs`, and points the `swag` Make target at `cmd/cli/runner/http.go`.
+| Category | Supported Providers |
+|---|---|
+| **Version Control (VCS)** | GitHub, GitLab, Bitbucket |
+| **AI / LLM** | OpenAI (and any OpenAI-compatible endpoint: LiteLLM, vLLM, Ollama, Azure OpenAI), Anthropic, custom proxy |
+| **Project Management** *(planned)* | Jira, Linear, ClickUp |
 
-## CLI Lifecycle Commands
+Provider credentials, LLM API keys, and OAuth secrets are **never** stored in plain config — they are encrypted at rest in the database.
 
-The unified runtime is managed through `cmd/cli`.
+---
 
-- `start` — starts HTTP, worker, and cron together
-  - default: daemonized/background mode
-  - `--foreground`: attached mode for Docker and local debugging
-- `stop` — stops the background runtime using the PID file at `/tmp/reviewly-cli.pid`
-- `restart` — restarts the background runtime, or starts it if not already running
-- `status` — shows process/runtime details including:
-  - running state
-  - PID
-  - uptime
-  - CPU usage
-  - memory RSS
-  - executable path
-  - HTTP bind/port status
-  - Cron bind/port status
-  - Worker provider/state
+## How It Works
 
-Background `start` writes stdout/stderr to the configured app log destination (for example `go-app-app.log` when `log.file.stdout` is `go-app-%s.log`).
+```text
+                        ┌──────────────────────────────────────────────┐
+   Git provider ──────► │  HTTP API                                     │
+   (PR webhook)         │  POST /api/v1/git/webhook/<provider>          │
+                        │   1. verify the webhook signature             │
+                        │   2. parse the normalized PR event            │
+                        │   3. match an active connected repository     │
+                        │      that has an AI connector assigned        │
+                        │   4. create a "queued" merge-gate check       │
+                        │   5. enqueue a review job onto the queue       │
+                        └──────────────────────┬───────────────────────┘
+                                               │  (NATS JetStream)
+                                               ▼
+                        ┌──────────────────────────────────────────────┐
+                        │  Background Worker                            │
+                        │   1. mark the review "analyzing"              │
+                        │   2. update the check -> in progress          │
+                        │   3. fetch the PR diff / changed files        │
+                        │   4. review each chunk via the LLM            │
+                        │      (with retry + backoff)                   │
+                        │   5. deduplicate findings by severity         │
+                        │   6. post inline comments + a summary         │
+                        │   7. finalize the check                       │
+                        │      (fails if any high-severity finding)     │
+                        │   8. persist the review + findings            │
+                        └──────────────────────────────────────────────┘
+```
 
-### Configuration Additions
+- The webhook endpoint is intentionally fast: it verifies, parses, and enqueues, then returns immediately.
+- The heavy lifting (diff fetch, LLM calls, comment posting) happens asynchronously in the worker, so slow provider/LLM APIs never block webhook delivery.
+- A review run is idempotent per pull request: re-opening/updating a PR resolves the previous Reviewly comments before posting fresh ones.
 
-- `http_app` now supports:
-  - `host` (string)
-  - `port` (int)
-  - `debug` (bool) — enables `/utility/debug-metrics`
-  - `docs` (bool) — enables `/utility/docs`
-  - `flaggo` (bool) — enables `/utility/flaggo`
+---
 
-- New top-level `flaggo` configuration block to select provider and storage:
-  - `provider`: `file` or `redis`
-  - `auth.enabled`, `auth.username`, `auth.password` — optional UI basic auth
-  - `file.path` — path to JSON file for flags (e.g., `storage/flags.json`)
-  - `redis.connection`, `redis.prefix`, `redis.database`
+## Architecture
 
-See `config/local.yaml` for a complete example.
+Reviewly is a single deployable unit that internally runs **three cooperating components** in one process:
 
-### Project Structure Notes
+| Component | Responsibility |
+|---|---|
+| **HTTP API** | Serves the REST API, receives webhooks, and serves the dashboard. |
+| **Worker** | Consumes review jobs from the message queue and performs the actual review. |
+| **Message Queue** | Decouples webhook intake from review processing (NATS JetStream; can run embedded inside the process). |
 
-In addition to the existing layout, the following are relevant to the new utilities:
+```text
+            ┌─────────────────────────────────────────────┐
+            │                Reviewly (one process)        │
+            │                                              │
+   client ──┼─► HTTP API ──► Message Queue ──► Worker ──┐   │
+   webhook  │      │              ▲                     │   │
+            │      │              └─────── enqueue ──────┘   │
+            │      ▼                                   ▼     │
+            │   Dashboard                          Database  │
+            │   (static web)              (SQLite or Postgres)│
+            └─────────────────────────────────────────────┘
+                         │                         │
+                         ▼                         ▼
+                  Git providers              LLM providers
+              (GitHub/GitLab/Bitbucket)   (OpenAI/Anthropic/…)
+```
 
-- `docs/http/` — checked-in Swagger files (e.g., `swagger.json`, `docs.go`)
-- `storage/flags.json` — sample Flaggo file provider store
+**Key design points**
 
-### Additional Dependencies
+- **Single binary, three roles.** The HTTP server, worker, and (optionally) an embedded NATS server boot together and shut down together. If any one fails on startup, the others stop gracefully.
+- **Pluggable providers.** Git and LLM integrations sit behind a common interface, so adding or swapping a provider does not change the review workflow.
+- **Stateless workers.** All durable state lives in the database and the message queue, so the service can be restarted safely.
+- **Secrets encrypted at rest.** Tokens and API keys are stored AES-encrypted using a configured key.
+- **Database flexibility.** Runs on **SQLite** out of the box (zero setup, great for single-node) or **PostgreSQL** (with optional read replicas) for larger deployments. The schema is created/updated automatically on startup.
 
-The project uses the following new libraries for the utilities above:
+---
 
-- `github.com/miqdadyyy/flaggo` — lightweight feature flag engine + web UI
-- `github.com/yokeTH/gofiber-scalar/scalar/v3` — Swagger UI for Fiber
-- `github.com/gofiber/contrib/monitor` — Fiber monitoring dashboard
+## Quick Start (Docker Compose)
+
+This is the fastest way to get a running instance. It uses the bundled `Dockerfile`, SQLite, and an embedded message queue — no external database or NATS server required.
+
+### 1. Create your environment file
+
+Copy the sample and adjust the secrets:
+
+```bash
+cp .env.sample .env
+```
+
+A minimal but production-sane `.env` (based on `.env.sample`):
+
+```dotenv
+APP_ENV=production
+
+# app
+APP__NAME=Reviewly
+
+# database (SQLite, stored on a mounted volume)
+DATABASE__DRIVER=sqlite
+DATABASE__SQLITE_PATH=/app/storage/reviewly.db
+
+# http
+HTTP_APP__HOST=0.0.0.0
+HTTP_APP__PORT=8080
+HTTP_APP__PUBLIC_URL=https://reviewly.example.com   # public URL providers call back to
+HTTP_APP__DEBUG=false
+HTTP_APP__FLAGGO=true
+
+# message queue (embedded NATS JetStream)
+WORKER_APP__PROVIDER=nats
+WORKER_APP__NATS__URL=nats://127.0.0.1:4222
+WORKER_APP__NATS__EMBEDDED__ENABLE=true
+WORKER_APP__NATS__EMBEDDED__HOST=127.0.0.1
+WORKER_APP__NATS__EMBEDDED__PORT=4222
+WORKER_APP__NATS__EMBEDDED__STORE_DIR=/app/storage/nats
+
+# feature flags dashboard auth — CHANGE THESE
+FLAGGO__PROVIDER=file
+FLAGGO__AUTH__ENABLED=true
+FLAGGO__AUTH__USERNAME=admin
+FLAGGO__AUTH__PASSWORD=change-me
+FLAGGO__FILE__PATH=/app/storage/flags.json
+
+# auth + secrets — CHANGE ALL OF THESE
+JWT__SECRET_KEY=replace-with-a-long-random-string
+JWT__REFRESH_SECRET_KEY=replace-with-another-long-random-string
+JWT__EXPIRATION_IN_SECONDS=3600
+ENCRYPTION__DATABASE_IV_KEY=replace-with-a-strong-encryption-key
+
+# where the OAuth callback redirects after connecting a provider
+OAUTH__DASHBOARD_URL=https://reviewly.example.com/web/git
+```
+
+> Every value maps to a config key using **double-underscore** notation for nested keys (e.g. `worker_app.nats.url` → `WORKER_APP__NATS__URL`). See [Configuration](#configuration).
+
+### 2. Wire the env file into Compose
+
+The repo ships a minimal `docker-compose.yaml`. Point it at your `.env` and persist storage so your database and queue survive restarts:
+
+```yaml
+version: "3"
+
+services:
+  app:
+    container_name: reviewly
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: on-failure
+    env_file:
+      - .env
+    ports:
+      - "8080:8080"
+    volumes:
+      - reviewly-storage:/app/storage
+
+volumes:
+  reviewly-storage:
+```
+
+### 3. Start it
+
+```bash
+docker compose up --build -d
+```
+
+Then open the dashboard at `http://localhost:8080/web/` and start by registering a Git provider and an LLM connector.
+
+To follow logs and stop:
+
+```bash
+docker compose logs -f
+docker compose down          # stop (keeps the storage volume)
+docker compose down -v       # stop and delete persisted data
+```
+
+---
+
+## Run with Docker
+
+If you prefer plain Docker without Compose:
+
+```bash
+# build the image
+docker build -t reviewly .
+
+# run it, passing your env file and persisting storage
+docker run -d \
+  --name reviewly \
+  --env-file .env \
+  -p 8080:8080 \
+  -v reviewly-storage:/app/storage \
+  reviewly
+```
+
+The container starts the HTTP API, the worker, and the embedded message queue together. It listens on port `8080` and serves the dashboard at `/web/`.
+
+### Using PostgreSQL instead of SQLite
+
+For multi-node or higher-throughput deployments, point Reviewly at PostgreSQL by changing the database section of your `.env`:
+
+```dotenv
+DATABASE__DRIVER=postgres
+DATABASE__DSN=host=db user=postgres password=postgres dbname=reviewly port=5432 sslmode=disable
+DATABASE__MAX_IDLE_CONNECTIONS=10
+DATABASE__MAX_OPEN_CONNECTIONS=100
+```
+
+Example Compose snippet adding a Postgres service:
+
+```yaml
+services:
+  app:
+    # ...as above...
+    env_file:
+      - .env
+    depends_on:
+      - db
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: reviewly
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - reviewly-db:/var/lib/postgresql/data
+
+volumes:
+  reviewly-storage:
+  reviewly-db:
+```
+
+The database schema is created and migrated automatically on first boot — no migration step is required.
+
+---
+
+## Configuration
+
+Reviewly is configured through environment variables (ideal for containers) or YAML files. Both map to the same set of keys.
+
+**How configuration is resolved**
+
+- `APP_ENV` selects the base config profile (default `local`; use `production` in containers).
+- Environment variables override any value using **double-underscore** notation for nested keys:
+  - `app.name` → `APP__NAME`
+  - `database.driver` → `DATABASE__DRIVER`
+  - `worker_app.nats.url` → `WORKER_APP__NATS__URL`
+  - `http_app.public_url` → `HTTP_APP__PUBLIC_URL`
+
+**Configuration sections**
+
+| Section | Purpose |
+|---|---|
+| `app` | Application name. |
+| `database` | Driver (`sqlite` / `postgres`), DSN or discrete connection fields, pool limits, SQLite path, optional read replicas. |
+| `http_app` | Bind host/port, `public_url` (the externally reachable URL providers call back to), debug toggle, feature-flag UI toggle. |
+| `worker_app` | Message-queue provider (`nats`) and NATS connection / embedded-server settings. |
+| `flaggo` | Feature-flag store (`file` / `redis`) and dashboard auth. |
+| `redis` | Optional Redis connection (cache / flag store). |
+| `storage` | S3-compatible object storage (endpoint, keys, bucket, region). |
+| `jwt` | Secret keys and token expiration. |
+| `encryption` | Key used to encrypt sensitive data (provider tokens, API keys) at rest. **Set a strong value.** |
+| `oauth` | `dashboard_url` the OAuth callback redirects to after connecting a provider. |
+| `log` | File logging and rotation. |
+
+**Important values to set for any real deployment**
+
+- `ENCRYPTION__DATABASE_IV_KEY` — encrypts all provider secrets; treat it like a master key and never rotate it casually.
+- `JWT__SECRET_KEY` / `JWT__REFRESH_SECRET_KEY` — long random strings.
+- `HTTP_APP__PUBLIC_URL` and `OAUTH__DASHBOARD_URL` — must be the real public URL so OAuth callbacks and webhooks resolve correctly.
+- `FLAGGO__AUTH__USERNAME` / `FLAGGO__AUTH__PASSWORD` — protects the feature-flag UI.
+
+The full set of available variables lives in [`.env.sample`](.env.sample).
+
+---
+
+## Endpoints & Dashboard
+
+Once running, the service exposes:
+
+| URL | Purpose |
+|---|---|
+| `/web/` | Web dashboard (connect providers, configure connectors, browse reviews). |
+| `/api/v1` | REST API base. |
+| `/api/v1/git/webhook/<provider>` | Inbound webhook endpoint for `github` / `gitlab` / `bitbucket`. Point your provider's webhook here. |
+| `/utility/flaggo` | Feature-flag UI (when enabled). |
+
+The merge-gate check posted on pull requests is named **`reviewly`** and turns red when a high-severity issue is found.
+
+> When configuring a provider's webhook, use your public base URL plus the webhook path, e.g. `https://reviewly.example.com/api/v1/git/webhook/github`.
+
+---
+
+## Operating the Service
+
+**Health & lifecycle**
+
+- The process boots the API, worker, and queue together and shuts them down cleanly on `SIGINT`/`SIGTERM` (Docker stop).
+- Restarting is safe at any time — durable state is in the database and the queue's store directory.
+
+**Persistence**
+
+- With SQLite + embedded NATS, persist `/app/storage` (the database file, NATS store, and flag file all live here). The Compose/Docker examples above mount a named volume for exactly this reason.
+- With PostgreSQL, persist the Postgres data volume; the queue store still lives under `/app/storage`.
+
+**Backups**
+
+- Back up the database (SQLite file or Postgres dump) and the `/app/storage` directory.
+- The encryption key (`ENCRYPTION__DATABASE_IV_KEY`) is required to decrypt stored secrets — back it up securely and separately.
+
+---
+
+## Production Notes
+
+- **Run behind TLS.** Terminate HTTPS at a reverse proxy (nginx, Caddy, Traefik) or your platform's load balancer, and set `HTTP_APP__PUBLIC_URL` to the public `https://` URL.
+- **Set `APP_ENV=production`** to get production error handling (internal errors are not leaked to clients).
+- **Turn off debug** (`HTTP_APP__DEBUG=false`) and secure the feature-flag UI in production.
+- **Scaling.** For a single node, SQLite + embedded NATS is sufficient. To scale out, move to PostgreSQL and an external NATS server so multiple instances can share state and review jobs.
+- **Secrets management.** Inject secrets via your platform's secret store rather than committing them; the provided `.env` workflow is a convenient default for self-hosting.
