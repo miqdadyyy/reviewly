@@ -26,6 +26,7 @@ import (
 	"github.com/miqdadyyy/reviewly/internal/services/git"
 	gitsvm "github.com/miqdadyyy/reviewly/internal/services/git/models"
 	"github.com/miqdadyyy/reviewly/internal/services/llm"
+	llmsm "github.com/miqdadyyy/reviewly/internal/services/llm/models"
 	review_methodsv "github.com/miqdadyyy/reviewly/internal/services/review"
 	reviewsvm "github.com/miqdadyyy/reviewly/internal/services/review/models"
 	reviewuc "github.com/miqdadyyy/reviewly/internal/usecase/review"
@@ -302,16 +303,20 @@ func (u *ReviewUsecase) AnalyzeSourceCode(
 		return response, errors.New(fiber.StatusBadRequest, errors.ErrUnsupportedReviewMethod)
 	}
 
+	repositoryRule := u.loadRepositoryRule(ctx, review.RepositoryID)
 	reviewResult, err := reviewMethod.StartReviewPullRequest(
 		ctx,
 		reviewsvm.StartReviewPullRequestPayload{
-			GitProvider:    provider,
-			LLMProvider:    llmProvider,
-			PullRequest:    &pullRequest,
-			PullRequestRef: pullRequestRef,
-			GitService:     gitHostService,
-			LLMService:     llmService,
-			RepositoryRule: u.loadRepositoryRule(ctx, review.RepositoryID),
+			GitProvider:      provider,
+			LLMProvider:      llmProvider,
+			PullRequest:      &pullRequest,
+			PullRequestRef:   pullRequestRef,
+			GitService:       gitHostService,
+			LLMService:       llmService,
+			RepositoryRule:   repositoryRule.Content,
+			Severities:       repositoryRule.Severities,
+			BlockThreshold:   repositoryRule.BlockThreshold,
+			IgnoredFileTypes: repositoryRule.IgnoredFileTypes,
 		},
 	)
 	if err != nil {
@@ -325,6 +330,22 @@ func (u *ReviewUsecase) AnalyzeSourceCode(
 			logger.Errorf("failed to update check after review failure: %v", updateErrs)
 		}
 		return response, errors.New(fiber.StatusInternalServerError, err)
+	}
+
+	if repositoryRule.SummarizePRDescription {
+		changedFiles, filesErr := gitHostService.GetChangedFiles(ctx, pullRequestRef)
+		if filesErr != nil {
+			logger.Warnf("pr description summarize: failed to get changed files: %v", filesErr)
+		} else {
+			u.summarizePRDescription(
+				ctx,
+				llmService,
+				gitHostService,
+				&pullRequest,
+				pullRequestRef,
+				changedFiles,
+			)
+		}
 	}
 
 	review.ReviewSummary = null.StringFrom(reviewResult.Summary)
@@ -459,10 +480,10 @@ func (u *ReviewUsecase) PostAnalyzedSourceCodeResult(
 		return response, errors.New(fiber.StatusInternalServerError, errs)
 	}
 
+	repositoryRule := u.loadRepositoryRule(ctx, review.RepositoryID)
 	conclusion := constant.GitCheckConclusionSuccess
 	for _, item := range review.ResultItems {
-		if item.Level == constant.ReviewIssueLevelHigh ||
-			item.Level == constant.ReviewIssueLevelCritical {
+		if constant.ReviewIssueLevelMeetsThreshold(item.Level, repositoryRule.BlockThreshold) {
 			conclusion = constant.GitCheckConclusionFailure
 			break
 		}
@@ -790,11 +811,20 @@ func (u *ReviewUsecase) resolveRepositoryLLMProviderID(
 	return provider.ID, nil
 }
 
+type repositoryRuleConfig struct {
+	Content                string
+	Severities             []constant.ReviewIssueLevel
+	BlockThreshold         constant.ReviewIssueLevel
+	IgnoredFileTypes       []string
+	SummarizePRDescription bool
+}
+
 func (u *ReviewUsecase) loadRepositoryRule(
 	ctx context.Context,
 	repositoryID int64,
-) string {
+) repositoryRuleConfig {
 	logger := log.WithContext(ctx)
+	cfg := defaultRepositoryRuleConfig()
 	setting, err := u.settingRepository.First(ctx, settingrpm.FindByPayload{
 		Type: null.StringFrom(string(constant.SettingTypeRepositoryRule)),
 		Key:  null.StringFrom(strconv.FormatInt(repositoryID, 10)),
@@ -803,7 +833,8 @@ func (u *ReviewUsecase) loadRepositoryRule(
 		if !stderrors.Is(err, gorm.ErrRecordNotFound) {
 			logger.Errorf("failed to load repository rule for repository %d: %v", repositoryID, err)
 		}
-		return ""
+		// Reviews fail open to the historical defaults when rule config is unavailable.
+		return cfg
 	}
 
 	value, parseErr := util.ParseStringToStruct[settingucm.RepositoryRuleValue](setting.Value)
@@ -813,12 +844,37 @@ func (u *ReviewUsecase) loadRepositoryRule(
 			repositoryID,
 			parseErr,
 		)
-		return ""
+		// Malformed legacy/config rows should not block review processing.
+		return cfg
 	}
-	if !value.IsEnabled {
-		return ""
+	cfg.Severities = value.Severities
+	if len(cfg.Severities) == 0 {
+		cfg.Severities = append([]constant.ReviewIssueLevel(nil), constant.ReviewAllIssueLevels...)
 	}
-	return value.Content
+	cfg.BlockThreshold = value.BlockThreshold
+	if cfg.BlockThreshold == "" {
+		cfg.BlockThreshold = constant.ReviewIssueLevelHigh
+	}
+	cfg.IgnoredFileTypes = value.IgnoredFileTypes
+	if cfg.IgnoredFileTypes == nil {
+		cfg.IgnoredFileTypes = []string{}
+	}
+	// IsEnabled gates only the free-text prompt rule. Structured controls remain active.
+	cfg.SummarizePRDescription = value.SummarizePRDescription
+	if value.IsEnabled {
+		cfg.Content = value.Content
+	}
+	return cfg
+}
+
+func defaultRepositoryRuleConfig() repositoryRuleConfig {
+	return repositoryRuleConfig{
+		Severities: append(
+			[]constant.ReviewIssueLevel(nil),
+			constant.ReviewAllIssueLevels...),
+		BlockThreshold:   constant.ReviewIssueLevelHigh,
+		IgnoredFileTypes: []string{},
+	}
 }
 
 func (u *ReviewUsecase) defaultConnectorID(
@@ -862,4 +918,111 @@ func (u *ReviewUsecase) loadProvider(
 	}
 
 	return provider, nil
+}
+
+// stripReviewlySummaryBlock removes any existing Reviewly AI summary markers
+// (and the subsequent "Original Description" header) from a PR description,
+// returning the original user-written text.
+func stripReviewlySummaryBlock(description string) string {
+	startIdx := strings.Index(description, constant.ReviewPRSummaryStartMarker)
+	if startIdx < 0 {
+		return description
+	}
+	endIdx := strings.Index(description, constant.ReviewPRSummaryEndMarker)
+	if endIdx < 0 {
+		return description
+	}
+	endIdx += len(constant.ReviewPRSummaryEndMarker)
+
+	remainder := strings.TrimPrefix(
+		description[endIdx:],
+		"\n\n---\n\n## Original Description\n\n",
+	)
+	return strings.TrimSpace(description[:startIdx] + remainder)
+}
+
+// composePRDescription builds the new PR body with AI summary followed by the
+// original user-written description (if any).
+func composePRDescription(aiSummary, originalDescription string) string {
+	var sb strings.Builder
+	sb.WriteString(constant.ReviewPRSummaryStartMarker)
+	sb.WriteString("\n## AI Summary\n\n")
+	sb.WriteString(strings.TrimSpace(aiSummary))
+	sb.WriteString("\n\n")
+	sb.WriteString(constant.ReviewPRSummaryEndMarker)
+
+	original := strings.TrimSpace(originalDescription)
+	if original != "" {
+		sb.WriteString("\n\n---\n\n## Original Description\n\n")
+		sb.WriteString(original)
+	}
+	return sb.String()
+}
+
+// summarizePRDescription generates an AI summary of the PR and updates the
+// description on the Git provider. Failures are non-blocking: the review
+// continues even if summarization fails.
+func (u *ReviewUsecase) summarizePRDescription(
+	ctx context.Context,
+	llmService llm.ILLMService,
+	gitService git.IGitService,
+	pullRequest *gitsvm.PullRequest,
+	pullRequestRef gitsvm.PullRequestRef,
+	changedFiles []*gitsvm.ChangedFile,
+) {
+	logger := log.WithContext(ctx)
+
+	var fileList strings.Builder
+	var combinedDiff strings.Builder
+	for _, f := range changedFiles {
+		fileList.WriteString("- ")
+		fileList.WriteString(f.Path)
+		fileList.WriteString("\n")
+		if f.Patch.Valid && combinedDiff.Len() < constant.ReviewPRSummarizeMaxDiffChars {
+			combinedDiff.WriteString(f.Patch.String)
+			combinedDiff.WriteString("\n")
+		}
+	}
+	diffText := combinedDiff.String()
+	if len(diffText) > constant.ReviewPRSummarizeMaxDiffChars {
+		diffText = diffText[:constant.ReviewPRSummarizeMaxDiffChars]
+	}
+
+	req := llmsm.CompletionRequest{
+		System: constant.ReviewPRSummarizeSystemPrompt,
+		Messages: []llmsm.Message{{
+			Role: "user",
+			Content: fmt.Sprintf(
+				constant.ReviewPRSummarizeUserPromptTemplate,
+				pullRequest.Title,
+				fileList.String(),
+				diffText,
+			),
+		}},
+		MaxTokens:   constant.ReviewPRSummarizeMaxTokens,
+		Temperature: constant.ReviewPRSummarizeTemperature,
+	}
+
+	result, llmErr := llmService.Complete(ctx, req)
+	if llmErr != nil {
+		logger.Warnf("pr description summarize: llm error: %v", llmErr)
+		return
+	}
+	if result == nil || strings.TrimSpace(result.Content) == "" {
+		logger.Warnf("pr description summarize: empty llm response")
+		return
+	}
+
+	originalDescription := stripReviewlySummaryBlock(pullRequest.Description)
+	newDescription := composePRDescription(result.Content, originalDescription)
+
+	if updateErr := gitService.UpdatePullRequestDescription(
+		ctx,
+		pullRequestRef,
+		newDescription,
+	); updateErr != nil {
+		logger.Warnf("pr description summarize: failed to update description: %v", updateErr)
+		return
+	}
+	logger.Infof("pr description summarize: updated PR #%d description", pullRequestRef.Number)
 }

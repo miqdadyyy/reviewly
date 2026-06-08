@@ -460,7 +460,10 @@ func TestReviewUsecase_loadRepositoryRule(t *testing.T) {
 		usecase := &ReviewUsecase{settingRepository: settingRepository}
 
 		got := usecase.loadRepositoryRule(reviewCtx, repoID)
-		assert.Equal(t, "no panics", got)
+		assert.Equal(t, "no panics", got.Content)
+		assert.Equal(t, constant.ReviewAllIssueLevels, got.Severities)
+		assert.Equal(t, constant.ReviewIssueLevelHigh, got.BlockThreshold)
+		assert.Empty(t, got.IgnoredFileTypes)
 	})
 
 	t.Run("[success-2] disabled rule returns empty string", func(t *testing.T) {
@@ -471,7 +474,10 @@ func TestReviewUsecase_loadRepositoryRule(t *testing.T) {
 		usecase := &ReviewUsecase{settingRepository: settingRepository}
 
 		got := usecase.loadRepositoryRule(reviewCtx, repoID)
-		assert.Equal(t, "", got)
+		assert.Empty(t, got.Content)
+		assert.Equal(t, constant.ReviewAllIssueLevels, got.Severities)
+		assert.Equal(t, constant.ReviewIssueLevelHigh, got.BlockThreshold)
+		assert.Empty(t, got.IgnoredFileTypes)
 	})
 
 	t.Run("[success-3] not-found returns empty string", func(t *testing.T) {
@@ -482,7 +488,10 @@ func TestReviewUsecase_loadRepositoryRule(t *testing.T) {
 		usecase := &ReviewUsecase{settingRepository: settingRepository}
 
 		got := usecase.loadRepositoryRule(reviewCtx, repoID)
-		assert.Equal(t, "", got)
+		assert.Empty(t, got.Content)
+		assert.Equal(t, constant.ReviewAllIssueLevels, got.Severities)
+		assert.Equal(t, constant.ReviewIssueLevelHigh, got.BlockThreshold)
+		assert.Empty(t, got.IgnoredFileTypes)
 	})
 
 	t.Run("[success-4] db error (non-not-found) returns empty string", func(t *testing.T) {
@@ -493,7 +502,10 @@ func TestReviewUsecase_loadRepositoryRule(t *testing.T) {
 		usecase := &ReviewUsecase{settingRepository: settingRepository}
 
 		got := usecase.loadRepositoryRule(reviewCtx, repoID)
-		assert.Equal(t, "", got)
+		assert.Empty(t, got.Content)
+		assert.Equal(t, constant.ReviewAllIssueLevels, got.Severities)
+		assert.Equal(t, constant.ReviewIssueLevelHigh, got.BlockThreshold)
+		assert.Empty(t, got.IgnoredFileTypes)
 	})
 
 	t.Run("[success-5] invalid json value returns empty string", func(t *testing.T) {
@@ -504,7 +516,31 @@ func TestReviewUsecase_loadRepositoryRule(t *testing.T) {
 		usecase := &ReviewUsecase{settingRepository: settingRepository}
 
 		got := usecase.loadRepositoryRule(reviewCtx, repoID)
-		assert.Equal(t, "", got)
+		assert.Empty(t, got.Content)
+		assert.Equal(t, constant.ReviewAllIssueLevels, got.Severities)
+		assert.Equal(t, constant.ReviewIssueLevelHigh, got.BlockThreshold)
+		assert.Empty(t, got.IgnoredFileTypes)
+	})
+
+	t.Run("[success-6] structured rule returns configured fields", func(t *testing.T) {
+		settingRepository := settingrpmocks.NewMockISettingRepository(t)
+		settingRepository.On("First", reviewCtx, rulePayload).
+			Return(&settingrpm.Setting{Value: `{"content":"no docs","is_enabled":true,"severities":["high","critical"],"block_threshold":"critical","ignored_file_types":[".md","vendor/**"]}`}, nil).
+			Once()
+		usecase := &ReviewUsecase{settingRepository: settingRepository}
+
+		got := usecase.loadRepositoryRule(reviewCtx, repoID)
+		assert.Equal(t, "no docs", got.Content)
+		assert.Equal(
+			t,
+			[]constant.ReviewIssueLevel{
+				constant.ReviewIssueLevelHigh,
+				constant.ReviewIssueLevelCritical,
+			},
+			got.Severities,
+		)
+		assert.Equal(t, constant.ReviewIssueLevelCritical, got.BlockThreshold)
+		assert.Equal(t, []string{".md", "vendor/**"}, got.IgnoredFileTypes)
 	})
 }
 
@@ -850,6 +886,11 @@ func TestReviewUsecase_PostAnalyzedSourceCodeResult(t *testing.T) {
 		providerRepository.On("First", reviewCtx, providerrpm.FindByPayload{ID: null.IntFrom(gitProv.ID)}).
 			Return(gitProv, nil).
 			Once()
+		settingRepository := settingrpmocks.NewMockISettingRepository(t)
+		settingRepository.On("First", reviewCtx, settingrpm.FindByPayload{
+			Type: null.StringFrom(string(constant.SettingTypeRepositoryRule)),
+			Key:  null.StringFrom(fmt.Sprintf("%d", repo.ID)),
+		}).Return(nil, gorm.ErrRecordNotFound).Once()
 
 		gitHostServiceFactory := gitmocks.NewMockIGitFactory(t)
 		gitHostService := gitmocks.NewMockIGitService(t)
@@ -874,6 +915,7 @@ func TestReviewUsecase_PostAnalyzedSourceCodeResult(t *testing.T) {
 				pkgrepository.NewBaseRepository(db, nil),
 			),
 			providerRepository:    providerRepository,
+			settingRepository:     settingRepository,
 			gitHostServiceFactory: gitHostServiceFactory,
 		}
 
@@ -888,6 +930,94 @@ func TestReviewUsecase_PostAnalyzedSourceCodeResult(t *testing.T) {
 		assert.Equal(t, constant.ReviewStatusSucceeded, updated.Status)
 		assert.True(t, updated.CompletedAt.Valid)
 	})
+
+	t.Run(
+		"[success-2] block threshold none completes check successfully with high finding",
+		func(t *testing.T) {
+			db := newReviewTestDB(t)
+			gitProv, llmProv, repo := seedReviewProviders(t, db)
+
+			prRef := gitsm.PullRequestRef{Owner: "o", Repo: "r", Number: 4}
+			prMeta := gitsm.PullRequest{Number: 4, HeadSHA: "sha4"}
+			prRefBytes, _ := json.Marshal(prRef)
+			prMetaBytes, _ := json.Marshal(prMeta)
+			checkRef := gitsm.CheckRef{ExternalID: "chk-4"}
+			checkRefBytes, _ := json.Marshal(checkRef)
+
+			review := &reviewrpm.Review{
+				RepositoryID:        repo.ID,
+				ReviewMethod:        constant.ReviewMethodDiffOnly,
+				LLMProviderID:       llmProv.ID,
+				PullRequestRef:      prRefBytes,
+				PullRequestMetadata: prMetaBytes,
+				GitCheckRef:         checkRefBytes,
+				Status:              constant.ReviewStatusPosting,
+				ReviewSummary:       null.StringFrom("High issue present"),
+				Metadata:            []byte("{}"),
+			}
+			require.NoError(t, db.Create(review).Error)
+			reviewItem := &reviewrpm.ReviewResultItem{
+				ReviewID:  review.ID,
+				FilePath:  "main.go",
+				Content:   "high finding",
+				LineStart: 1,
+				LineEnd:   1,
+				Level:     constant.ReviewIssueLevelHigh,
+				Status:    constant.ReviewResultItemStatusPending,
+				Metadata:  []byte("{}"),
+			}
+			require.NoError(t, db.Create(reviewItem).Error)
+
+			providerRepository := providerrpmocks.NewMockIProviderRepository(t)
+			providerRepository.On("First", reviewCtx, providerrpm.FindByPayload{ID: null.IntFrom(gitProv.ID)}).
+				Return(gitProv, nil).
+				Once()
+			settingRepository := settingrpmocks.NewMockISettingRepository(t)
+			settingRepository.On("First", reviewCtx, settingrpm.FindByPayload{
+				Type: null.StringFrom(string(constant.SettingTypeRepositoryRule)),
+				Key:  null.StringFrom(fmt.Sprintf("%d", repo.ID)),
+			}).Return(&settingrpm.Setting{
+				Value: `{"content":"rules","is_enabled":true,"block_threshold":"none"}`,
+			}, nil).Once()
+
+			gitHostServiceFactory := gitmocks.NewMockIGitFactory(t)
+			gitHostService := gitmocks.NewMockIGitService(t)
+			gitHostServiceFactory.On("ForProvider", gitProv, mock.Anything).
+				Return(gitHostService, nil).
+				Once()
+			gitHostService.On("PostInlineComment", reviewCtx, mock.AnythingOfType("models.InlineCommentRequest")).
+				Return(gitsm.PostedComment{}, nil).
+				Once()
+			gitHostService.On("PostSummaryComment", reviewCtx, gitsm.SummaryCommentRequest{
+				Ref:  prRef,
+				Body: "High issue present",
+			}).Return(gitsm.PostedComment{}, nil).Once()
+			gitHostService.On("UpdateCheck", reviewCtx, checkRef, mock.MatchedBy(func(req gitsm.UpdateCheckRequest) bool {
+				return req.Conclusion.Valid &&
+					req.Conclusion.String == string(constant.GitCheckConclusionSuccess)
+			})).
+				Return(nil).
+				Once()
+
+			usecase := &ReviewUsecase{
+				reviewRepository: reviewrpi.NewReviewRepository(
+					pkgrepository.NewBaseRepository(db, nil),
+				),
+				reviewResultItemRepository: reviewrpi.NewReviewResultItemRepository(
+					pkgrepository.NewBaseRepository(db, nil),
+				),
+				providerRepository:    providerRepository,
+				settingRepository:     settingRepository,
+				gitHostServiceFactory: gitHostServiceFactory,
+			}
+
+			_, errs := usecase.PostAnalyzedSourceCodeResult(
+				reviewCtx,
+				reviewucm.PostAnalyzedSourceCodeResultRequest{ReviewID: review.ID},
+			)
+			require.Nil(t, errs)
+		},
+	)
 }
 
 func TestReviewUsecase_GetReviewListPopulated(t *testing.T) {
