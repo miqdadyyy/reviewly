@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/gofiber/fiber/v3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
@@ -209,6 +210,7 @@ func TestReviewUsecase_ProcessReviewPersistsReviewAndPublishesReviewID(t *testin
 		FullName:      "miqdadyyy/reviewly",
 		Owner:         "miqdadyyy",
 		AIConnectorID: null.IntFrom(llmProvider.ID),
+		Status:        constant.GitStatusActive,
 	}
 	require.NoError(t, db.Create(gitRepo).Error)
 
@@ -216,7 +218,12 @@ func TestReviewUsecase_ProcessReviewPersistsReviewAndPublishesReviewID(t *testin
 	providerRepository := providerrpmocks.NewMockIProviderRepository(t)
 	gitHostServiceFactory := gitmocks.NewMockIGitFactory(t)
 	gitHostService := gitmocks.NewMockIGitService(t)
+	settingRepository := settingrpmocks.NewMockISettingRepository(t)
+	settingRepository.On("First", reviewCtx, mock.AnythingOfType("models.FindByPayload")).
+		Return(nil, gorm.ErrRecordNotFound).
+		Once()
 	usecase := &ReviewUsecase{
+		settingRepository:  settingRepository,
 		pubSubClient:       pubSubClient,
 		providerRepository: providerRepository,
 		gitRepository: repositoryrpi.NewRepository(
@@ -1186,4 +1193,98 @@ func TestReviewUsecase_GetReviewDetailInvalidMetadataJSON(t *testing.T) {
 	_, errs := usecase.GetReviewDetail(reviewCtx, reviewucm.GetReviewDetailRequest{ID: review.ID})
 	require.NotNil(t, errs)
 	assert.Equal(t, 500, errs.GetHttpCode())
+}
+
+func TestReviewUsecase_selectedReviewMethod(t *testing.T) {
+	tests := []struct {
+		name       string
+		setting    *settingrpm.Setting
+		err        error
+		registered bool
+		want       constant.ReviewMethod
+	}{
+		{name: "[success-1] no setting falls back to diff_only", err: gorm.ErrRecordNotFound, want: constant.ReviewMethodDiffOnly},
+		{name: "[success-2] json encoded method is used", setting: &settingrpm.Setting{Value: `"two_pass"`}, registered: true, want: constant.ReviewMethodTwoPass},
+		{name: "[success-3] unknown method falls back to diff_only", setting: &settingrpm.Setting{Value: `"nope"`}, want: constant.ReviewMethodDiffOnly},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			settingRepository := settingrpmocks.NewMockISettingRepository(t)
+			factory := reviewsvmocks.NewMockIReviewMethodServiceFactory(t)
+			settingRepository.On("First", reviewCtx, mock.AnythingOfType("models.FindByPayload")).
+				Return(tt.setting, tt.err).
+				Once()
+			if tt.setting != nil {
+				var service *reviewsvmocks.MockIReviewMethodService
+				if tt.registered {
+					service = reviewsvmocks.NewMockIReviewMethodService(t)
+				}
+				call := factory.On("ForMethod", mock.Anything)
+				if service != nil {
+					call.Return(service)
+				} else {
+					call.Return(nil)
+				}
+			}
+			usecase := &ReviewUsecase{
+				settingRepository:          settingRepository,
+				reviewMethodServiceFactory: factory,
+			}
+
+			assert.Equal(t, tt.want, usecase.selectedReviewMethod(reviewCtx))
+		})
+	}
+}
+
+func TestReviewUsecase_ProcessReviewSkipsInactiveRepository(t *testing.T) {
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	require.NoError(t, err)
+	require.NoError(t, db.AutoMigrate(&providerrpm.Provider{}, &repositoryrpm.Repository{}))
+	gitProvider := &providerrpm.Provider{
+		Category: constant.ProviderCategoryVCS,
+		Type:     constant.ProviderTypeGitHub,
+		Name:     "GitHub",
+	}
+	require.NoError(t, gitProvider.SetMetadata(
+		providerrpm.ProviderGithubMetadata{AuthMode: constant.ProviderAuthModeOAuth},
+	))
+	gitProvider.Metadata.EncryptedValue = string(gitProvider.Metadata.Data)
+	require.NoError(t, db.Create(gitProvider).Error)
+	// A second repo whose name contains the first must not be matched instead.
+	for _, fullName := range []string{"miqdadyyy/reviewly-extra", "miqdadyyy/reviewly"} {
+		require.NoError(t, db.Create(&repositoryrpm.Repository{
+			ProviderID: gitProvider.ID,
+			ExternalID: fullName,
+			FullName:   fullName,
+			Status:     map[bool]int{true: constant.GitStatusActive, false: constant.GitStatusInactive}[fullName == "miqdadyyy/reviewly-extra"],
+		}).Error)
+	}
+
+	providerRepository := providerrpmocks.NewMockIProviderRepository(t)
+	gitHostServiceFactory := gitmocks.NewMockIGitFactory(t)
+	gitHostService := gitmocks.NewMockIGitService(t)
+	usecase := &ReviewUsecase{
+		providerRepository:    providerRepository,
+		gitRepository:         repositoryrpi.NewRepository(pkgrepository.NewBaseRepository(db, nil)),
+		gitHostServiceFactory: gitHostServiceFactory,
+	}
+
+	ref := gitsm.PullRequestRef{Owner: "miqdadyyy", Repo: "reviewly", Number: 7}
+	providerRepository.On("First", reviewCtx, mock.AnythingOfType("models.FindByPayload")).
+		Return(gitProvider, nil).
+		Once()
+	gitHostServiceFactory.On("ForProvider", gitProvider, mock.Anything).
+		Return(gitHostService, nil).
+		Once()
+	gitHostService.On("GetPullRequest", reviewCtx, ref).
+		Return(&gitsm.PullRequest{Number: 7, HeadSHA: "head-sha"}, nil).
+		Once()
+
+	_, errs := usecase.ProcessReview(
+		reviewCtx,
+		reviewucm.ProcessReviewRequest{ProviderID: gitProvider.ID, Ref: ref},
+	)
+
+	assert.EqualError(t, errs, errors.New(fiber.StatusOK, errors.ErrRepositoryInactive).Error())
 }

@@ -454,3 +454,20 @@ func TestSettingUsecase_UpsertRepositoryRule(t *testing.T) {
 		})
 	}
 }
+
+func TestSettingUsecase_UpdateReviewMethodSettingRejectsUnimplementedMethod(t *testing.T) {
+	usecase := &SettingUsecase{}
+
+	_, errs := usecase.UpdateReviewMethodSetting(
+		context.Background(),
+		settingucm.UpdateReviewMethodSettingRequest{
+			SelectedMethod: constant.ReviewMethodSemanticChunk,
+		},
+	)
+
+	assert.EqualError(
+		t,
+		errs,
+		apperrors.New(fiber.StatusBadRequest, apperrors.ErrUnsupportedReviewMethod).Error(),
+	)
+}

@@ -33,7 +33,11 @@ func (ps *NATSJetStreamPubSub) Publish(
 	logger := log.WithContext(ctx)
 	cfg := pubsub.NewPublishConfig(opts...)
 
-	bufferData, _ := json.Marshal(data)
+	bufferData, err := json.Marshal(data)
+	if err != nil {
+		logger.Error("Failed to marshal NATS JetStream payload, ", err)
+		return err
+	}
 	natsHeader := nats.Header{}
 
 	if cfg.Headers != nil {
@@ -63,9 +67,10 @@ func (ps *NATSJetStreamPubSub) Publish(
 				return
 			}
 		}()
+		return nil
 	}
 
-	_, err := ps.js.PublishMsg(msg)
+	_, err = ps.js.PublishMsg(msg)
 	if err != nil {
 		logger.Error("Failed to publish to NATS JetStream, ", err)
 	}
@@ -106,6 +111,7 @@ func (ps *NATSJetStreamPubSub) Subscribe(
 		concurrency: concurrency,
 		handler:     handler,
 		isAutoAck:   cfg.AutoAck,
+		maxAttempts: cfg.MaxAttempts,
 	}
 
 	ps.mu.Lock()
@@ -172,7 +178,15 @@ func (ps *NATSJetStreamPubSub) runWorker(
 				err := jsSubscription.handler(ctx, psMessage)
 				if err != nil {
 					logger.Error("Failed to handle message from NATS JetStream", err)
-					_ = message.Nak()
+					// Stop redelivering after maxAttempts so a permanently failing
+					// message cannot loop forever (and re-run LLM calls each time).
+					if meta, metaErr := message.Metadata(); metaErr == nil &&
+						meta.NumDelivered >= uint64(jsSubscription.maxAttempts) {
+						_ = message.Term()
+					} else {
+						_ = message.NakWithDelay(constant.WorkerRetryDelay)
+					}
+					continue
 				}
 
 				if jsSubscription.isAutoAck {

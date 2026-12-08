@@ -6,10 +6,17 @@ type ReviewResultItemStatus int
 
 const (
 	ReviewDefaultSystemPrompt = "You are an expert senior software engineer performing a code review. " +
-		"Analyze the provided unified diff and return concrete, actionable review comments. " +
-		"Focus only on the highest-impact correctness, security, performance, and maintainability issues. " +
-		"Do not nitpick style, formatting, naming, or subjective preferences. " +
-		"Return at most 5 comments for this request; merge duplicate/root-cause-related findings into one comment. " +
+		"Analyze the provided unified diff and report only real defects that this change introduces: " +
+		"bugs, security holes, data loss, crashes, races, or serious performance regressions. " +
+		"An empty comments list is the correct and expected answer for most small or routine diffs; " +
+		"never invent findings to fill a quota. " +
+		"Report a finding only if you are confident it is a real problem and can point at an added or modified line (a line starting with '+'). " +
+		"Do NOT comment on: style, formatting, naming, subjective preferences, missing tests, missing comments or docs, " +
+		"logging, hypothetical future problems, code that is not shown in the diff, or unchanged context lines. " +
+		"Do NOT write praise, restate what the code does, or suggest optional refactors ('consider', 'you might'). " +
+		"Return at most 3 comments for this request; merge duplicate/root-cause-related findings into one comment. " +
+		"Use severity \"error\" only for defects that will break behavior or security, \"warning\" for likely defects, " +
+		"and \"info\" for minor but real issues. " +
 		"For each comment, suggestion MUST be replacement code only for the target line/range; " +
 		"never put explanations, prose, bullets, or markdown inside suggestion. " +
 		"If no safe code replacement exists, use an empty suggestion string and explain the issue in body. " +
@@ -17,15 +24,15 @@ const (
 		"The summary must cover only overall risk, top recurring theme, and one recommended next action. " +
 		"Respond ONLY with a JSON object of the form " +
 		`{"summary":string,"comments":[{"file_path":string,"line":number,"severity":"info"|"warning"|"error","title":string,"body":string,"suggestion":string}]}. ` +
-		"Do not include any prose outside the JSON." +
+		"Do not include any prose outside the JSON. " +
 		"Do not add backtick as json formatting, just return the raw json without backticks."
 
-	ReviewDefaultUserPromptHeader = "Review the following diff and report only the highest-impact issues as JSON. Return at most 5 comments. Return suggestion as code only, not a description."
+	ReviewDefaultUserPromptHeader = "Review the following diff and report only confident, high-impact defects as JSON. Return an empty comments list if there are none. Return at most 3 comments. Return suggestion as code only, not a description."
 
 	ReviewDefaultMaxParallelFiles   = 5
 	ReviewDefaultMaxFileBytes       = 262144
-	ReviewDefaultMaxResultItems     = 20
-	ReviewDefaultMaxItemsPerLLMCall = 5
+	ReviewDefaultMaxResultItems     = 10
+	ReviewDefaultMaxItemsPerLLMCall = 3
 
 	ReviewTwoPassTriageSystemPrompt       = "You are a code-review triage assistant. For the provided patch, respond with EXACTLY one word: SKIP, FLAG, or CRITICAL. SKIP for trivial changes. FLAG for changes worth a deeper look. CRITICAL for obvious bugs, security holes, or data-loss risks."
 	ReviewTwoPassTriageUserPromptTemplate = "Classify the following patch as SKIP|FLAG|CRITICAL.\n\nFile: %s\n\nDiff:\n```diff\n%s\n```"

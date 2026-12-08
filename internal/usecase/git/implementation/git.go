@@ -632,14 +632,23 @@ func (u *GitUsecase) ProcessIncomingWebhook(
 		return response, errors.New(fiber.StatusBadRequest, err)
 	}
 
-	// TODO: uncomment this later
-	//if errs = gitHostService.VerifyWebhook(ctx, gitsvm.WebhookRequest{
-	//	Headers: request.Headers,
-	//	Body:    request.Content,
-	//}); errs != nil {
-	//	logger.Errorf("failed to verify webhook: %s", errs.Error())
-	//	return response, errs
-	//}
+	// shortcut: providers without a stored webhook secret (OAuth-mode connections) are accepted unverified;
+	// make this fail closed once the connect flow lets users set a secret for them.
+	var secretMeta struct {
+		WebhookSecret null.String `json:"webhook_secret"`
+	}
+	_ = provider.GetMetadata(&secretMeta)
+	if secretMeta.WebhookSecret.String != "" {
+		if errs = gitHostService.VerifyWebhook(ctx, gitsvm.WebhookRequest{
+			Headers: request.Headers,
+			Body:    request.Content,
+		}); errs != nil {
+			logger.Errorf("failed to verify webhook: %s", errs.Error())
+			return response, errs
+		}
+	} else {
+		logger.Warnf("provider %d has no webhook secret; accepting unverified webhook", provider.ID)
+	}
 
 	event, errs := gitHostService.ParseWebhook(ctx, gitsvm.WebhookRequest{
 		Headers: request.Headers,
@@ -654,7 +663,7 @@ func (u *GitUsecase) ProcessIncomingWebhook(
 		return response, errors.New(fiber.StatusOK, errors.ErrEventNotHandled)
 	}
 
-	resp, errs := u.reviewUsecase.ProcessReview(ctx, reviewucm.ProcessReviewRequest{
+	_, errs = u.reviewUsecase.ProcessReview(ctx, reviewucm.ProcessReviewRequest{
 		ProviderID: provider.ID,
 		Ref:        event.Ref,
 	})
@@ -662,22 +671,6 @@ func (u *GitUsecase) ProcessIncomingWebhook(
 		logger.Errorf("failed to process review: %s", errs.Error())
 		return response, errs
 	}
-	logger.Infof("hahaha: %v", resp)
-
-	//if err = u.pubSubClient.Publish(
-	//	ctx,
-	//	constant.PubSubChannelPRReview,
-	//	reviewucm.ProcessReviewRequest{
-	//		ProviderID:    provider.ID,
-	//		PullRequestID: event.Ref.Number,
-	//		Owner:         event.Ref.Owner,
-	//		Repository:    event.Ref.Repo,
-	//	},
-	//); err != nil {
-	//	logger.Errorf("failed to publish PR review: %s", err.Error())
-	//	return response, errors.New(fiber.StatusInternalServerError, err)
-	//}
-
 	return response, nil
 }
 

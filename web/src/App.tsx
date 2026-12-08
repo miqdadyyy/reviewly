@@ -71,14 +71,12 @@ function App() {
           crumb: ["Workspace", "Reviews"],
           title: "Reviews",
           subtitle: "Pull request reviews and AI findings",
-          actions: [{ label: "Run all reviews", variant: "outline" }],
         }
       case "detail":
         return {
           crumb: ["Reviews", "Detail"],
           title: "Review detail",
           subtitle: "Loading pull request review...",
-          actions: [{ label: "Open on GitHub ↗", variant: "ghost" }],
         }
       case "repos":
         return {

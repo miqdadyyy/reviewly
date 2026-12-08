@@ -331,7 +331,15 @@ export function DetailScreen({ onHeaderUpdate }: DetailScreenProps) {
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <ToneBadge tone={issueTone(item.level)}>{item.level}</ToneBadge>
-                <ToneBadge tone={item.status === 2 ? "passed" : "queued"}>
+                <ToneBadge
+                  tone={
+                    item.status === 2
+                      ? "passed"
+                      : item.status === 3
+                        ? "blocking"
+                        : "queued"
+                  }
+                >
                   {statusLabel(item.status)}
                 </ToneBadge>
               </div>
@@ -371,7 +379,13 @@ export function DetailScreen({ onHeaderUpdate }: DetailScreenProps) {
               <p className="font-medium">Review status</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <ToneBadge
-                  tone={review.status === "succeeded" ? "passed" : "queued"}
+                  tone={
+                    review.status === "succeeded"
+                      ? "passed"
+                      : review.status === "failed"
+                        ? "blocking"
+                        : "queued"
+                  }
                 >
                   {review.status}
                 </ToneBadge>

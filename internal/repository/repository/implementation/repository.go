@@ -161,5 +161,13 @@ func applyFindByPayload(db *gorm.DB, payload repositoryrpm.FindByPayload) *gorm.
 		db = db.Where("full_name LIKE ?", search)
 	}
 
+	if payload.FullName.Valid {
+		db = db.Where("full_name = ?", payload.FullName.String)
+	}
+
+	if payload.ExternalID.Valid {
+		db = db.Where("external_id = ?", payload.ExternalID.String)
+	}
+
 	return db
 }

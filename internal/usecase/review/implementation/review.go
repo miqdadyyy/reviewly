@@ -76,14 +76,22 @@ func (u *ReviewUsecase) ProcessReview(
 		return response, errors.New(fiber.StatusNotFound, errors.ErrPullRequestNotFound)
 	}
 
-	search := request.Ref.Repo
-	if request.Ref.Owner != "" && request.Ref.Repo != "" {
-		search = fmt.Sprintf("%s/%s", request.Ref.Owner, request.Ref.Repo)
+	// GitLab refs carry only the project id; GitHub/Bitbucket refs carry owner-or-workspace/repo.
+	repositoryFilter := repositoryrpm.FindByPayload{ProviderID: null.IntFrom(provider.ID)}
+	if request.Ref.ProjectID != "" {
+		repositoryFilter.ExternalID = null.StringFrom(request.Ref.ProjectID)
+	} else {
+		repositoryFilter.FullName = null.StringFrom(fmt.Sprintf(
+			"%s/%s",
+			util.FirstNonEmpty(request.Ref.Owner, request.Ref.Workspace),
+			request.Ref.Repo,
+		))
 	}
-	gitRepository, err := u.gitRepository.First(ctx, repositoryrpm.FindByPayload{
-		ProviderID: null.IntFrom(provider.ID),
-		Search:     null.StringFrom(search),
-	})
+	gitRepository, err := u.gitRepository.First(ctx, repositoryFilter)
+	if stderrors.Is(err, gorm.ErrRecordNotFound) {
+		logger.Errorf("repository not found for provider_id=%d ref=%+v", provider.ID, request.Ref)
+		return response, errors.New(fiber.StatusNotFound, errors.ErrRepositoryNotFound)
+	}
 	if err != nil {
 		logger.Errorf(
 			"failed to find repository for provider_id=%d ref=%+v: %v",
@@ -96,6 +104,10 @@ func (u *ReviewUsecase) ProcessReview(
 	if gitRepository == nil {
 		logger.Errorf("repository not found for provider_id=%d ref=%+v", provider.ID, request.Ref)
 		return response, errors.New(fiber.StatusNotFound, errors.ErrRepositoryNotFound)
+	}
+	if gitRepository.Status != constant.GitStatusActive {
+		logger.Infof("skip review: repository %d is not active", gitRepository.ID)
+		return response, errors.New(fiber.StatusOK, errors.ErrRepositoryInactive)
 	}
 	llmProviderID, errs := u.resolveRepositoryLLMProviderID(ctx, gitRepository)
 	if errs != nil {
@@ -125,7 +137,7 @@ func (u *ReviewUsecase) ProcessReview(
 
 	review := &reviewrpm.Review{
 		RepositoryID:        gitRepository.ID,
-		ReviewMethod:        constant.ReviewMethodDiffOnly,
+		ReviewMethod:        u.selectedReviewMethod(ctx),
 		LLMProviderID:       llmProviderID,
 		PullRequestRef:      pullRequestRef,
 		PullRequestMetadata: pullRequestMetadata,
@@ -227,6 +239,11 @@ func (u *ReviewUsecase) AnalyzeSourceCode(
 		logger.Errorf("failed to load review %d: %v", request.ReviewID, err)
 		return response, errors.New(fiber.StatusInternalServerError, err)
 	}
+	defer func() {
+		if errs != nil {
+			u.failReview(ctx, review)
+		}
+	}()
 	provider, errs := u.loadProvider(ctx, review.Repository.ProviderID)
 	if errs != nil {
 		return response, errs
@@ -396,6 +413,11 @@ func (u *ReviewUsecase) PostAnalyzedSourceCodeResult(
 		logger.Errorf("failed to load review %d: %v", request.ReviewID, err)
 		return response, errors.New(fiber.StatusInternalServerError, err)
 	}
+	defer func() {
+		if errs != nil {
+			u.failReview(ctx, review)
+		}
+	}()
 	provider, errs := u.loadProvider(ctx, review.Repository.ProviderID)
 	if errs != nil {
 		return response, errs
@@ -422,6 +444,11 @@ func (u *ReviewUsecase) PostAnalyzedSourceCodeResult(
 	}
 	postedInlineComments := 0
 	for _, item := range review.ResultItems {
+		// A redelivered message must not post the same comment twice.
+		if item.Status == constant.ReviewResultItemStatusPosted {
+			postedInlineComments++
+			continue
+		}
 		body := strings.TrimSpace(item.Content)
 		if body == "" || strings.TrimSpace(item.FilePath) == "" {
 			continue
@@ -445,25 +472,29 @@ func (u *ReviewUsecase) PostAnalyzedSourceCodeResult(
 			)
 		}
 
-		if _, errs = gitHostService.PostInlineComment(ctx, gitsvm.InlineCommentRequest{
+		// One rejected comment (e.g. a line outside the diff) must not sink the whole review.
+		item.Status = constant.ReviewResultItemStatusPosted
+		if _, postErrs := gitHostService.PostInlineComment(ctx, gitsvm.InlineCommentRequest{
 			Ref:      pullRequestRef,
 			HeadSHA:  util.FirstNonEmpty(pullRequest.HeadSHA, "unknown"),
 			FilePath: item.FilePath,
 			Line:     line,
 			Body:     body,
-		}); errs != nil {
+		}); postErrs != nil {
 			logger.Errorf(
 				"failed to post inline review comment for %s:%d: %v",
 				item.FilePath,
 				line,
-				errs,
+				postErrs,
 			)
-			return response, errors.New(fiber.StatusInternalServerError, errs)
+			item.Status = constant.ReviewResultItemStatusFailedToPost
 		}
-		item.Status = constant.ReviewResultItemStatusPosted
 		if err = u.reviewResultItemRepository.Update(ctx, item); err != nil {
 			logger.Errorf("failed to update review result item %d: %v", item.ID, err)
 			return response, errors.New(fiber.StatusInternalServerError, err)
+		}
+		if item.Status != constant.ReviewResultItemStatusPosted {
+			continue
 		}
 		postedInlineComments++
 	}
@@ -809,6 +840,36 @@ func (u *ReviewUsecase) resolveRepositoryLLMProviderID(
 	}
 
 	return provider.ID, nil
+}
+
+// selectedReviewMethod returns the method chosen in settings, falling back to
+// diff_only when nothing usable is stored.
+func (u *ReviewUsecase) selectedReviewMethod(ctx context.Context) constant.ReviewMethod {
+	setting, err := u.settingRepository.First(ctx, settingrpm.FindByPayload{
+		Type: null.StringFrom(string(constant.SettingTypeReviewMethod)),
+		Key:  null.StringFrom(constant.SettingKeyReviewMethodSelected),
+	})
+	if err != nil || setting == nil {
+		if err != nil && !stderrors.Is(err, gorm.ErrRecordNotFound) {
+			log.WithContext(ctx).Errorf("failed to load selected review method: %v", err)
+		}
+		return constant.ReviewMethodDiffOnly
+	}
+	// The value is stored JSON-encoded ("diff_only"); older rows may be bare.
+	method := constant.ReviewMethod(strings.Trim(strings.TrimSpace(setting.Value), `"`))
+	if u.reviewMethodServiceFactory.ForMethod(method) == nil {
+		return constant.ReviewMethodDiffOnly
+	}
+	return method
+}
+
+// failReview records a failed run so it does not sit in a running state forever.
+func (u *ReviewUsecase) failReview(ctx context.Context, review *reviewrpm.Review) {
+	review.Status = constant.ReviewStatusFailed
+	review.CompletedAt = null.TimeFrom(time.Now())
+	if err := u.reviewRepository.Update(ctx, review); err != nil {
+		log.WithContext(ctx).Errorf("failed to mark review %d as failed: %v", review.ID, err)
+	}
 }
 
 type repositoryRuleConfig struct {
