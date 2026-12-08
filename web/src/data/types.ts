@@ -28,5 +28,6 @@ export type HeaderMeta = {
   crumb: [string, string]
   title: string
   subtitle: string
+  backTo?: string
   actions?: HeaderAction[]
 }

@@ -63,7 +63,7 @@ function App() {
           title: "Overview",
           subtitle: "Review activity across all connected repos",
           actions: [
-            { label: "+ Connect git", onClick: () => navigate("/git") },
+            { label: "Connect repository", onClick: () => navigate("/git") },
           ],
         }
       case "review":
@@ -75,6 +75,7 @@ function App() {
       case "detail":
         return {
           crumb: ["Reviews", "Detail"],
+          backTo: "/review",
           title: "Review detail",
           subtitle: "Loading pull request review...",
         }
@@ -112,23 +113,15 @@ function App() {
     }
   }, [customHeader, location.pathname, screen, navigate])
 
-  const activeNavItem = useMemo(
-    () =>
-      navGroups
-        .flatMap((group) => group.items)
-        .find((item) => item.screen === screen),
-    [screen]
-  )
-
   return (
     <div className="h-svh overflow-hidden bg-background text-sm text-foreground">
       <div className="grid h-svh min-h-0 grid-rows-[auto_minmax(0,1fr)] lg:grid-cols-[280px_minmax(0,1fr)] lg:grid-rows-1">
         <AppSidebar />
 
-        <main className="flex min-h-0 flex-1 flex-col overflow-hidden bg-muted/30">
-          <AppHeader header={header} icon={activeNavItem?.icon} />
+        <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <AppHeader header={header} />
 
-          <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 py-6 md:px-6">
+          <div className="paper flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 py-6 md:px-8">
             <Routes>
               <Route path="/" element={<OverviewScreen />} />
               <Route

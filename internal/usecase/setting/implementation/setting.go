@@ -26,7 +26,6 @@ var reviewMethodDefinitions = []settingucm.ReviewMethodSettingItem{
 		Method:      constant.ReviewMethodDiffOnly,
 		Label:       "Diff only",
 		Description: "Fast review that sends only changed hunks to the LLM.",
-		Implemented: true,
 		Settings: util.StructToBuffer(map[string]any{
 			"model":              "",
 			"max_tokens":         1200,
@@ -38,7 +37,6 @@ var reviewMethodDefinitions = []settingucm.ReviewMethodSettingItem{
 		Method:      constant.ReviewMethodFileByFile,
 		Label:       "File by file",
 		Description: "Reviews each changed file with its diff and current file content.",
-		Implemented: true,
 		Settings: util.StructToBuffer(map[string]any{
 			"model":              "",
 			"max_tokens":         1600,
@@ -51,7 +49,6 @@ var reviewMethodDefinitions = []settingucm.ReviewMethodSettingItem{
 		Method:      constant.ReviewMethodTwoPass,
 		Label:       "Two pass",
 		Description: "Triage changed files first, then deep-review only flagged files.",
-		Implemented: true,
 		Settings: util.StructToBuffer(map[string]any{
 			"triage_model":        "",
 			"advanced_model":      "",
@@ -65,16 +62,27 @@ var reviewMethodDefinitions = []settingucm.ReviewMethodSettingItem{
 	{
 		Method:      constant.ReviewMethodDependencyAware,
 		Label:       "Dependency aware",
-		Description: "Planned graph-aware review mode. Stored config is available now; execution is not implemented yet.",
-		Implemented: false,
-		Settings:    util.StructToBuffer(map[string]any{}),
+		Description: "Reviews each file with the related changes in the same pull request to catch cross-file breakage.",
+		Settings: util.StructToBuffer(map[string]any{
+			"model":              "",
+			"max_tokens":         1600,
+			"temperature":        0.2,
+			"max_parallel_files": constant.ReviewDefaultMaxParallelFiles,
+			"max_file_bytes":     constant.ReviewDefaultMaxFileBytes,
+			"max_context_bytes":  constant.ReviewDefaultMaxRelatedContextBytes,
+		}),
 	},
 	{
 		Method:      constant.ReviewMethodSemanticChunk,
 		Label:       "Semantic chunk",
-		Description: "Planned semantic chunking/RAG review mode. Stored config is available now; execution is not implemented yet.",
-		Implemented: false,
-		Settings:    util.StructToBuffer(map[string]any{}),
+		Description: "Splits each diff into chunks and reviews them with the surrounding code. Handles very large files.",
+		Settings: util.StructToBuffer(map[string]any{
+			"model":              "",
+			"max_tokens":         1600,
+			"temperature":        0.2,
+			"max_parallel_files": constant.ReviewDefaultMaxParallelFiles,
+			"context_lines":      constant.ReviewDefaultChunkContextLines,
+		}),
 	},
 }
 
@@ -132,11 +140,6 @@ func (u *SettingUsecase) UpdateReviewMethodSetting(
 ) (response settingucm.UpdateReviewMethodSettingResponse, errs errors.IError) {
 	logger := log.WithContext(ctx)
 
-	if u.selectedMethodNotImplemented(request.SelectedMethod) {
-		logger.Errorf("review method %s is not implemented", request.SelectedMethod)
-		return response, errors.New(fiber.StatusBadRequest, errors.ErrUnsupportedReviewMethod)
-	}
-
 	dbTransaction := u.db.Begin()
 	// No-op after Commit; releases the transaction on every early return.
 	defer dbTransaction.Rollback()
@@ -191,15 +194,6 @@ func (u *SettingUsecase) UpdateReviewMethodSetting(
 	return response, nil
 }
 
-func (u *SettingUsecase) selectedMethodNotImplemented(method constant.ReviewMethod) bool {
-	for _, definition := range reviewMethodDefinitions {
-		if definition.Method == method {
-			return !definition.Implemented
-		}
-	}
-	return true
-}
-
 func (u *SettingUsecase) buildReviewMethodSettingItems(
 	ctx context.Context,
 ) ([]settingucm.ReviewMethodSettingItem, errors.IError) {
@@ -227,7 +221,6 @@ func (u *SettingUsecase) buildReviewMethodSettingItems(
 			Method:      definition.Method,
 			Label:       definition.Label,
 			Description: definition.Description,
-			Implemented: definition.Implemented,
 			Settings:    settings,
 		})
 	}
