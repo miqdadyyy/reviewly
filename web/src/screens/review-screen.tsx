@@ -2,14 +2,7 @@ import { useMemo, useState } from "react"
 
 import { ToneBadge } from "@/components/tone-badge"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
-import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import {
   Select,
@@ -68,13 +61,11 @@ function formatUpdatedAt(review: ReviewListItem) {
   }).format(new Date(value))
 }
 
-function reviewTone(review: ReviewListItem) {
-  if (["queued", "analyzing", "posting"].includes(review.status)) {
-    return "queued"
-  }
-  if (review.status === "failed") return "blocking"
-  if (review.issue_count > 0) return "warning"
-  return "passed"
+function statusTone(status: string) {
+  if (["queued", "analyzing", "posting"].includes(status)) return "queued"
+  if (status === "succeeded") return "passed"
+  if (status === "failed") return "blocking"
+  return "default"
 }
 
 export function ReviewScreen({ onOpenDetail }: ReviewScreenProps) {
@@ -114,17 +105,11 @@ export function ReviewScreen({ onOpenDetail }: ReviewScreenProps) {
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>Pull request reviews</CardTitle>
-        <CardDescription>
-          Search, filter, and open AI review results
-        </CardDescription>
-      </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex flex-wrap gap-3">
           <Input
-            placeholder="Search reviews..."
-            className="w-48"
+            placeholder="Search by title, repository or PR number"
+            className="w-72"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
@@ -178,7 +163,7 @@ export function ReviewScreen({ onOpenDetail }: ReviewScreenProps) {
                 <TableHead>PR</TableHead>
                 <TableHead>Repo</TableHead>
                 <TableHead>Author</TableHead>
-                <TableHead>AI</TableHead>
+                <TableHead>Status</TableHead>
                 <TableHead>Issues</TableHead>
                 <TableHead>Updated</TableHead>
               </TableRow>
@@ -187,7 +172,6 @@ export function ReviewScreen({ onOpenDetail }: ReviewScreenProps) {
               {filteredReviews.map((review) => {
                 const repoName =
                   review.repository.full_name || review.repository.name
-                const tone = reviewTone(review)
                 return (
                   <TableRow
                     key={review.id}
@@ -211,35 +195,43 @@ export function ReviewScreen({ onOpenDetail }: ReviewScreenProps) {
                       <p>{repoName}</p>
                       <p className="text-muted-foreground">
                         {formatProvider(review.repository.provider_type)} ·{" "}
-                        {review.review_method}
+                        {review.review_method.replaceAll("_", " ")}
                       </p>
                     </TableCell>
                     <TableCell>
-                      <Avatar size="sm">
-                        <AvatarFallback>
-                          {initials(review.pull_request.author)}
-                        </AvatarFallback>
-                      </Avatar>
+                      <div className="flex items-center gap-2">
+                        <Avatar size="sm">
+                          <AvatarFallback>
+                            {initials(review.pull_request.author)}
+                          </AvatarFallback>
+                        </Avatar>
+                        <span className="text-muted-foreground">
+                          {review.pull_request.author || "unknown"}
+                        </span>
+                      </div>
                     </TableCell>
                     <TableCell>
-                      <ToneBadge tone={tone}>{review.status}</ToneBadge>
-                    </TableCell>
-                    <TableCell>
-                      <ToneBadge
-                        tone={review.issue_count > 0 ? "warning" : "passed"}
-                      >
-                        {review.issue_count} found
+                      <ToneBadge tone={statusTone(review.status)}>
+                        {review.status}
                       </ToneBadge>
                     </TableCell>
                     <TableCell>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-muted-foreground">
-                          {formatUpdatedAt(review)}
-                        </span>
-                        <Button size="sm" variant="outline">
-                          Open
-                        </Button>
-                      </div>
+                      {review.status === "succeeded" ? (
+                        <ToneBadge
+                          tone={review.issue_count > 0 ? "warning" : "passed"}
+                        >
+                          {review.issue_count === 0
+                            ? "clean"
+                            : `${review.issue_count} found`}
+                        </ToneBadge>
+                      ) : (
+                        <span className="text-muted-foreground">—</span>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <span className="text-muted-foreground">
+                        {formatUpdatedAt(review)}
+                      </span>
                     </TableCell>
                   </TableRow>
                 )

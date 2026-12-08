@@ -1,3 +1,4 @@
+import type { ReactNode } from "react"
 import { Check } from "lucide-react"
 import { Link } from "react-router-dom"
 
@@ -6,6 +7,7 @@ import { MetricRow } from "@/components/metric-row"
 import { ToneBadge } from "@/components/tone-badge"
 import {
   Card,
+  CardAction,
   CardContent,
   CardDescription,
   CardHeader,
@@ -13,18 +15,10 @@ import {
 } from "@/components/ui/card"
 import { useOverview } from "@/lib/queries/overview"
 import type {
-  OverviewAIConnector,
   OverviewRecentReview,
   OverviewRepositoryStat,
   OverviewSeverityCount,
 } from "@/lib/types"
-
-const severityToneMap: Record<string, string> = {
-  critical: "blocking",
-  high: "blocking",
-  medium: "warning",
-  low: "default",
-}
 
 function formatDuration(seconds: number): string {
   if (seconds <= 0) return "—"
@@ -49,10 +43,6 @@ function reviewTone(review: OverviewRecentReview): string {
   return "passed"
 }
 
-function connectorTone(connector: OverviewAIConnector): string {
-  return connector.is_default ? "active" : "idle"
-}
-
 export function OverviewScreen() {
   const { data, isLoading, error } = useOverview()
 
@@ -73,18 +63,25 @@ export function OverviewScreen() {
   }
 
   const metrics = [
-    { label: "Open reviews", value: `${data.metrics.open_reviews}` },
     {
-      label: "Avg AI review",
+      label: "Open reviews",
+      value: `${data.metrics.open_reviews}`,
+      hint: "Queued or running right now",
+    },
+    {
+      label: "Avg review time",
       value: formatDuration(data.metrics.avg_review_seconds),
+      hint: "From webhook to posted comments",
     },
     {
-      label: "Issues found / wk",
+      label: "Issues found",
       value: `${data.metrics.issues_found_this_week}`,
+      hint: "In the last 7 days",
     },
     {
-      label: "Tokens / mo",
+      label: "Tokens used",
       value: formatTokens(data.metrics.tokens_used_this_month),
+      hint: "LLM tokens this month",
     },
   ]
 
@@ -108,38 +105,53 @@ export function OverviewScreen() {
       done: data.recent_reviews.length > 0,
     },
   ]
-  const setupDone = setupSteps.every((step) => step.done)
+  const stepsDone = setupSteps.filter((step) => step.done).length
+  const nextStep = setupSteps.findIndex((step) => !step.done)
+  const totalIssues = data.issue_severity.reduce(
+    (sum, item) => sum + item.count,
+    0
+  )
 
   return (
-    <div className="space-y-6">
-      {setupDone ? null : (
-        <Card>
-          <CardHeader>
-            <CardTitle>Get started</CardTitle>
-            <CardDescription>
-              Three steps to your first automated review
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ol className="grid gap-3 md:grid-cols-3">
+    <div className="stagger space-y-6">
+      {nextStep === -1 ? null : (
+        <section className="relative overflow-hidden rounded-xl bg-sidebar text-sidebar-foreground shadow-md">
+          <div className="relative p-6">
+            <p className="text-xs font-medium tracking-[0.16em] text-sidebar-primary uppercase">
+              Setup · {stepsDone} of {setupSteps.length} done
+            </p>
+            <h2 className="mt-2 font-display text-3xl font-semibold tracking-tight">
+              {stepsDone === 0
+                ? "Three steps to your first automated review"
+                : "Almost there. Finish setting up your reviewer"}
+            </h2>
+            <ol className="mt-5 grid gap-2 lg:grid-cols-3">
               {setupSteps.map((step, index) => (
                 <li key={step.label}>
                   <Link
                     to={step.to}
-                    className="flex h-full gap-3 rounded-lg border border-border/80 bg-muted/20 p-4 hover:border-primary/40"
+                    className={`flex h-full gap-3 rounded-lg border p-4 transition-colors ${
+                      index === nextStep
+                        ? "border-sidebar-primary bg-sidebar-accent"
+                        : "border-sidebar-border hover:bg-sidebar-accent/60"
+                    }`}
                   >
                     <span
-                      className={`flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-medium ${
+                      className={`flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
                         step.done
-                          ? "bg-primary text-primary-foreground"
-                          : "border border-border text-muted-foreground"
+                          ? "bg-sidebar-primary text-sidebar-primary-foreground"
+                          : "border border-sidebar-foreground/40"
                       }`}
                     >
                       {step.done ? <Check className="size-3.5" /> : index + 1}
                     </span>
                     <span>
-                      <span className="block font-medium">{step.label}</span>
-                      <span className="block text-sm text-muted-foreground">
+                      <span
+                        className={`block font-medium ${step.done ? "line-through opacity-60" : ""}`}
+                      >
+                        {step.label}
+                      </span>
+                      <span className="mt-0.5 block text-sm text-sidebar-foreground/65">
                         {step.hint}
                       </span>
                     </span>
@@ -147,148 +159,157 @@ export function OverviewScreen() {
                 </li>
               ))}
             </ol>
-          </CardContent>
-        </Card>
+          </div>
+        </section>
       )}
 
       <MetricRow items={metrics} />
 
-      <div className="grid gap-6 xl:grid-cols-[1.35fr_0.9fr]">
+      <div className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
         <Card>
           <CardHeader>
-            <CardTitle>Recent review activity</CardTitle>
+            <CardTitle>Recent reviews</CardTitle>
             <CardDescription>
-              Provider, repository, and AI review status
+              The latest pull requests Reviewly looked at
             </CardDescription>
+            <CardAction>
+              <Link
+                to="/review"
+                className="text-sm font-medium text-primary hover:underline"
+              >
+                View all
+              </Link>
+            </CardAction>
           </CardHeader>
           <CardContent>
             {data.recent_reviews.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No reviews yet.</p>
+              <EmptyNote>
+                Nothing reviewed yet. Reviews appear here as soon as a pull
+                request is opened or updated in an enabled repository.
+              </EmptyNote>
             ) : (
-              <div className="space-y-3">
+              <ul className="divide-y divide-border/70">
                 {data.recent_reviews.map((review) => (
-                  <Link
-                    key={review.id}
-                    to={`/queue/${review.id}`}
-                    className="flex flex-col gap-3 rounded-lg border border-border/80 bg-muted/20 p-4 hover:border-primary/40 md:flex-row md:items-center md:justify-between"
-                  >
-                    <div>
-                      <p className="font-medium">
-                        #{review.pull_request_number} · {review.repository_name}
-                      </p>
-                      <p className="text-sm text-muted-foreground">
-                        {review.provider_type || "—"} provider run
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      <ToneBadge tone={reviewTone(review)}>
-                        {review.status}
-                      </ToneBadge>
-                      <ToneBadge tone="default">
-                        {review.issue_count} issue
-                        {review.issue_count === 1 ? "" : "s"}
-                      </ToneBadge>
-                    </div>
-                  </Link>
+                  <li key={review.id}>
+                    <Link
+                      to={`/queue/${review.id}`}
+                      className="-mx-2 flex items-center gap-3 rounded-md px-2 py-3 hover:bg-accent/60"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-medium">
+                          {review.title ||
+                            `Pull request #${review.pull_request_number}`}
+                        </p>
+                        <p className="truncate text-xs text-muted-foreground">
+                          {review.repository_name} #{review.pull_request_number}
+                          {review.provider_type
+                            ? ` · ${review.provider_type}`
+                            : ""}
+                        </p>
+                      </div>
+                      {review.status === "succeeded" ? (
+                        <ToneBadge tone={reviewTone(review)}>
+                          {review.issue_count === 0
+                            ? "clean"
+                            : `${review.issue_count} issue${review.issue_count === 1 ? "" : "s"}`}
+                        </ToneBadge>
+                      ) : (
+                        <ToneBadge tone={reviewTone(review)}>
+                          {review.status}
+                        </ToneBadge>
+                      )}
+                    </Link>
+                  </li>
                 ))}
-              </div>
+              </ul>
             )}
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
-            <CardTitle>AI connector health</CardTitle>
-            <CardDescription>Active model endpoints</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {data.ai_connectors.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                No AI connectors configured.
-              </p>
-            ) : (
-              <div className="space-y-3">
-                {data.ai_connectors.map((connector) => (
-                  <div
-                    key={connector.id}
-                    className="flex items-center justify-between rounded-lg border border-border/80 bg-muted/20 p-4"
-                  >
-                    <div>
-                      <p className="font-medium">{connector.name}</p>
-                      <p className="text-sm text-muted-foreground">
-                        {connector.provider_type}
-                        {connector.model ? ` · ${connector.model}` : ""}
-                      </p>
-                    </div>
-                    <ToneBadge tone={connectorTone(connector)}>
-                      {connector.is_default ? "default" : connector.provider_type}
-                    </ToneBadge>
-                  </div>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      <div className="grid gap-6 xl:grid-cols-[1fr_1fr_0.9fr]">
-        <Card>
-          <CardHeader>
-            <CardTitle>Reviews / week</CardTitle>
-            <CardDescription>Throughput, last 7 days</CardDescription>
+            <CardTitle>Reviews per day</CardTitle>
+            <CardDescription>Throughput over the last 7 days</CardDescription>
           </CardHeader>
           <CardContent>
             <BarChart values={data.reviews_per_day} />
           </CardContent>
         </Card>
+      </div>
 
+      <div className="grid gap-6 xl:grid-cols-3">
         <Card>
           <CardHeader>
             <CardTitle>Issues by severity</CardTitle>
-            <CardDescription>Current backlog across all repos</CardDescription>
+            <CardDescription>
+              {totalIssues === 0
+                ? "No findings recorded yet"
+                : `${totalIssues} finding${totalIssues === 1 ? "" : "s"} across all repositories`}
+            </CardDescription>
           </CardHeader>
-          <CardContent>
-            <div className="space-y-3">
-              {data.issue_severity.map((item) => (
-                <SeverityRow key={item.level} item={item} />
-              ))}
-            </div>
+          <CardContent className="space-y-4">
+            {data.issue_severity.map((item) => (
+              <SeverityRow key={item.level} item={item} total={totalIssues} />
+            ))}
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
-            <CardTitle>AI tokens (mo)</CardTitle>
-            <CardDescription>Current month usage</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <p className="text-3xl font-semibold tracking-tight">
-              {formatTokens(data.metrics.tokens_used_this_month)}
-            </p>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Total LLM tokens consumed by reviews this month.
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card className="xl:col-span-2">
-          <CardHeader>
-            <CardTitle>By repository</CardTitle>
-            <CardDescription>
-              Reviews, issues, provider, and active model
-            </CardDescription>
+            <CardTitle>Repositories</CardTitle>
+            <CardDescription>Reviews and findings per repository</CardDescription>
           </CardHeader>
           <CardContent>
             {data.repositories.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                No repositories connected.
-              </p>
+              <EmptyNote>
+                No repositories enabled.{" "}
+                <Link to="/git" className="font-medium text-primary hover:underline">
+                  Connect one
+                </Link>
+              </EmptyNote>
             ) : (
-              <div className="space-y-3 text-sm">
+              <ul className="divide-y divide-border/70">
                 {data.repositories.map((repository) => (
                   <RepositoryRow key={repository.id} repository={repository} />
                 ))}
-              </div>
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>AI connectors</CardTitle>
+            <CardDescription>Models available to the reviewer</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {data.ai_connectors.length === 0 ? (
+              <EmptyNote>
+                No AI connector yet.{" "}
+                <Link to="/ai" className="font-medium text-primary hover:underline">
+                  Add one
+                </Link>
+              </EmptyNote>
+            ) : (
+              <ul className="divide-y divide-border/70">
+                {data.ai_connectors.map((connector) => (
+                  <li
+                    key={connector.id}
+                    className="flex items-center justify-between gap-3 py-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-medium">{connector.name}</p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {connector.provider_type}
+                        {connector.model ? ` · ${connector.model}` : ""}
+                      </p>
+                    </div>
+                    {connector.is_default ? (
+                      <ToneBadge tone="active">default</ToneBadge>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
             )}
           </CardContent>
         </Card>
@@ -297,29 +318,60 @@ export function OverviewScreen() {
   )
 }
 
-function SeverityRow({ item }: { item: OverviewSeverityCount }) {
-  const tone = severityToneMap[item.level.toLowerCase()] ?? "default"
+function EmptyNote({ children }: { children: ReactNode }) {
   return (
-    <div className="flex items-center justify-between rounded-lg border border-border/80 bg-muted/20 p-4">
-      <span className="capitalize">{item.level}</span>
-      <ToneBadge tone={tone}>{item.count}</ToneBadge>
+    <p className="rounded-lg border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
+      {children}
+    </p>
+  )
+}
+
+const severityBarMap: Record<string, string> = {
+  critical: "bg-destructive",
+  high: "bg-chart-1",
+  medium: "bg-chart-3",
+  low: "bg-chart-2",
+}
+
+function SeverityRow({
+  item,
+  total,
+}: {
+  item: OverviewSeverityCount
+  total: number
+}) {
+  const share = total > 0 ? (item.count / total) * 100 : 0
+  return (
+    <div>
+      <div className="flex items-baseline justify-between text-sm">
+        <span className="capitalize">{item.level}</span>
+        <span className="font-medium tabular-nums">{item.count}</span>
+      </div>
+      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted">
+        <div
+          className={`h-full rounded-full ${severityBarMap[item.level.toLowerCase()] ?? "bg-chart-2"}`}
+          style={{ width: `${share}%` }}
+        />
+      </div>
     </div>
   )
 }
 
 function RepositoryRow({ repository }: { repository: OverviewRepositoryStat }) {
   return (
-    <div className="grid grid-cols-4 gap-3 rounded-lg border border-border/80 bg-muted/20 p-4">
-      <span className="font-medium">{repository.name}</span>
-      <span>{repository.provider_type || "—"}</span>
-      <span className="text-muted-foreground">
+    <li className="flex items-center justify-between gap-3 py-3">
+      <div className="min-w-0">
+        <p className="truncate font-medium">{repository.name}</p>
+        <p className="truncate text-xs text-muted-foreground">
+          {repository.provider_type || "git"} ·{" "}
+          {repository.ai_connector_name || "default connector"}
+        </p>
+      </div>
+      <p className="shrink-0 text-xs text-muted-foreground tabular-nums">
         {repository.review_count} review
         {repository.review_count === 1 ? "" : "s"} · {repository.issue_count}{" "}
         issue{repository.issue_count === 1 ? "" : "s"}
-      </span>
-      <span className="text-muted-foreground">
-        {repository.ai_connector_name || "Default"}
-      </span>
-    </div>
+      </p>
+    </li>
   )
 }

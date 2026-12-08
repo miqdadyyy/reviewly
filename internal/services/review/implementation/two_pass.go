@@ -1,7 +1,6 @@
 package implementation
 
 import (
-	"bytes"
 	"context"
 	"fmt"
 	"strings"
@@ -31,6 +30,8 @@ type triageOutcome struct {
 	Usage   llmsm.TokenUsage
 }
 
+// TwoPassReviewMethodService triages every changed file with a cheap call,
+// then deep-reviews only the flagged files with their full content.
 type TwoPassReviewMethodService struct {
 	settingRepository settingrp.ISettingRepository
 }
@@ -46,180 +47,104 @@ func (r *TwoPassReviewMethodService) StartReviewPullRequest(
 	payload reviewsvm.StartReviewPullRequestPayload,
 ) (reviewsvm.StartReviewPullRequestResult, error) {
 	logger := log.WithContext(ctx)
+	method := constant.ReviewMethodTwoPass
 
-	cfg, err := loadMethodConfig[twoPassConfig](
-		ctx,
-		r.settingRepository,
-		constant.ReviewMethodTwoPass,
-	)
+	cfg, err := loadMethodConfig[twoPassConfig](ctx, r.settingRepository, method)
 	if err != nil {
-		logger.Errorf("review two_pass: load config: %s", err.Error())
+		logger.Errorf("review %s: load config: %s", method, err.Error())
 		return reviewsvm.StartReviewPullRequestResult{}, err
 	}
-	limit := normalizeParallelLimit(cfg.MaxParallelFiles)
+	files, err := loadReviewableFiles(ctx, payload)
+	if err != nil {
+		logger.Errorf("review %s: %s", method, err.Error())
+		return reviewsvm.StartReviewPullRequestResult{}, err
+	}
 	maxBytes := normalizeMaxFileBytes(cfg.MaxFileBytes)
 
-	files, errs := payload.GitService.GetChangedFiles(ctx, payload.PullRequestRef)
-	if errs != nil {
-		logger.Errorf("review two_pass: get changed files: %s", errs.Error())
-		return reviewsvm.StartReviewPullRequestResult{}, fmt.Errorf("get changed files: %w", errs)
-	}
-	logger.Infof("review two_pass: start pr=%d files=%d", payload.PullRequestRef.Number, len(files))
-
-	triageResults, _ := runBoundedParallel(
+	// A file whose triage call fails is dropped rather than failing the review.
+	triaged, triageErrs := runBoundedParallel(
 		ctx,
 		files,
-		limit,
+		normalizeParallelLimit(cfg.MaxParallelFiles),
 		func(ctx context.Context, f *gitsm.ChangedFile) (triageOutcome, error) {
-			if shouldIgnoreFile(f.Path, payload.IgnoredFileTypes) {
-				log.WithContext(ctx).Warnf("review two_pass: skip %s (ignored file type)", f.Path)
-				return triageOutcome{File: f, Verdict: constant.ReviewTriageVerdictSkip}, nil
-			}
-			if !f.Patch.Valid || strings.TrimSpace(f.Patch.String) == "" ||
-				f.ChangeType == constant.GitFileChangeRemoved {
-				return triageOutcome{File: f, Verdict: constant.ReviewTriageVerdictSkip}, nil
-			}
-			req := llmsm.CompletionRequest{
+			res, errs := payload.LLMService.Complete(ctx, llmsm.CompletionRequest{
 				System: constant.ReviewTwoPassTriageSystemPrompt,
-				Messages: []llmsm.Message{
-					{
-						Role: "user",
-						Content: fmt.Sprintf(
-							constant.ReviewTwoPassTriageUserPromptTemplate,
-							f.Path,
-							f.Patch.String,
-						),
-					},
-				},
+				Messages: []llmsm.Message{{
+					Role: "user",
+					Content: fmt.Sprintf(
+						constant.ReviewTwoPassTriageUserPromptTemplate,
+						f.Path,
+						f.Patch.String,
+					),
+				}},
 				Model:       cfg.TriageModel,
 				MaxTokens:   cfg.TriageMaxTokens,
 				Temperature: cfg.Temperature,
+			})
+			if errs != nil {
+				return triageOutcome{}, fileError(f.Path, errs)
 			}
-			res, llmErr := payload.LLMService.Complete(ctx, req)
-			if llmErr != nil {
-				log.WithContext(ctx).
-					Warnf("review two_pass: triage llm error on %s: %s", f.Path, llmErr.Error())
-				return triageOutcome{}, llmErr
-			}
-			verdict := normalizeTriageVerdict("")
+			outcome := triageOutcome{File: f, Verdict: normalizeTriageVerdict("")}
 			if res != nil {
-				verdict = normalizeTriageVerdict(res.Content)
-			}
-			outcome := triageOutcome{File: f, Verdict: verdict}
-			if res != nil {
+				outcome.Verdict = normalizeTriageVerdict(res.Content)
 				outcome.Usage = res.Usage
 			}
 			return outcome, nil
 		},
 	)
+	for _, triageErr := range triageErrs {
+		logger.Warnf("review %s: triage: %s", method, triageErr.Error())
+	}
 
 	var flagged []triageOutcome
-	var usages []llmsm.TokenUsage
-	for _, result := range triageResults {
-		usages = append(usages, result.Usage)
-		if result.Verdict == constant.ReviewTriageVerdictFlag ||
-			result.Verdict == constant.ReviewTriageVerdictCritical {
-			flagged = append(flagged, result)
+	var triageUsages []llmsm.TokenUsage
+	for _, outcome := range triaged {
+		triageUsages = append(triageUsages, outcome.Usage)
+		if outcome.Verdict != constant.ReviewTriageVerdictSkip {
+			flagged = append(flagged, outcome)
 		}
 	}
-	logger.Infof("review two_pass: flagged %d/%d", len(flagged), len(files))
-	if len(flagged) == 0 {
-		return reviewsvm.StartReviewPullRequestResult{
-			Summary: buildSummaryTemplate(nil),
-			Usage:   aggregateTokenUsage(usages...),
-		}, nil
-	}
+	logger.Infof("review %s: flagged %d/%d", method, len(flagged), len(files))
 
-	deepResults, perInputErrs := runBoundedParallel(
-		ctx,
-		flagged,
-		limit,
+	result, err := runReviews(ctx, method, payload, flagged, cfg.MaxParallelFiles,
 		func(ctx context.Context, outcome triageOutcome) (reviewChunk, error) {
-			l := log.WithContext(ctx)
 			f := outcome.File
-			content, fileErr := payload.GitService.GetFileContent(
+			text, ok, err := loadFileText(ctx, payload, f.Path, maxBytes)
+			if err != nil {
+				return reviewChunk{}, fileError(f.Path, err)
+			}
+			if !ok {
+				log.WithContext(ctx).
+					Warnf("review %s: skip %s (missing, oversized or binary)", method, f.Path)
+				return reviewChunk{}, nil
+			}
+			chunk, err := requestReview(
 				ctx,
-				fileContentRef(payload, f.Path),
+				payload,
+				llmParams{
+					Model:       cfg.AdvancedModel,
+					MaxTokens:   cfg.AdvancedMaxTokens,
+					Temperature: cfg.Temperature,
+				},
+				f.Path,
+				"Triage verdict: "+outcome.Verdict+"\n\n"+diffPrompt(f)+fullFilePrompt(text),
 			)
-			if fileErr != nil {
-				l.Warnf("review two_pass: fetch %s: %s", f.Path, fileErr.Error())
-				return reviewChunk{}, fileErr
+			if err != nil {
+				return chunk, fileError(f.Path, err)
 			}
-			if content == nil {
-				return reviewChunk{}, nil
-			}
-			if len(content.Content) > maxBytes || bytes.IndexByte(content.Content, 0) >= 0 {
-				l.Warnf("review two_pass: skip %s (oversized/binary)", f.Path)
-				return reviewChunk{}, nil
-			}
-
-			req := llmsm.CompletionRequest{
-				System: composeSystemPrompt(
-					constant.ReviewDefaultSystemPrompt,
-					payload.RepositoryRule,
-					payload.Severities,
-				),
-				Messages: []llmsm.Message{{
-					Role: "user",
-					Content: fmt.Sprintf(
-						"%s\n\nTriage verdict: %s\n\nFile: %s\n\nDiff:\n```diff\n%s\n```\n\nFull file:\n```\n%s\n```",
-						constant.ReviewDefaultUserPromptHeader,
-						outcome.Verdict,
-						f.Path,
-						f.Patch.String,
-						string(content.Content),
-					),
-				}},
-				Model:       cfg.AdvancedModel,
-				MaxTokens:   cfg.AdvancedMaxTokens,
-				Temperature: cfg.Temperature,
-			}
-			res, llmErr := payload.LLMService.Complete(ctx, req)
-			if llmErr != nil {
-				l.Warnf("review two_pass: deep llm error on %s: %s", f.Path, llmErr.Error())
-				return reviewChunk{}, llmErr
-			}
-			if res == nil || strings.TrimSpace(res.Content) == "" {
-				return reviewChunk{}, nil
-			}
-			parsed, parseErr := parseLLMReviewJSON(res.Content)
-			if parseErr != nil {
-				l.Warnf("review two_pass: parse json on %s: %s", f.Path, parseErr.Error())
-				return reviewChunk{}, parseErr
-			}
-			items := toReviewItems(parsed)
-			for i := range items {
-				items[i].FilePath = f.Path
-				if outcome.Verdict == constant.ReviewTriageVerdictCritical {
-					items[i].Level = constant.ReviewIssueLevelCritical
+			if outcome.Verdict == constant.ReviewTriageVerdictCritical {
+				for i := range chunk.Items {
+					chunk.Items[i].Level = constant.ReviewIssueLevelCritical
 				}
 			}
-			items = filterItemsBySeverity(items, payload.Severities)
-			return reviewChunk{Items: items, Summary: parsed.Summary, Usage: res.Usage}, nil
+			return chunk, nil
 		},
 	)
-
-	var items []reviewsvm.ReviewPullRequestItem
-	var summaries []string
-	for _, result := range deepResults {
-		items = append(items, result.Items...)
-		summaries = append(summaries, result.Summary)
-		usages = append(usages, result.Usage)
+	if err != nil {
+		return result, err
 	}
-	items = limitReviewItems(items)
-	if len(flagged) > 0 && len(perInputErrs) == len(flagged) {
-		return reviewsvm.StartReviewPullRequestResult{}, fmt.Errorf(
-			"review two_pass: all %d flagged files failed in pass 2",
-			len(flagged),
-		)
-	}
-
-	logger.Infof("review two_pass: done items=%d failures=%d", len(items), len(perInputErrs))
-	return reviewsvm.StartReviewPullRequestResult{
-		Summary: buildSummaryTemplate(items, summaries...),
-		Items:   items,
-		Usage:   aggregateTokenUsage(usages...),
-	}, nil
+	result.Usage = aggregateTokenUsage(append(triageUsages, result.Usage)...)
+	return result, nil
 }
 
 func normalizeTriageVerdict(raw string) string {
@@ -229,8 +154,6 @@ func normalizeTriageVerdict(raw string) string {
 		return constant.ReviewTriageVerdictCritical
 	case strings.HasPrefix(verdict, constant.ReviewTriageVerdictSkip):
 		return constant.ReviewTriageVerdictSkip
-	case strings.HasPrefix(verdict, constant.ReviewTriageVerdictFlag):
-		return constant.ReviewTriageVerdictFlag
 	default:
 		return constant.ReviewTriageVerdictFlag
 	}

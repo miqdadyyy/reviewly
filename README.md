@@ -28,7 +28,7 @@ Reviewly automates pull-request reviews end-to-end:
 
 1. **Connect a Git provider** — register a VCS provider (GitHub App / OAuth / Personal Access Token) and connect the repositories you want reviewed.
 2. **Configure an AI connector** — register an LLM provider (OpenAI-compatible, Anthropic, or a custom proxy) and assign one per repository.
-3. **Pick a review method** — choose how diffs are analyzed (`diff_only`, `file_by_file`, or `two_pass`; `dependency_aware` and `semantic_chunk` are planned and cannot be selected yet) and optionally define repository-specific review rules.
+3. **Pick a review method** — choose how diffs are analyzed (see [Review methods](#review-methods)) and optionally define repository-specific review rules.
 4. **Receive webhooks** — when a PR is opened or updated, the Git provider notifies Reviewly.
 5. **Review & report** — Reviewly fetches the diff, sends it to the configured LLM, keeps the most severe findings (at most 3 per file and 10 per pull request), posts inline comments plus a summary, and sets a merge-gate check named `reviewly`. By default, `high` or `critical` findings fail the check; each repository can configure the blocking threshold from Review Rules.
 
@@ -39,6 +39,21 @@ Reviewly automates pull-request reviews end-to-end:
 | **Project Management** *(planned)* | Jira, Linear, ClickUp |
 
 Provider credentials, LLM API keys, and OAuth secrets are **never** stored in plain config — they are encrypted at rest in the database.
+
+
+### Review methods
+
+Every method makes one LLM call per unit of work and caps the result at 3 comments per call and 10 per pull request.
+
+| Method | What the model sees | Best for |
+| --- | --- | --- |
+| `diff_only` | The diff of each changed file | Fast, cheap feedback on small pull requests |
+| `file_by_file` | The diff plus the full file | Everyday reviews where surrounding code matters |
+| `two_pass` | A cheap triage call per file, then the diff plus the full file for flagged files | Large pull requests where most files are routine |
+| `dependency_aware` | The diff, the full file and the diffs of related files changed in the same pull request | Changes that span files, such as a new signature and its callers |
+| `semantic_chunk` | Groups of nearby hunks with the lines of code around them | Very large files that the other methods skip |
+
+`dependency_aware` relates files by name (same directory, or one diff mentions the other file or its package) and only looks at files changed in the pull request. `semantic_chunk` chunks by line windows around each hunk; it does not use embeddings.
 
 ---
 

@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -67,10 +68,22 @@ func RunHTTP(ctx context.Context, app *App) error {
 		},
 	}))
 
+	// index.html must be revalidated on every load, or browsers keep serving
+	// the previous dashboard after an upgrade. Hashed assets stay cacheable.
+	noCacheHTML := func(c fiber.Ctx) error {
+		if strings.HasPrefix(string(c.Response().Header.ContentType()), fiber.MIMETextHTML) {
+			c.Set(fiber.HeaderCacheControl, "no-cache")
+		}
+		return nil
+	}
 	fiberApp.Get("/web/*", static.New("./web/dist", static.Config{
+		ModifyResponse: noCacheHTML,
 		NotFoundHandler: func(c fiber.Ctx) error {
 			// Client-side routes (e.g. /web/git after an OAuth redirect) must load the app with a 200.
-			return c.Status(fiber.StatusOK).SendFile("./web/dist/index.html")
+			if err := c.Status(fiber.StatusOK).SendFile("./web/dist/index.html"); err != nil {
+				return err
+			}
+			return noCacheHTML(c)
 		},
 	}))
 	fiberApp.Get("/", func(c fiber.Ctx) error {

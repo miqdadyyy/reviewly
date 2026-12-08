@@ -1,7 +1,6 @@
 import { Fragment, type ReactNode, useEffect, useMemo, useState } from "react"
 import { useParams } from "react-router-dom"
 
-import { DiffLine } from "@/components/diff-line"
 import { ToneBadge } from "@/components/tone-badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -44,6 +43,19 @@ function issueTone(level: string) {
   }
 }
 
+function severityBorder(level: string) {
+  switch (level) {
+    case "critical":
+      return "border-l-destructive"
+    case "high":
+      return "border-l-chart-1"
+    case "medium":
+      return "border-l-chart-3"
+    default:
+      return "border-l-chart-2"
+  }
+}
+
 function providerLabel(providerType: string) {
   switch (providerType.toLowerCase()) {
     case "github":
@@ -58,8 +70,18 @@ function providerLabel(providerType: string) {
 }
 
 function renderInlineMarkdown(text: string): ReactNode[] {
-  const parts = text.split(/(\*\*[^*]+\*\*)/g)
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g)
   return parts.map((part, index) => {
+    if (part.length > 2 && part.startsWith("`") && part.endsWith("`")) {
+      return (
+        <code
+          key={`${part}-${index}`}
+          className="rounded bg-muted px-1 py-0.5 font-mono text-[0.85em] text-foreground"
+        >
+          {part.slice(1, -1)}
+        </code>
+      )
+    }
     if (part.startsWith("**") && part.endsWith("**")) {
       return (
         <strong
@@ -235,11 +257,12 @@ export function DetailScreen({ onHeaderUpdate }: DetailScreenProps) {
     }))
   }, [review?.items])
 
+  // null means "all files".
   const activeFile = groupedItems.some(
     (group) => group.filePath === selectedFile
   )
     ? selectedFile
-    : (groupedItems[0]?.filePath ?? null)
+    : null
 
   useEffect(() => {
     if (!review) return
@@ -247,6 +270,7 @@ export function DetailScreen({ onHeaderUpdate }: DetailScreenProps) {
     const repo = review.repository.full_name || review.repository.name
     onHeaderUpdate({
       crumb: ["Reviews", `#${review.pull_request.number}`],
+      backTo: "/review",
       title: review.pull_request.title || "Pull request review",
       subtitle: `${provider} · ${repo} · branch ${review.pull_request.source_branch || "unknown"}`,
       actions: review.pull_request.url
@@ -263,8 +287,11 @@ export function DetailScreen({ onHeaderUpdate }: DetailScreenProps) {
 
   const activeItems = useMemo(
     () =>
-      groupedItems.find((group) => group.filePath === activeFile)?.items ?? [],
-    [activeFile, groupedItems]
+      activeFile === null
+        ? (review?.items ?? [])
+        : (groupedItems.find((group) => group.filePath === activeFile)
+            ?.items ?? []),
+    [activeFile, groupedItems, review?.items]
   )
 
   if (isLoading) {
@@ -277,58 +304,76 @@ export function DetailScreen({ onHeaderUpdate }: DetailScreenProps) {
     )
   }
 
+  const running = ["queued", "analyzing", "posting"].includes(review.status)
+  const fileButton = (active: boolean) =>
+    `flex w-full items-center justify-between gap-2 rounded-md px-3 py-2 text-left text-sm transition-colors ${
+      active
+        ? "bg-secondary font-medium text-secondary-foreground"
+        : "hover:bg-accent"
+    }`
+
   return (
-    <div className="grid gap-6 xl:grid-cols-[260px_minmax(0,1fr)_320px]">
+    <div className="stagger grid items-start gap-6 xl:grid-cols-[280px_minmax(0,1fr)_320px]">
       <Card>
         <CardHeader>
-          <CardTitle>Changed files</CardTitle>
-          <CardDescription>Issue count per file</CardDescription>
+          <CardTitle>Files</CardTitle>
+          <CardDescription>Files with findings</CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="space-y-2">
-            {groupedItems.map((file) => (
+          {groupedItems.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              No file has findings.
+            </p>
+          ) : (
+            <div className="space-y-1">
               <button
-                key={file.filePath}
                 type="button"
-                onClick={() => setSelectedFile(file.filePath)}
-                className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm ${
-                  file.filePath === activeFile
-                    ? "bg-primary text-primary-foreground"
-                    : "bg-muted/60"
-                }`}
+                onClick={() => setSelectedFile(null)}
+                className={fileButton(activeFile === null)}
               >
-                <span className="truncate">{file.filePath}</span>
-                <span className="rounded-full bg-background/20 px-2 py-0.5 text-xs">
-                  {file.items.length}
+                <span>All files</span>
+                <span className="text-xs tabular-nums opacity-70">
+                  {review.items.length}
                 </span>
               </button>
-            ))}
-            {groupedItems.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                No findings stored.
-              </p>
-            ) : null}
-          </div>
+              {groupedItems.map((file) => (
+                <button
+                  key={file.filePath}
+                  type="button"
+                  title={file.filePath}
+                  onClick={() => setSelectedFile(file.filePath)}
+                  className={fileButton(file.filePath === activeFile)}
+                >
+                  {/* rtl keeps the file name visible when the path is long */}
+                  <span className="truncate font-mono text-xs [direction:rtl]">
+                    <bdi>{file.filePath}</bdi>
+                  </span>
+                  <span className="text-xs tabular-nums opacity-70">
+                    {file.items.length}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
         </CardContent>
       </Card>
 
       <Card>
         <CardHeader>
-          <CardTitle>AI findings</CardTitle>
-          <CardDescription>{activeFile ?? "No file selected"}</CardDescription>
+          <CardTitle>Findings</CardTitle>
+          <CardDescription>
+            {activeFile ?? "Everything the reviewer flagged on this pull request"}
+          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           {activeItems.map((item) => (
             <div
               key={item.id}
-              className="rounded-lg border border-border/80 bg-muted/20 p-4"
+              className={`rounded-lg border border-l-4 border-border/80 p-4 ${severityBorder(item.level)}`}
             >
-              <div className="mb-3 rounded-lg border border-border/80 bg-background/80 p-3 font-mono text-sm">
-                <DiffLine
-                  tone="neutral"
-                  code={`${item.file_path}:${item.line_start || item.line_end}`}
-                />
-              </div>
+              <p className="mb-3 truncate font-mono text-xs text-muted-foreground">
+                {item.file_path}:{item.line_start || item.line_end}
+              </p>
               <div className="flex flex-wrap items-center gap-2">
                 <ToneBadge tone={issueTone(item.level)}>{item.level}</ToneBadge>
                 <ToneBadge
@@ -361,8 +406,12 @@ export function DetailScreen({ onHeaderUpdate }: DetailScreenProps) {
             </div>
           ))}
           {activeItems.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              Select a file with findings to inspect comments.
+            <p className="rounded-lg border border-dashed px-4 py-8 text-center text-sm text-muted-foreground">
+              {running
+                ? "The review is still running. Findings appear here when it finishes."
+                : review.status === "failed"
+                  ? "This review failed before it produced findings."
+                  : "No issues found. The reviewer had nothing to flag."}
             </p>
           ) : null}
         </CardContent>
@@ -370,8 +419,8 @@ export function DetailScreen({ onHeaderUpdate }: DetailScreenProps) {
 
       <Card>
         <CardHeader>
-          <CardTitle>AI summary</CardTitle>
-          <CardDescription>PR-level review outcome</CardDescription>
+          <CardTitle>Summary</CardTitle>
+          <CardDescription>Outcome for the whole pull request</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
@@ -393,12 +442,24 @@ export function DetailScreen({ onHeaderUpdate }: DetailScreenProps) {
                   {review.issue_count} findings
                 </ToneBadge>
               </div>
-              <p className="mt-3 text-sm text-muted-foreground">
-                LLM tokens: {review.llm_total_tokens.toLocaleString()}
-              </p>
+              <dl className="mt-4 space-y-1.5 text-sm">
+                {[
+                  ["Method", review.review_method.replaceAll("_", " ")],
+                  [
+                    "Model",
+                    review.llm_provider.model || review.llm_provider.name || "—",
+                  ],
+                  ["Tokens", review.llm_total_tokens.toLocaleString()],
+                ].map(([label, value]) => (
+                  <div key={label} className="flex justify-between gap-3">
+                    <dt className="text-muted-foreground">{label}</dt>
+                    <dd className="truncate font-medium">{value}</dd>
+                  </div>
+                ))}
+              </dl>
             </div>
             <div className="rounded-lg border border-border/80 bg-muted/20 p-4">
-              <p className="font-medium">Summary</p>
+              <p className="font-medium">Reviewer notes</p>
               <div className="mt-3">
                 <MarkdownBlock
                   value={review.summary || "No summary stored for this review."}
