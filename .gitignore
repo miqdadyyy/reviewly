@@ -13,4 +13,13 @@ coverage.out
 web/node_modules/
 web/dist/
 
-storage/*.db
+storage/*
+!storage/.gitkeep
+
+.env
+
+# local AI planning notes
+docs/superpowers/
+.claude/settings.local.json
+
+.playwright-mcp/

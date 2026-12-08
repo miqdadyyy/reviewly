@@ -122,7 +122,7 @@ function App() {
 
   return (
     <div className="h-svh overflow-hidden bg-background text-sm text-foreground">
-      <div className="grid h-svh min-h-0 lg:grid-cols-[280px_minmax(0,1fr)]">
+      <div className="grid h-svh min-h-0 grid-rows-[auto_minmax(0,1fr)] lg:grid-cols-[280px_minmax(0,1fr)] lg:grid-rows-1">
         <AppSidebar />
 
         <main className="flex min-h-0 flex-1 flex-col overflow-hidden bg-muted/30">

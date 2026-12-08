@@ -1,3 +1,6 @@
+import { Check } from "lucide-react"
+import { Link } from "react-router-dom"
+
 import { BarChart } from "@/components/bar-chart"
 import { MetricRow } from "@/components/metric-row"
 import { ToneBadge } from "@/components/tone-badge"
@@ -85,8 +88,69 @@ export function OverviewScreen() {
     },
   ]
 
+  const setupSteps = [
+    {
+      label: "Add an AI connector",
+      hint: "The model that reviews your pull requests.",
+      to: "/ai",
+      done: data.ai_connectors.length > 0,
+    },
+    {
+      label: "Connect a Git provider and enable repositories",
+      hint: "Synced repositories start disabled; switch on the ones to review.",
+      to: "/git",
+      done: data.repositories.length > 0,
+    },
+    {
+      label: "Open or update a pull request",
+      hint: "Reviewly reviews it and posts comments and a check.",
+      to: "/review",
+      done: data.recent_reviews.length > 0,
+    },
+  ]
+  const setupDone = setupSteps.every((step) => step.done)
+
   return (
     <div className="space-y-6">
+      {setupDone ? null : (
+        <Card>
+          <CardHeader>
+            <CardTitle>Get started</CardTitle>
+            <CardDescription>
+              Three steps to your first automated review
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ol className="grid gap-3 md:grid-cols-3">
+              {setupSteps.map((step, index) => (
+                <li key={step.label}>
+                  <Link
+                    to={step.to}
+                    className="flex h-full gap-3 rounded-lg border border-border/80 bg-muted/20 p-4 hover:border-primary/40"
+                  >
+                    <span
+                      className={`flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-medium ${
+                        step.done
+                          ? "bg-primary text-primary-foreground"
+                          : "border border-border text-muted-foreground"
+                      }`}
+                    >
+                      {step.done ? <Check className="size-3.5" /> : index + 1}
+                    </span>
+                    <span>
+                      <span className="block font-medium">{step.label}</span>
+                      <span className="block text-sm text-muted-foreground">
+                        {step.hint}
+                      </span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          </CardContent>
+        </Card>
+      )}
+
       <MetricRow items={metrics} />
 
       <div className="grid gap-6 xl:grid-cols-[1.35fr_0.9fr]">
@@ -103,9 +167,10 @@ export function OverviewScreen() {
             ) : (
               <div className="space-y-3">
                 {data.recent_reviews.map((review) => (
-                  <div
+                  <Link
                     key={review.id}
-                    className="flex flex-col gap-3 rounded-lg border border-border/80 bg-muted/20 p-4 md:flex-row md:items-center md:justify-between"
+                    to={`/queue/${review.id}`}
+                    className="flex flex-col gap-3 rounded-lg border border-border/80 bg-muted/20 p-4 hover:border-primary/40 md:flex-row md:items-center md:justify-between"
                   >
                     <div>
                       <p className="font-medium">
@@ -124,7 +189,7 @@ export function OverviewScreen() {
                         {review.issue_count === 1 ? "" : "s"}
                       </ToneBadge>
                     </div>
-                  </div>
+                  </Link>
                 ))}
               </div>
             )}

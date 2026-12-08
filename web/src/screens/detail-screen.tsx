@@ -405,12 +405,6 @@ export function DetailScreen({ onHeaderUpdate }: DetailScreenProps) {
                 />
               </div>
             </div>
-            <div className="flex gap-3">
-              <Button disabled>Approve</Button>
-              <Button variant="outline" disabled>
-                Request changes
-              </Button>
-            </div>
           </div>
         </CardContent>
       </Card>

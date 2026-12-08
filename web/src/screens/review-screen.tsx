@@ -192,7 +192,11 @@ export function ReviewScreen({ onOpenDetail }: ReviewScreenProps) {
                   <TableRow
                     key={review.id}
                     className="cursor-pointer"
+                    tabIndex={0}
                     onClick={() => onOpenDetail(review.id)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") onOpenDetail(review.id)
+                    }}
                   >
                     <TableCell>
                       <p className="font-medium">
@@ -246,7 +250,11 @@ export function ReviewScreen({ onOpenDetail }: ReviewScreenProps) {
                     colSpan={6}
                     className="py-8 text-center text-muted-foreground"
                   >
-                    {error ? "Unable to load reviews." : "No reviews found."}
+                    {error
+                      ? "Unable to load reviews."
+                      : reviews.length === 0
+                        ? "No reviews yet. Open or update a pull request in an active repository to trigger one."
+                        : "No reviews match these filters."}
                   </TableCell>
                 </TableRow>
               ) : null}

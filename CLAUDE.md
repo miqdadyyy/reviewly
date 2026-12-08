@@ -53,7 +53,7 @@ internal/pkg/           Internal shared packages (config, errors, log, pubsub, r
                         repository, provider, cache, encryption, jwt, mask, graceful, str, storage)
 config/                 YAML config files (loaded by APP_ENV, default: local)
 web/                    React + Vite + shadcn/ui dashboard (served from web/dist)
-docs/                   Design specs and implementation plans
+docs/superpowers/       Local planning notes (git-ignored)
 ```
 
 > Database schema is managed via **GORM `AutoMigrate`** in `internal/pkg/provider/database.go`. There are **no SQL migration files** and no `tools/migrations/` directory.

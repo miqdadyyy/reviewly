@@ -1288,3 +1288,148 @@ func TestReviewUsecase_ProcessReviewSkipsInactiveRepository(t *testing.T) {
 
 	assert.EqualError(t, errs, errors.New(fiber.StatusOK, errors.ErrRepositoryInactive).Error())
 }
+
+// seedPostingReview stores a review in posting state with the given items.
+func seedPostingReview(
+	t *testing.T,
+	db *gorm.DB,
+	repo *repositoryrpm.Repository,
+	llmProv *providerrpm.Provider,
+	items ...*reviewrpm.ReviewResultItem,
+) (*reviewrpm.Review, gitsm.PullRequestRef) {
+	t.Helper()
+	prRef := gitsm.PullRequestRef{Owner: "o", Repo: "r", Number: 9}
+	prRefBytes, _ := json.Marshal(prRef)
+	prMetaBytes, _ := json.Marshal(gitsm.PullRequest{Number: 9, HeadSHA: "sha9"})
+	review := &reviewrpm.Review{
+		RepositoryID:        repo.ID,
+		ReviewMethod:        constant.ReviewMethodDiffOnly,
+		LLMProviderID:       llmProv.ID,
+		PullRequestRef:      prRefBytes,
+		PullRequestMetadata: prMetaBytes,
+		GitCheckRef:         []byte(`{}`),
+		Status:              constant.ReviewStatusPosting,
+		ReviewSummary:       null.StringFrom("summary"),
+		Metadata:            []byte("{}"),
+	}
+	require.NoError(t, db.Create(review).Error)
+	for _, item := range items {
+		item.ReviewID = review.ID
+		item.Metadata = []byte("{}")
+		require.NoError(t, db.Create(item).Error)
+	}
+	return review, prRef
+}
+
+func TestReviewUsecase_PostAnalyzedSourceCodeResultCommentFailures(t *testing.T) {
+	db := newReviewTestDB(t)
+	gitProv, llmProv, repo := seedReviewProviders(t, db)
+	alreadyPosted := &reviewrpm.ReviewResultItem{
+		FilePath: "a.go", Content: "posted earlier", LineStart: 1, LineEnd: 1,
+		Level: constant.ReviewIssueLevelLow, Status: constant.ReviewResultItemStatusPosted,
+	}
+	rejected := &reviewrpm.ReviewResultItem{
+		FilePath: "b.go", Content: "line outside diff", LineStart: 2, LineEnd: 2,
+		Level: constant.ReviewIssueLevelLow, Status: constant.ReviewResultItemStatusPending,
+	}
+	review, _ := seedPostingReview(t, db, repo, llmProv, alreadyPosted, rejected)
+
+	providerRepository := providerrpmocks.NewMockIProviderRepository(t)
+	providerRepository.On("First", reviewCtx, mock.AnythingOfType("models.FindByPayload")).
+		Return(gitProv, nil).
+		Once()
+	settingRepository := settingrpmocks.NewMockISettingRepository(t)
+	settingRepository.On("First", reviewCtx, mock.AnythingOfType("models.FindByPayload")).
+		Return(nil, gorm.ErrRecordNotFound).
+		Once()
+	gitHostServiceFactory := gitmocks.NewMockIGitFactory(t)
+	gitHostService := gitmocks.NewMockIGitService(t)
+	gitHostServiceFactory.On("ForProvider", gitProv, mock.Anything).
+		Return(gitHostService, nil).
+		Once()
+	// Only the pending item is sent; the already-posted one must not be re-posted.
+	gitHostService.On("PostInlineComment", reviewCtx, mock.MatchedBy(func(req gitsm.InlineCommentRequest) bool {
+		return req.FilePath == "b.go"
+	})).
+		Return(gitsm.PostedComment{}, errors.New(fiber.StatusUnprocessableEntity, assert.AnError)).
+		Once()
+	gitHostService.On("PostSummaryComment", reviewCtx, mock.AnythingOfType("models.SummaryCommentRequest")).
+		Return(gitsm.PostedComment{}, nil).
+		Once()
+	gitHostService.On("UpdateCheck", reviewCtx, mock.Anything, mock.AnythingOfType("models.UpdateCheckRequest")).
+		Return(nil).
+		Once()
+
+	usecase := &ReviewUsecase{
+		reviewRepository: reviewrpi.NewReviewRepository(pkgrepository.NewBaseRepository(db, nil)),
+		reviewResultItemRepository: reviewrpi.NewReviewResultItemRepository(
+			pkgrepository.NewBaseRepository(db, nil),
+		),
+		providerRepository:    providerRepository,
+		settingRepository:     settingRepository,
+		gitHostServiceFactory: gitHostServiceFactory,
+	}
+
+	_, errs := usecase.PostAnalyzedSourceCodeResult(
+		reviewCtx,
+		reviewucm.PostAnalyzedSourceCodeResultRequest{ReviewID: review.ID},
+	)
+	require.Nil(t, errs)
+
+	var storedRejected reviewrpm.ReviewResultItem
+	require.NoError(t, db.First(&storedRejected, rejected.ID).Error)
+	assert.Equal(t, constant.ReviewResultItemStatusFailedToPost, storedRejected.Status)
+	var stored reviewrpm.Review
+	require.NoError(t, db.First(&stored, review.ID).Error)
+	assert.Equal(t, constant.ReviewStatusSucceeded, stored.Status)
+}
+
+func TestReviewUsecase_PostAnalyzedSourceCodeResultMarksReviewFailed(t *testing.T) {
+	db := newReviewTestDB(t)
+	gitProv, llmProv, repo := seedReviewProviders(t, db)
+	review, _ := seedPostingReview(t, db, repo, llmProv)
+
+	providerRepository := providerrpmocks.NewMockIProviderRepository(t)
+	providerRepository.On("First", reviewCtx, mock.AnythingOfType("models.FindByPayload")).
+		Return(gitProv, nil).
+		Once()
+	gitHostServiceFactory := gitmocks.NewMockIGitFactory(t)
+	gitHostService := gitmocks.NewMockIGitService(t)
+	gitHostServiceFactory.On("ForProvider", gitProv, mock.Anything).
+		Return(gitHostService, nil).
+		Once()
+	gitHostService.On("PostSummaryComment", reviewCtx, mock.AnythingOfType("models.SummaryCommentRequest")).
+		Return(gitsm.PostedComment{}, errors.New(fiber.StatusBadGateway, assert.AnError)).
+		Once()
+
+	usecase := &ReviewUsecase{
+		reviewRepository: reviewrpi.NewReviewRepository(pkgrepository.NewBaseRepository(db, nil)),
+		reviewResultItemRepository: reviewrpi.NewReviewResultItemRepository(
+			pkgrepository.NewBaseRepository(db, nil),
+		),
+		providerRepository:    providerRepository,
+		gitHostServiceFactory: gitHostServiceFactory,
+	}
+
+	_, errs := usecase.PostAnalyzedSourceCodeResult(
+		reviewCtx,
+		reviewucm.PostAnalyzedSourceCodeResultRequest{ReviewID: review.ID},
+	)
+	require.NotNil(t, errs)
+
+	var stored reviewrpm.Review
+	require.NoError(t, db.First(&stored, review.ID).Error)
+	assert.Equal(t, constant.ReviewStatusFailed, stored.Status)
+	assert.True(t, stored.CompletedAt.Valid)
+}
+
+func TestComposePRDescriptionRoundTrip(t *testing.T) {
+	composed := composePRDescription(" AI text ", "my description")
+
+	assert.Contains(t, composed, constant.ReviewPRSummaryStartMarker)
+	assert.Contains(t, composed, "AI text")
+	// Re-summarizing must recover the author's text, not stack summaries.
+	assert.Equal(t, "my description", stripReviewlySummaryBlock(composed))
+	assert.Equal(t, "plain", stripReviewlySummaryBlock("plain"))
+	assert.Empty(t, stripReviewlySummaryBlock(composePRDescription("AI text", "")))
+}
