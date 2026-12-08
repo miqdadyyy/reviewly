@@ -132,7 +132,14 @@ func (u *SettingUsecase) UpdateReviewMethodSetting(
 ) (response settingucm.UpdateReviewMethodSettingResponse, errs errors.IError) {
 	logger := log.WithContext(ctx)
 
+	if u.selectedMethodNotImplemented(request.SelectedMethod) {
+		logger.Errorf("review method %s is not implemented", request.SelectedMethod)
+		return response, errors.New(fiber.StatusBadRequest, errors.ErrUnsupportedReviewMethod)
+	}
+
 	dbTransaction := u.db.Begin()
+	// No-op after Commit; releases the transaction on every early return.
+	defer dbTransaction.Rollback()
 
 	setting := &settingrpm.Setting{
 		Type:     constant.SettingTypeReviewMethod,
@@ -182,6 +189,15 @@ func (u *SettingUsecase) UpdateReviewMethodSetting(
 	response.SelectedMethod = request.SelectedMethod
 	response.Methods = methods
 	return response, nil
+}
+
+func (u *SettingUsecase) selectedMethodNotImplemented(method constant.ReviewMethod) bool {
+	for _, definition := range reviewMethodDefinitions {
+		if definition.Method == method {
+			return !definition.Implemented
+		}
+	}
+	return true
 }
 
 func (u *SettingUsecase) buildReviewMethodSettingItems(

@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useEffect, useMemo, useState } from "react"
+import { type KeyboardEvent, useMemo, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -72,7 +72,9 @@ export function RulesScreen() {
     [repositories]
   )
 
-  const [selectedRepoId, setSelectedRepoId] = useState<number | null>(null)
+  const [pickedRepoId, setSelectedRepoId] = useState<number | null>(null)
+  // Default to the first repository until the user picks one.
+  const selectedRepoId = pickedRepoId ?? repositories[0]?.id ?? null
   const [content, setContent] = useState<string>("")
   const [isEnabled, setIsEnabled] = useState<boolean>(true)
   const [severities, setSeverities] =
@@ -85,17 +87,13 @@ export function RulesScreen() {
     useState<boolean>(false)
   const [savedAt, setSavedAt] = useState<number | null>(null)
 
-  useEffect(() => {
-    if (selectedRepoId === null && repositories.length > 0) {
-      setSelectedRepoId(repositories[0].id)
-    }
-  }, [repositories, selectedRepoId])
-
   const ruleQuery = useRepositoryRule(selectedRepoId)
   const upsertMutation = useUpsertRepositoryRule()
 
-  useEffect(() => {
-    if (!ruleQuery.isSuccess) return
+  // Reset the form when a different rule loads (render-time state adjustment, not an effect).
+  const [loadedData, setLoadedData] = useState<typeof ruleQuery.data>()
+  if (ruleQuery.isSuccess && ruleQuery.data !== loadedData) {
+    setLoadedData(ruleQuery.data)
     const rule = ruleQuery.data?.rule ?? null
     if (rule) {
       setContent(rule.content)
@@ -114,7 +112,7 @@ export function RulesScreen() {
     }
     setIgnoredFileTypeInput("")
     setSavedAt(null)
-  }, [ruleQuery.isSuccess, ruleQuery.data])
+  }
 
   const selectedRepo = useMemo(
     () => repositories.find((repo) => repo.id === selectedRepoId) ?? null,

@@ -310,3 +310,16 @@ func TestRunBoundedParallel_ContextCancelledBeforeStart(t *testing.T) {
 	assert.Len(t, got, 0)
 	assert.Len(t, errs, 0)
 }
+
+func TestLimitReviewItems_KeepsMostSevere(t *testing.T) {
+	items := make([]reviewsvm.ReviewPullRequestItem, 0, constant.ReviewDefaultMaxResultItems+1)
+	for i := 0; i < constant.ReviewDefaultMaxResultItems; i++ {
+		items = append(items, reviewsvm.ReviewPullRequestItem{Level: constant.ReviewIssueLevelLow})
+	}
+	items = append(items, reviewsvm.ReviewPullRequestItem{Level: constant.ReviewIssueLevelHigh})
+
+	got := limitReviewItems(items)
+
+	assert.Len(t, got, constant.ReviewDefaultMaxResultItems)
+	assert.Equal(t, constant.ReviewIssueLevelHigh, got[0].Level)
+}

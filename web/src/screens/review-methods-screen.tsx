@@ -70,6 +70,7 @@ export function ReviewMethodsScreen() {
     mergedSettings[selectedMethod] ?? activeMethod?.settings ?? {}
 
   const updateSetting = (key: string, value: string | number | boolean) => {
+    updateMutation.reset()
     setSettingsDraft((current) => ({
       ...current,
       [selectedMethod]: {
@@ -123,8 +124,13 @@ export function ReviewMethodsScreen() {
                 <button
                   key={method.method}
                   type="button"
-                  onClick={() => setSelectedMethodOverride(method.method)}
-                  className={`w-full rounded-xl border p-4 text-left transition-all ${
+                  disabled={!method.implemented}
+                  aria-pressed={active}
+                  onClick={() => {
+                    updateMutation.reset()
+                    setSelectedMethodOverride(method.method)
+                  }}
+                  className={`w-full rounded-xl border p-4 text-left transition-all disabled:cursor-not-allowed disabled:opacity-60 ${
                     active
                       ? "border-primary bg-primary/5 shadow-sm"
                       : "border-border/80 bg-muted/20 hover:border-primary/40"
@@ -205,7 +211,12 @@ export function ReviewMethodsScreen() {
             </p>
           )}
 
-          <div className="flex justify-end pt-2">
+          <div className="flex items-center justify-end gap-3 pt-2">
+            {updateMutation.isSuccess && (
+              <p className="text-sm text-muted-foreground" role="status">
+                Saved
+              </p>
+            )}
             <Button onClick={save} disabled={updateMutation.isPending}>
               {updateMutation.isPending ? "Saving…" : "Save review method"}
             </Button>

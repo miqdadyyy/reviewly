@@ -3,6 +3,8 @@ package pubsub
 import (
 	"context"
 	"time"
+
+	"github.com/miqdadyyy/reviewly/internal/constant"
 )
 
 type PublishOptions func(config *PublishConfig)
@@ -54,6 +56,7 @@ func NewSubscribeConfig(opts ...SubscribeOptions) *SubscribeConfig {
 	config := &SubscribeConfig{
 		Concurrency: 1,
 		AutoAck:     true,
+		MaxAttempts: constant.WorkerDefaultMaxAttempts,
 	}
 
 	for _, opt := range opts {

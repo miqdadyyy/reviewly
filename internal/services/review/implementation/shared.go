@@ -155,6 +155,10 @@ func limitReviewItems(items []reviewsvm.ReviewPullRequestItem) []reviewsvm.Revie
 	if len(items) <= constant.ReviewDefaultMaxResultItems {
 		return items
 	}
+	// Keep the most severe findings when the PR-wide cap truncates.
+	sort.SliceStable(items, func(i, j int) bool {
+		return constant.ReviewIssueLevelRankMap[items[i].Level] > constant.ReviewIssueLevelRankMap[items[j].Level]
+	})
 	return items[:constant.ReviewDefaultMaxResultItems]
 }
 

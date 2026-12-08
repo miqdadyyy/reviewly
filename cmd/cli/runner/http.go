@@ -2,9 +2,11 @@ package runner
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -25,10 +27,24 @@ func RunHTTP(ctx context.Context, app *App) error {
 		environment = "local"
 	}
 
+	if environment == "production" && slices.ContainsFunc(
+		[]string{app.Config.Encryption.DatabaseIVKey, app.Config.JWT.SecretKey},
+		func(v string) bool { return v == "verysecretkey" || v == "test-secret-key" || v == "CHANGE_ME" },
+	) {
+		log.WithContext(ctx).Warn(
+			"running with the sample encryption/JWT keys; set ENCRYPTION__DATABASE_IV_KEY and JWT__SECRET_KEY",
+		)
+	}
+
 	fiberApp := fiber.New(fiber.Config{
 		AppName:   "Reviewly",
 		BodyLimit: 10 * 1024 * 1024,
 		ErrorHandler: func(c fiber.Ctx, err error) error {
+			// Routing errors (404, 405, ...) carry their own status; only the rest are 500s.
+			var fiberErr *fiber.Error
+			if errors.As(err, &fiberErr) {
+				return response.New(fiberErr.Code, fiberErr.Message, nil).Render(c)
+			}
 			if environment != "production" {
 				return response.New(fiber.StatusInternalServerError, err.Error(), nil).Render(c)
 			}
@@ -53,9 +69,16 @@ func RunHTTP(ctx context.Context, app *App) error {
 
 	fiberApp.Get("/web/*", static.New("./web/dist", static.Config{
 		NotFoundHandler: func(c fiber.Ctx) error {
-			return c.SendFile("./web/dist/index.html")
+			// Client-side routes (e.g. /web/git after an OAuth redirect) must load the app with a 200.
+			return c.Status(fiber.StatusOK).SendFile("./web/dist/index.html")
 		},
 	}))
+	fiberApp.Get("/", func(c fiber.Ctx) error {
+		return c.Redirect().To("/web/")
+	})
+	fiberApp.Get("/healthz", func(c fiber.Ctx) error {
+		return response.New(fiber.StatusOK, "OK", nil).Render(c)
+	})
 
 	app.HTTPHandler.ConfigureHttpUtility(fiberApp.Group("/utility"))
 	exampleRouter := fiberApp.Group("/example")

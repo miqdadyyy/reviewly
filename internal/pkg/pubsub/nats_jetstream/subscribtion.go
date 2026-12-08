@@ -9,6 +9,7 @@ type JetStreamSubscription struct {
 	sub         *nats.Subscription
 	concurrency int
 	isAutoAck   bool
+	maxAttempts int
 	handler     pubsub.SubscribeHandler
 }
 

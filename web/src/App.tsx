@@ -71,14 +71,12 @@ function App() {
           crumb: ["Workspace", "Reviews"],
           title: "Reviews",
           subtitle: "Pull request reviews and AI findings",
-          actions: [{ label: "Run all reviews", variant: "outline" }],
         }
       case "detail":
         return {
           crumb: ["Reviews", "Detail"],
           title: "Review detail",
           subtitle: "Loading pull request review...",
-          actions: [{ label: "Open on GitHub ↗", variant: "ghost" }],
         }
       case "repos":
         return {
@@ -124,7 +122,7 @@ function App() {
 
   return (
     <div className="h-svh overflow-hidden bg-background text-sm text-foreground">
-      <div className="grid h-svh min-h-0 lg:grid-cols-[280px_minmax(0,1fr)]">
+      <div className="grid h-svh min-h-0 grid-rows-[auto_minmax(0,1fr)] lg:grid-cols-[280px_minmax(0,1fr)] lg:grid-rows-1">
         <AppSidebar />
 
         <main className="flex min-h-0 flex-1 flex-col overflow-hidden bg-muted/30">

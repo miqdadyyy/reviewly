@@ -31,5 +31,6 @@ var (
 	ErrRetryTokenInvalid        = errors.New("retry token is invalid or already used")
 	ErrUnsupportedWebhookEvent  = errors.New("webhook event type is not supported")
 
-	ErrEventNotHandled = errors.New("event not handled")
+	ErrEventNotHandled    = errors.New("event not handled")
+	ErrRepositoryInactive = errors.New("reviews are disabled for this repository")
 )

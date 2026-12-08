@@ -1,11 +1,18 @@
-version: "3"
-
 services:
   app:
     container_name: reviewly
+    image: ${REVIEWLY_IMAGE:-miqdadyyy/reviewly:latest}
     build:
       context: .
       dockerfile: Dockerfile
-    restart: on-failure
+    restart: unless-stopped
     ports:
       - "8080:8080"
+    # Copy .env.sample to .env and set the CHANGE_ME values before starting.
+    env_file:
+      - .env
+    volumes:
+      - reviewly-storage:/app/storage
+
+volumes:
+  reviewly-storage:

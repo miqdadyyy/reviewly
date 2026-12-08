@@ -17,6 +17,8 @@ It runs as a single service that exposes an HTTP API, a background worker, and a
 - [Endpoints & Dashboard](#endpoints--dashboard)
 - [Operating the Service](#operating-the-service)
 - [Production Notes](#production-notes)
+- [Development](#development)
+- [Releasing](#releasing)
 
 ---
 
@@ -26,9 +28,9 @@ Reviewly automates pull-request reviews end-to-end:
 
 1. **Connect a Git provider** — register a VCS provider (GitHub App / OAuth / Personal Access Token) and connect the repositories you want reviewed.
 2. **Configure an AI connector** — register an LLM provider (OpenAI-compatible, Anthropic, or a custom proxy) and assign one per repository.
-3. **Pick a review method** — choose how diffs are analyzed (`diff_only`, `file_by_file`, `two_pass`, `dependency_aware`, `semantic_chunk`) and optionally define repository-specific review rules.
+3. **Pick a review method** — choose how diffs are analyzed (`diff_only`, `file_by_file`, or `two_pass`; `dependency_aware` and `semantic_chunk` are planned and cannot be selected yet) and optionally define repository-specific review rules.
 4. **Receive webhooks** — when a PR is opened or updated, the Git provider notifies Reviewly.
-5. **Review & report** — Reviewly fetches the diff, sends it to the configured LLM, deduplicates findings, posts inline comments plus a summary, and sets a merge-gate check named `reviewly`. By default, `high` or `critical` findings fail the check; each repository can configure the blocking threshold from Review Rules.
+5. **Review & report** — Reviewly fetches the diff, sends it to the configured LLM, keeps the most severe findings (at most 3 per file and 10 per pull request), posts inline comments plus a summary, and sets a merge-gate check named `reviewly`. By default, `high` or `critical` findings fail the check; each repository can configure the blocking threshold from Review Rules.
 
 | Category | Supported Providers |
 |---|---|
@@ -46,7 +48,7 @@ Provider credentials, LLM API keys, and OAuth secrets are **never** stored in pl
                         ┌──────────────────────────────────────────────┐
    Git provider ──────► │  HTTP API                                     │
    (PR webhook)         │  POST /api/v1/git/webhook/<provider>          │
-                        │   1. verify the webhook signature             │
+                        │   1. verify the webhook signature (see note)  │
                         │   2. parse the normalized PR event            │
                         │   3. match an active connected repository     │
                         │      that has an AI connector assigned        │
@@ -62,17 +64,20 @@ Provider credentials, LLM API keys, and OAuth secrets are **never** stored in pl
                         │   3. fetch the PR diff / changed files        │
                         │   4. review each chunk via the LLM            │
                         │      (with retry + backoff)                   │
-                        │   5. deduplicate findings by severity         │
+                        │   5. keep the most severe findings            │
                         │   6. post inline comments + a summary         │
                         │   7. finalize the check                       │
-│      (fails by configured severity threshold) │
+                        │      (fails by configured severity threshold) │
                         │   8. persist the review + findings            │
                         └──────────────────────────────────────────────┘
 ```
 
 - The webhook endpoint is intentionally fast: it verifies, parses, and enqueues, then returns immediately.
 - The heavy lifting (diff fetch, LLM calls, comment posting) happens asynchronously in the worker, so slow provider/LLM APIs never block webhook delivery.
-- A review run is idempotent per pull request: re-opening/updating a PR resolves the previous Reviewly comments before posting fresh ones.
+- Only repositories switched to **active** on the Repositories screen are reviewed. Newly synced repositories start inactive.
+- A pull request that already has a review running for the same head commit is not queued twice.
+- A failing review job is retried up to 3 times, then the review is marked `failed`.
+- **Webhook signatures** are verified when the provider has a webhook secret stored, which today means GitHub App connections. OAuth-mode GitHub, GitLab, and Bitbucket connections have no secret yet, so their webhooks are accepted unverified (a warning is logged).
 
 ---
 
@@ -115,92 +120,36 @@ Reviewly is a single deployable unit that internally runs **three cooperating co
 
 ## Quick Start (Docker Compose)
 
-This is the fastest way to get a running instance. It uses the bundled `Dockerfile`, SQLite, and an embedded message queue — no external database or NATS server required.
+This is the fastest way to get a running instance. It uses SQLite and an embedded message queue — no external database or NATS server required.
 
 ### 1. Create your environment file
-
-Copy the sample and adjust the secrets:
 
 ```bash
 cp .env.sample .env
 ```
 
-A minimal but production-sane `.env` (based on `.env.sample`):
+Open `.env` and replace every `CHANGE_ME` value. Generate secrets with, for example, `openssl rand -hex 32`. At minimum set:
 
-```dotenv
-APP_ENV=production
-
-# app
-APP__NAME=Reviewly
-
-# database (SQLite, stored on a mounted volume)
-DATABASE__DRIVER=sqlite
-DATABASE__SQLITE_PATH=/app/storage/reviewly.db
-
-# http
-HTTP_APP__HOST=0.0.0.0
-HTTP_APP__PORT=8080
-HTTP_APP__PUBLIC_URL=https://reviewly.example.com   # public URL providers call back to
-HTTP_APP__DEBUG=false
-HTTP_APP__FLAGGO=true
-
-# message queue (embedded NATS JetStream)
-WORKER_APP__PROVIDER=nats
-WORKER_APP__NATS__URL=nats://127.0.0.1:4222
-WORKER_APP__NATS__EMBEDDED__ENABLE=true
-WORKER_APP__NATS__EMBEDDED__HOST=127.0.0.1
-WORKER_APP__NATS__EMBEDDED__PORT=4222
-WORKER_APP__NATS__EMBEDDED__STORE_DIR=/app/storage/nats
-
-# feature flags dashboard auth — CHANGE THESE
-FLAGGO__PROVIDER=file
-FLAGGO__AUTH__ENABLED=true
-FLAGGO__AUTH__USERNAME=admin
-FLAGGO__AUTH__PASSWORD=change-me
-FLAGGO__FILE__PATH=/app/storage/flags.json
-
-# auth + secrets — CHANGE ALL OF THESE
-JWT__SECRET_KEY=replace-with-a-long-random-string
-JWT__REFRESH_SECRET_KEY=replace-with-another-long-random-string
-JWT__EXPIRATION_IN_SECONDS=3600
-ENCRYPTION__DATABASE_IV_KEY=replace-with-a-strong-encryption-key
-
-# where the OAuth callback redirects after connecting a provider
-OAUTH__DASHBOARD_URL=https://reviewly.example.com/web/git
-```
+| Variable | What to put there |
+|---|---|
+| `ENCRYPTION__DATABASE_IV_KEY` | Master key that encrypts stored provider tokens and API keys. Keep it safe; changing it later makes stored secrets unreadable. |
+| `JWT__SECRET_KEY`, `JWT__REFRESH_SECRET_KEY` | Long random strings. |
+| `FLAGGO__AUTH__USERNAME`, `FLAGGO__AUTH__PASSWORD` | Login for the feature-flag UI. |
+| `HTTP_APP__PUBLIC_URL` | The URL your Git provider can reach, e.g. `https://reviewly.example.com`. |
+| `OAUTH__DASHBOARD_URL` | `<public url>/web/git`. |
 
 > Every value maps to a config key using **double-underscore** notation for nested keys (e.g. `worker_app.nats.url` → `WORKER_APP__NATS__URL`). See [Configuration](#configuration).
 
-### 2. Wire the env file into Compose
+### 2. Start it
 
-The repo ships a minimal `docker-compose.yaml`. Point it at your `.env` and persist storage so your database and queue survive restarts:
-
-```yaml
-services:
-  app:
-    container_name: reviewly
-    build:
-      context: .
-      dockerfile: Dockerfile
-    restart: on-failure
-    env_file:
-      - .env
-    ports:
-      - "8080:8080"
-    volumes:
-      - reviewly-storage:/app/storage
-
-volumes:
-  reviewly-storage:
-```
-
-### 3. Start it
+The bundled `docker-compose.yaml` reads `.env` and keeps data in a named volume mounted at `/app/storage`.
 
 ```bash
-docker compose up --build -d
+docker compose up -d            # pull the published image
+docker compose up -d --build    # or build from this checkout
 ```
 
-Then open the dashboard at `http://localhost:8080/web/` and start by registering a Git provider and an LLM connector.
+The image defaults to `miqdadyyy/reviewly:latest`; set `REVIEWLY_IMAGE` to use a different name or tag.
 
 To follow logs and stop:
 
@@ -210,26 +159,31 @@ docker compose down          # stop (keeps the storage volume)
 docker compose down -v       # stop and delete persisted data
 ```
 
+### 3. First-time setup in the dashboard
+
+Open `http://localhost:8080/` (it redirects to `/web/`). The Overview page shows the same checklist:
+
+1. **AI Connectors** — add an LLM connector and test it.
+2. **Repositories** — connect a Git provider, then switch on the repositories you want reviewed.
+3. Point the provider's webhook at `<public url>/api/v1/git/webhook/<github|gitlab|bitbucket>` (GitHub App connections configure this for you).
+4. Open or update a pull request. The review appears under **Reviews** and on the pull request.
+
 ---
 
 ## Run with Docker
 
-If you prefer plain Docker without Compose:
-
 ```bash
-# build the image
-docker build -t reviewly .
-
-# run it, passing your env file and persisting storage
 docker run -d \
   --name reviewly \
   --env-file .env \
   -p 8080:8080 \
   -v reviewly-storage:/app/storage \
-  reviewly
+  miqdadyyy/reviewly:latest
 ```
 
-The container starts the HTTP API, the worker, and the embedded message queue together. It listens on port `8080` and serves the dashboard at `/web/`.
+To build the image yourself, run `docker build -t reviewly .` and use `reviewly` as the image name.
+
+The container starts the HTTP API, the worker, and the embedded message queue together. It listens on port `8080`, serves the dashboard at `/web/`, and reports health at `/healthz` (used by the image's `HEALTHCHECK`).
 
 ### Using PostgreSQL instead of SQLite
 
@@ -317,7 +271,8 @@ Once running, the service exposes:
 
 | URL | Purpose |
 |---|---|
-| `/web/` | Web dashboard (connect providers, configure connectors, browse reviews). |
+| `/web/` | Web dashboard (connect providers, configure connectors, browse reviews). `/` redirects here. |
+| `/healthz` | Liveness check; returns `200` when the HTTP server is up. |
 | `/api/v1` | REST API base. |
 | `/api/v1/git/webhook/<provider>` | Inbound webhook endpoint for `github` / `gitlab` / `bitbucket`. Point your provider's webhook here. |
 | `/utility/flaggo` | Feature-flag UI (when enabled). |
@@ -349,8 +304,43 @@ The merge-gate check posted on pull requests is named **`reviewly`**. By default
 
 ## Production Notes
 
+- **Restrict access.** The dashboard and REST API have no login. Do not expose them to the public internet: put them behind a VPN, an authenticating reverse proxy, or an IP allow-list, and expose only `/api/v1/git/webhook/*` and the OAuth callback paths under `/api/v1/git/` to your Git provider.
 - **Run behind TLS.** Terminate HTTPS at a reverse proxy (nginx, Caddy, Traefik) or your platform's load balancer, and set `HTTP_APP__PUBLIC_URL` to the public `https://` URL.
 - **Set `APP_ENV=production`** to get production error handling (internal errors are not leaked to clients).
 - **Turn off debug** (`HTTP_APP__DEBUG=false`) and secure the feature-flag UI in production.
 - **Scaling.** For a single node, SQLite + embedded NATS is sufficient. To scale out, move to PostgreSQL and an external NATS server so multiple instances can share state and review jobs.
 - **Secrets management.** Inject secrets via your platform's secret store rather than committing them; the provided `.env` workflow is a convenient default for self-hosting.
+
+---
+
+## Development
+
+Requirements: Go 1.26, [Bun](https://bun.sh), and a C toolchain (the SQLite driver needs CGO).
+
+```bash
+make mod                                         # download Go dependencies
+WORKER_APP__NATS__EMBEDDED__ENABLE=true make run # API + worker + embedded queue on :8080
+cd web && bun install && bun run dev             # dashboard dev server, proxies /api to :8080
+```
+
+`make run` uses `config/local.yaml`, which expects a NATS server on `127.0.0.1:4222` unless the embedded one is enabled as above.
+
+Checks that CI runs:
+
+```bash
+make lint                        # golangci-lint
+make cover                       # Go tests with coverage (CI requires 60%)
+cd web && bun run lint && bun run build
+```
+
+Conventions for contributors are in [`CLAUDE.md`](CLAUDE.md).
+
+## Releasing
+
+`.github/workflows/docker.yaml` builds the image on every pull request and publishes it to Docker Hub from `main` (`latest`) and from `v*` tags (`1.2.3`, `1.2`), for `linux/amd64` and `linux/arm64`.
+
+It needs two repository secrets: `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` (a Docker Hub access token). The image is pushed as `<DOCKERHUB_USERNAME>/reviewly`.
+
+```bash
+git tag v1.0.0 && git push origin v1.0.0
+```

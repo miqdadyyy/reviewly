@@ -36,6 +36,8 @@ type (
 		ID         null.Int
 		ProviderID null.Int
 		Search     null.String
+		FullName   null.String
+		ExternalID null.String
 		Limit      int
 		Page       int
 	}
