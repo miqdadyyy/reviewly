@@ -12,7 +12,6 @@ type (
 		Method      constant.ReviewMethod `json:"method"`
 		Label       string                `json:"label"`
 		Description string                `json:"description"`
-		Implemented bool                  `json:"implemented"`
 		Settings    json.RawMessage       `json:"settings"`
 	}
 

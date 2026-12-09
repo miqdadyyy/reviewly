@@ -34,6 +34,22 @@ const (
 	ReviewDefaultMaxResultItems     = 10
 	ReviewDefaultMaxItemsPerLLMCall = 3
 
+	// ReviewDefaultChunkContextLines is how many lines around a hunk the
+	// semantic_chunk method sends as surrounding code.
+	ReviewDefaultChunkContextLines = 40
+	// ReviewDefaultMaxRelatedContextBytes caps the related diffs the
+	// dependency_aware method attaches to one file review.
+	ReviewDefaultMaxRelatedContextBytes = 24000
+	// ReviewRelatedMinNameLength ignores file/package names too short to match reliably.
+	ReviewRelatedMinNameLength = 3
+
+	ReviewDependencyAwareContextPrompt = "Related changes in the same pull request follow, for context only. " +
+		"Report findings only for the file under review, and only on its added or modified lines. " +
+		"Check that it stays consistent with these related changes: changed signatures, renamed or removed fields, " +
+		"altered return values or error contracts, and callers that were not updated."
+	ReviewSemanticChunkExcerptPromptTemplate = "Surrounding code at the pull request head, lines %d-%d " +
+		"(each line is prefixed with its line number; use these numbers for the comment line):\n```\n%s\n```"
+
 	ReviewTwoPassTriageSystemPrompt       = "You are a code-review triage assistant. For the provided patch, respond with EXACTLY one word: SKIP, FLAG, or CRITICAL. SKIP for trivial changes. FLAG for changes worth a deeper look. CRITICAL for obvious bugs, security holes, or data-loss risks."
 	ReviewTwoPassTriageUserPromptTemplate = "Classify the following patch as SKIP|FLAG|CRITICAL.\n\nFile: %s\n\nDiff:\n```diff\n%s\n```"
 

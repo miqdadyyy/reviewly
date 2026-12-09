@@ -144,7 +144,6 @@ export interface ReviewMethodConfigItem {
   method: ReviewMethod
   label: string
   description: string
-  implemented: boolean
   settings: ReviewMethodSettings
 }
 

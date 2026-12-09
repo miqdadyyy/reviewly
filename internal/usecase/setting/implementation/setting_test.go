@@ -76,7 +76,6 @@ func TestSettingUsecase_GetReviewMethodSetting(t *testing.T) {
 			assertResponse: func(t *testing.T, resp settingucm.GetReviewMethodSettingResponse) {
 				require.Len(t, resp.Methods, 5)
 				assert.Equal(t, constant.ReviewMethodDiffOnly, resp.Methods[0].Method)
-				assert.True(t, resp.Methods[0].Implemented)
 				assert.JSONEq(
 					t,
 					`{"max_parallel_files":5,"max_tokens":1200,"model":"","temperature":0.2}`,
@@ -453,21 +452,4 @@ func TestSettingUsecase_UpsertRepositoryRule(t *testing.T) {
 			assert.True(t, resp.Rule.IsEnabled)
 		})
 	}
-}
-
-func TestSettingUsecase_UpdateReviewMethodSettingRejectsUnimplementedMethod(t *testing.T) {
-	usecase := &SettingUsecase{}
-
-	_, errs := usecase.UpdateReviewMethodSetting(
-		context.Background(),
-		settingucm.UpdateReviewMethodSettingRequest{
-			SelectedMethod: constant.ReviewMethodSemanticChunk,
-		},
-	)
-
-	assert.EqualError(
-		t,
-		errs,
-		apperrors.New(fiber.StatusBadRequest, apperrors.ErrUnsupportedReviewMethod).Error(),
-	)
 }
